@@ -43,3 +43,13 @@ The Mac's Excel uses `;` between arguments and `,` as the decimal point. So:
 ## How the cross-check ran
 
 `scripts/dev/excel-crosscheck.py` drives a new unsaved workbook through AppleScript, one short script per test. Writing a file into Excel's sandbox folder hung on a macOS prompt, so nothing is written to disk. The script refuses to run if Excel is already open, so it never touches your work.
+
+## Known gaps checked on 2026-11-30
+
+Formualizer 0.13.0, 0.14.0 and 0.15.0 behave the same on these, so Kicau stays on 0.13.0:
+
+- INDEX with a list of row numbers, such as `INDEX(range,SEQUENCE(3))`, returns #VALUE! (Excel 365 spills the rows). Kicau explains this and suggests TAKE or FILTER.
+- FILTER over a horizontal include array, such as `FILTER(A2:C2,A1:C1="q")`, returns every column.
+- MATCH or VLOOKUP with an approximate match on unsorted data returns #N/A (Excel returns a wrong row without warning). `MATCH(...,FALSE)` is rewritten to `MATCH(...,0)` before the engine sees it, because Excel reads FALSE as an exact match.
+
+To try another build before shipping it: `KENARI_ENGINE_DIR=/path/to/pkg/ node --no-warnings scripts/dev/check-missions.mjs` (and check-practice.mjs).

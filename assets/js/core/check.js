@@ -98,6 +98,8 @@
       const re = new RegExp('\\b' + bad.name.replace(/[.]/g, '\\.') + '(?=\\s*\\()');
       return { title: 'Right idea, different spelling', plain: 'Excel does not have a function called ' + bad.name + '. It looks like you meant ' + bad.suggest + '.', fix: { label: 'Change ' + bad.name + ' to ' + bad.suggest, formula: formula.replace(re, bad.suggest) } };
     }
+    /* A known gap in the practice engine: INDEX with a list of row numbers works in Excel 365 but not here. */
+    if (value === '#VALUE!' && /\bINDEX\s*\(/i.test(formula) && /\b(SEQUENCE|SORTBY|SORT|FILTER|UNIQUE)\s*\(|\{/i.test(formula)) return { title: 'The practice sheet cannot do this one yet', plain: 'Your formula may be right in real Excel 365. The practice sheet cannot give INDEX a list of row numbers yet. TAKE, or FILTER, gets the same rows here.' };
     /* #VALUE! has two common causes: ranges of different sizes in SUMIFS-type functions, or text where a number is needed. */
     if (value === '#VALUE!' && !/\b(SUMIFS|COUNTIFS|AVERAGEIFS|MAXIFS|MINIFS|SUMPRODUCT)\s*\(/i.test(formula)) return { title: 'Something here is not a number', plain: 'Part of this formula got text, or a whole range, where it needed one number. Check the cells you pointed at: a header row, a word, or a range like E5:E21 inside a calculation that needs one cell.' };
     return ERRORS[value] || { title: 'Excel returned ' + value, plain: 'This formula gave an error value.' };

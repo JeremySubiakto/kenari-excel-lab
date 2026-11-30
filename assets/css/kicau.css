@@ -222,7 +222,9 @@ code,.code,.chip,.keys button,.fxbox input,.fxbox .paint,table.gx,.code-v,.ans{f
 .file .xl{width:36px;height:36px;border-radius:9px;font-size:14px;line-height:36px}
 .file b{display:block;font-size:14px;font-weight:600;color:var(--ink)}
 .file small{font-size:12px;color:var(--ink-3)}
-.file .open{margin-left:auto;font-size:13px;font-weight:700;color:var(--brand-text)}
+.file .open{margin-left:auto;font-size:13px;font-weight:700;color:var(--brand-text);flex:none;white-space:nowrap}
+.file .xl{flex:none}
+.file>span:not(.xl):not(.open){min-width:0}
 .react{position:absolute;bottom:-12px;left:12px;display:flex;align-items:center;gap:2px;padding:1px 7px;border-radius:999px;background:var(--surface);box-shadow:0 0 0 2px var(--wall),var(--shadow);font-size:13px;animation:pop-in .4s .3s both}
 .react b{font-size:12px;color:var(--ink-2);margin-left:2px}
 .b.has-react{margin-bottom:12px}
@@ -549,6 +551,7 @@ table.pt{width:100%;border-collapse:collapse;font:400 13px var(--mono);backgroun
 .pt tr.bad td{background:var(--warn-soft);color:var(--warn)}
 .bempty,.bsum{font-size:13.5px;color:var(--ink-2);padding:8px 2px}
 .bsum{font-weight:700;color:var(--ink)}
+.bsum.stop{color:var(--bad,#C2410C)}
 svg.chart{width:100%;max-width:420px;height:auto;display:block;background:var(--surface);border-radius:12px;box-shadow:inset 0 0 0 1px var(--line)}
 svg.chart text{font:600 10px var(--sans);fill:var(--ink-2)}
 .numf{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--ink-2)}
@@ -569,7 +572,7 @@ ol.steps li button{margin-left:auto;width:30px;height:30px;border-radius:8px;fon
 .code-v .ln.blank{background:rgba(242,183,5,.16);box-shadow:inset 3px 0 0 #F2B705}
 .code-v .ln.blank input{width:100%;min-width:0;height:28px;border:0;border-radius:6px;padding:0 8px;background:rgba(255,255,255,.12);color:#FFF;font:500 12.5px var(--mono);outline:0;box-shadow:inset 0 0 0 1.5px #F2B705;text-indent:0}
 .code-v .ln.blank span{text-indent:0;padding-left:0;display:flex;white-space:pre}
-.mac .brow .chip{font:500 12px var(--mono);white-space:nowrap}
+.mac .brow .chip{font:500 12px var(--mono);white-space:normal;overflow-wrap:anywhere;text-align:left;flex:0 1 auto;max-width:100%;padding-block:8px;line-height:1.35}
 
 /* ===================== The workbook looks like desktop Excel (option A of the sheet looks) =====================
    Green title bar, name box and fx under it, Calibri (Carlito), grey headers, thin gridlines, green active cell
@@ -770,8 +773,8 @@ code,.code,.chip,.keys button,.fxbox input,.fxbox .paint,table.gx,.code-v,.ans,t
 .phints details p,.psol details p{padding:0 0 12px;font-size:14px;color:var(--ink-2)}
 .psol h2{font-size:16px;font-weight:800;margin-bottom:4px}
 .psol>p{font-size:14px;color:var(--ink-2)}
-.psol pre.code{margin-top:8px;padding:10px 12px;border-radius:12px;background:#1C1A14;color:#FFF8E1;overflow-x:auto;font:500 13.5px/1.5 var(--mono);font-variant-ligatures:none}
-.psol pre.code code{background:none;box-shadow:none;padding:0;color:inherit}
+.psol pre.code,.mentor pre.code{margin-top:8px;padding:10px 12px;border-radius:12px;background:#1C1A14;color:#FFF8E1;overflow-x:auto;font:500 13.5px/1.5 var(--mono);font-variant-ligatures:none}
+.psol pre.code code,.mentor pre.code code{background:none;box-shadow:none;padding:0;color:inherit}
 .psol .palts{margin-top:8px;font-size:13px;color:var(--ink-3);list-style:none}
 .psol ul.palts li{margin-top:4px}
 .linkish{color:var(--brand-text);font-weight:700;text-decoration:underline;min-height:24px}
@@ -798,6 +801,8 @@ details>summary::-webkit-details-marker{display:none}
 /* Long formulas wrap inside a card instead of running past its edge. */
 .mentor .body,.b,.verdict,.pst-body{overflow-wrap:anywhere}
 .mentor code,.b code{white-space:normal}
+.mentor pre.code{white-space:pre;max-width:100%}
+.mentor pre.code code{white-space:pre;display:block}
 /* The coffee badge hides when today's three are used: Sari still helps, the cup only looks sleepier. */
 .coffee.out i{display:none}
 .coffee.out{opacity:.72}
@@ -806,3 +811,12 @@ html{background:var(--bg)}
 .gx th.pad{font:400 13px var(--xl-font);color:var(--xs-hd-ink);text-align:center;border-bottom:1px solid var(--xs-hd-line);border-right:1px solid var(--xs-hd-line)}
 .gx td.pad,.gx tr.pad td{cursor:default}
 .gx tr.pad th{color:var(--xs-hd-ink)}
+/* Copy for AI: an icon on phones, icon and words on a laptop. */
+.icb.ai{width:auto;min-width:40px;padding:0 10px;gap:6px;display:inline-flex;align-items:center;color:#fff;font:700 12.5px var(--sans);border-radius:10px}
+.icb.ai span{display:none}
+.icb.ai .ic{width:18px;height:18px}
+@media (min-width:1000px){.icb.ai span{display:inline}.icb.ai{box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}}
+.aicopy{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.45)}
+.aicopy .in{width:min(640px,100%);max-height:85vh;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow-lg)}
+.aicopy textarea{flex:1;min-height:240px;width:100%;resize:vertical;border:0;border-radius:10px;padding:10px;background:var(--surface-2);color:var(--ink);font:500 12.5px/1.5 var(--mono);box-shadow:inset 0 0 0 1px var(--line)}
+.aicopy .btn{align-self:flex-end}

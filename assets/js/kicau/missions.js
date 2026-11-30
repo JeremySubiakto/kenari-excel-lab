@@ -535,7 +535,7 @@
     starter: kolSolution, fnKey: 'IFS(', chips: [],
     solution: kolSolution, alts: [],
     replies: { pass: ['Received, and every grade is right. Terima kasih! 🙏', 'Chapter 2 is done. Welcome to the bank side for real.'], wrong: '', typed: 'The grades are typed in, not formulas. Next month they will be wrong 😅 Can you use IFS in I5 and copy it down?' },
-    after: 'Chapter 3 is lookups: VLOOKUP, INDEX and MATCH, and XLOOKUP. It arrives in the next build.',
+    after: 'Next is Chapter 3, lookups: VLOOKUP, INDEX and MATCH, and XLOOKUP.',
     note: { fn: 'Real Excel round trip', what: 'Download, fill a column with one formula and the fill handle, save and upload.', shape: kolSolution }
   }), { kind: 'excel' }));
 
@@ -762,7 +762,7 @@
     solution: '=XLOOKUP(C5,' + PR('G') + ',' + PR('H') + ')', alts: [],
     rowReply: 'Row {row} says {got}, but SKU {key} is {want} on the price list.', keyCol: 'C',
     replies: { pass: ['Received, every name is right. Makasih! 🙏', 'That is Chapter 3. You can read a master file now.'], wrong: '', typed: 'The names are typed in, not formulas. When the orders change, they will be wrong 😅' },
-    after: 'Chapter 4 is text and dates: LEFT, MID, TRIM, TEXT, EOMONTH, NETWORKDAYS and aging by days. It arrives in the next build.',
+    after: 'Next is Chapter 4, text and dates: LEFT, MID, TRIM, TEXT, EOMONTH, NETWORKDAYS and aging by days.',
     note: { fn: 'Lookups in real Excel', what: 'One lookup in E5, the fill handle, save, upload.', shape: '=XLOOKUP(C5,$G$5:$G$16,$H$5:$H$16)' }
   }), { kind: 'excel' }));
 
@@ -1009,7 +1009,7 @@
     solution: '=MAX(0,$B$1-(C5+D5))', alts: [],
     rowReply: 'Row {row} says {got}, but invoice {key} is {want} days past due as of B1.', keyCol: 'A',
     replies: { pass: ['Received, every invoice aged right. Makasih! 🙏', 'That is Chapter 4. You can clean text and work with dates now.'], wrong: '', typed: 'The days are typed in, not formulas. Tomorrow they will be wrong 😅' },
-    after: 'Chapter 5 is dynamic arrays: FILTER, SORT, UNIQUE, SEQUENCE and LET. It arrives in the next build.',
+    after: 'Next is Chapter 5, dynamic arrays: FILTER, SORT, UNIQUE, SEQUENCE and LET.',
     note: { fn: 'Aging in real Excel', what: 'One formula, copied down, as of a date you can change.', shape: '=MAX(0,$B$1-(C5+D5))' }
   }), { kind: 'excel' }));
 
@@ -1181,7 +1181,7 @@
     solution: '=FILTER(C5:E24,B5:B24=B1)', alts: [],
     rowReply: 'Row {row} of your FILTER shows {got}, but it should be {want}.',
     replies: { pass: ['Received, and it spills perfectly. Makasih! 🙏', 'That is Chapter 5. One formula, whole reports.'], wrong: '', typed: 'G5 has no formula, the rows are typed in 😅 Put the FILTER in G5.' },
-    after: 'Chapter 6 is reporting: PivotTables, charts, conditional formatting and data validation. It arrives in the next build.',
+    after: 'Next is Chapter 6, reporting: PivotTables, charts, conditional formatting and data validation.',
     note: { fn: 'Spilling in real Excel', what: 'One formula in one cell, and Excel 365 fills the rest.', shape: '=FILTER(C5:E24,B5:B24=B1)' }
   }), { kind: 'excel' }));
 
@@ -1318,13 +1318,49 @@
   );
   LIST.push(report({
     id: '6.11', kind: 'excel', pivotCheck: true, from: 'tika', due: '17:00', title: 'A real PivotTable in Excel',
-    intro: ['Last one, in <b>real Excel</b> 💻', 'Download the sales, insert a <b>PivotTable</b> with total net per distributor, save and send it back.', '@file'],
+    intro: ['Now one in <b>real Excel</b> 💻', 'Download the sales, insert a <b>PivotTable</b> with total net per distributor, save and send it back.', '@file'],
     ask: 'In Excel: a PivotTable of Sum of Net by Distributor, then upload.',
     lesson: { idea: 'A PivotTable in real Excel.', teach: '<p>Click inside the data, Insert, <b>PivotTable</b>, OK. Tick Distributor and Net in the field list. Save and upload.</p><p>Kicau finds your PivotTable on any sheet and checks every distributor\'s total.</p>', bridge: 'The report you will build every month-end.' },
-    replies: { pass: ['Received, every total matches. Makasih! 🙏', 'That is Chapter 6. You can build reports now.'], typed: '', wrong: '' },
-    after: 'Chapter 7 is Power Query: import, clean, merge and unpivot. It arrives in the next build.',
+    replies: { pass: ['Received, every total matches. Makasih! 🙏'], typed: '', wrong: '' },
     note: { fn: 'PivotTable in real Excel', what: 'Insert PivotTable, tick the fields, done.', shape: 'Rows: Distributor · Values: Sum of Net' }
   }));
+  /* A slicer filters the PivotTable. The totals it saves are Sambal-only, which is what Kicau checks. Sambal is
+     not the first category, so a PivotTable with Category in Columns cannot pass by accident. */
+  const netBy = (keep) => DATA.filter(keep).reduce((o, d) => { o[d.Distributor] = (o[d.Distributor] || 0) + d.Net; return o; }, {});
+  const SAMBAL = netBy((d) => d.Category === 'Sambal');
+  const KEP = netBy((d) => d.Distributor === 'CV Kepodang Niaga')['CV Kepodang Niaga'];
+  LIST.push(
+    report({
+      id: '6.12', kind: 'excel', pivotCheck: true, pairs: SAMBAL, from: 'anton', due: '17:20', title: 'A slicer for one category',
+      xstep: 'Insert a PivotTable (Distributor in Rows, Sum of Net in Values), add a <b>slicer</b> for Category, click <b>Sambal</b>, then save',
+      intro: ['Anton here 👋 That PivotTable is going straight into the sales meeting.', 'In the meeting I want to <b>click</b> a category and watch each distributor\'s net change. No retyping.', 'Can you add a <b>slicer</b>? Leave it on <b>Sambal</b> when you save.', '@file'],
+      ask: 'In Excel: net by distributor, with a Category slicer set to Sambal, then upload.',
+      lesson: { idea: 'A slicer is a row of buttons that filters a PivotTable.', teach: '<p>Click inside the PivotTable, then <b>PivotTable Analyze</b>, <b>Insert Slicer</b>, tick <b>Category</b>, OK. Click <b>Sambal</b> on the slicer: the PivotTable shows Sambal sales only.</p><p>Kicau reads the totals your PivotTable saved, so it checks they are the Sambal ones. The filter arrow gives the same numbers; the slicer is the one Anton can click in a meeting.</p>', bridge: 'Like the filter buttons on a dashboard.' },
+      replies: { pass: ['Sambal only. Kepodang and Kutilang carry it 🌶️', 'I will click through the other three categories in the meeting 👍'], typed: '', wrong: '' },
+      pivotAll: 'I can still see sales that are <b>not Sambal</b> 🤔 I need Sambal only.',
+      pivotMiss: 'I cannot find the Sambal net for <b>{miss}</b> 🤔',
+      pivotHint: 'Keep only Distributor in Rows and Sum of Net in Values: Category belongs on the slicer, not in Rows. Insert a slicer for <b>Category</b> (PivotTable Analyze, Insert Slicer) and click <b>Sambal</b>. Save while Sambal is selected.',
+      note: { fn: 'Slicers', what: 'Buttons that filter a PivotTable. PivotTable Analyze, Insert Slicer.', shape: 'Slicer: Category = Sambal' }
+    }),
+    report({
+      id: '6.13', kind: 'excel', pivotCheck: true, from: 'tika', due: '17:40', title: 'One number from the PivotTable',
+      xstep: 'Insert a PivotTable (Distributor in Rows, Sum of Net in Values). In an empty cell type <b>=</b> and click CV Kepodang Niaga\'s total, then save',
+      gpd: {
+        want: KEP,
+        hint: 'Build the PivotTable, then in an empty cell type <b>=</b> and click CV Kepodang Niaga\'s total. Excel writes GETPIVOTDATA for you.',
+        link: { reply: 'Right number, but it is a plain cell address 😬 That is exactly what broke my slide last month.', hint: 'Turn on <b>Generate GetPivotData</b> (PivotTable Analyze, the arrow next to Options) and click the total again. Or type it: <code>=GETPIVOTDATA("Net (Rp)",A3,"Distributor","CV Kepodang Niaga")</code>, where A3 is any cell of your PivotTable.' },
+        calc: { reply: 'Right number, but it is worked out from the data, not taken from the PivotTable 🤔 The slide has to follow the PivotTable.', hint: 'Build the PivotTable, then in an empty cell type <b>=</b> and click CV Kepodang Niaga\'s total in it. Excel writes GETPIVOTDATA for you. Save, then upload again.' },
+        other: { reply: 'GETPIVOTDATA is there, but it gives another number 🤔 It should be <b>CV Kepodang Niaga</b>\'s net.', hint: 'Check the item at the end: "Distributor","CV Kepodang Niaga". And the value field is Net (Rp). If a slicer or filter is still on, like Sambal from the last request, clear it and save again: the number has to cover every category.' },
+        none: { reply: 'I cannot find a GETPIVOTDATA formula in the file 🤔', hint: 'Build the PivotTable, then in an empty cell type <b>=</b> and click CV Kepodang Niaga\'s total. Excel writes GETPIVOTDATA for you. Save, then upload again.' }
+      },
+      intro: ['One more before home 🙏', 'My summary slide needs <b>CV Kepodang Niaga\'s net</b> in one cell, linked to the PivotTable.', 'Last month I linked it with =B6. Someone sorted the PivotTable and the slide showed another distributor 😭', '@file'],
+      ask: 'In Excel: a PivotTable, then a GETPIVOTDATA cell with CV Kepodang Niaga\'s net, then upload.',
+      lesson: { idea: 'GETPIVOTDATA asks the PivotTable for a number by name, not by position.', teach: '<p>Build the PivotTable. In an empty cell type <code>=</code> and click Kepodang\'s total. Excel writes something like <code>=GETPIVOTDATA("Net (Rp)",$A$3,"Distributor","CV Kepodang Niaga")</code>.</p><p>It finds the number by field and item name, so sorting or refreshing the PivotTable does not break it. If Excel writes a plain address like <code>=B6</code>, Generate GetPivotData is off: it is under PivotTable Analyze, the arrow next to Options. You can also type the formula yourself.</p>', bridge: 'Like quoting a figure by its account name, not its line number.' },
+      replies: { pass: ['That is the one. Sort it any way you like, it stays Kepodang 👍', 'That is Chapter 6. You can build reports now.'], typed: '', wrong: '' },
+      after: 'Next is Chapter 7, Power Query: import, clean, merge and unpivot.',
+      note: { fn: 'GETPIVOTDATA', what: 'Takes a number out of a PivotTable by field and item name.', shape: '=GETPIVOTDATA("Net (Rp)",$A$3,"Distributor","CV Kepodang Niaga")' }
+    })
+  );
 
   /* ---------- Chapter 7: Power Query ----------
      Raw files that need cleaning before anyone can report on them. The learner adds applied steps, and the
@@ -1417,11 +1453,14 @@
   );
   LIST.push(report({
     id: '7.8', chapter: 7, kind: 'excel', pivotCheck: true, from: 'tika', due: '16:30', title: 'Power Query in real Excel', file: 'penjualan_oktober.xlsx',
+    xstep: 'Load the data into Power Query, <b>Group By</b> Distributor with Sum of Net, Close &amp; Load, then save',
+    pivotMiss: 'I cannot find the right total for <b>{miss}</b> 🤔 Is it grouped by Distributor, with Net summed?',
+    pivotHint: 'In Power Query: Transform, <b>Group By</b> Distributor, operation Sum, column Net. Close &amp; Load, save, then upload again.',
     intro: ['Last one, in <b>real Excel</b> 💻', 'Load the sales into Power Query, <b>Group By Distributor</b> with Sum of Net, Close &amp; Load, save and send it back.', '@file'],
     ask: 'In Excel: Power Query Group By Distributor, Sum of Net, then upload.',
     lesson: { idea: 'Power Query in real Excel.', teach: '<p>Click in the data, Data, <b>From Table/Range</b>. In the editor: Transform, <b>Group By</b> Distributor, Sum of Net. Close &amp; Load puts the result on a new sheet.</p><p>On a Mac, Power Query works in Excel 365, with fewer buttons than on Windows.</p>', bridge: 'The same steps, every month, with one Refresh.' },
     replies: { pass: ['Received, every total matches. Makasih! 🙏', 'That is Chapter 7. You can clean any file now.'], typed: '', wrong: '' },
-    after: 'Chapter 8 is what-if and loans: Goal Seek, Data Tables, PMT, IPMT, NPV and IRR. It arrives in the next build.',
+    after: 'Next is Chapter 8, what-if and loans: Goal Seek, Data Tables, PMT, IPMT, NPV and IRR.',
     note: { fn: 'Power Query in Excel', what: 'From Table/Range, Group By, Close & Load.', shape: 'Group By Distributor, Sum of Net' }
   }));
 
@@ -1539,7 +1578,7 @@
     starter: '=PMT(', fnKey: '', chips: [], solution: '=PMT(B2/12,B3,-B1)', alts: [],
     rowReply: 'B4 says {got}, but the installment should be {want}.',
     replies: { pass: ['Received, the installment is right. Makasih! 🙏', 'That is Chapter 8. You can price a loan now.'], wrong: '', typed: 'B4 has a typed number, not a formula 😅' },
-    after: 'Chapter 9 is macros: recording, variables, loops and buttons. It arrives in the next build.',
+    after: 'Next is Chapter 9, macros: variables, loops, InputBox, error handling and a button for the team.',
     note: { fn: 'PMT in real Excel', what: 'One formula, the calculator you will use at work.', shape: '=PMT(B2/12,B3,-B1)' }
   }), { kind: 'excel' }));
 
@@ -1549,6 +1588,8 @@
   const MSHEET = { A1: 'Distributor', B1: 'Outstanding (Rp)', C1: 'Days late', D1: 'Status' };
   macroRows.forEach((r, i) => { const n = i + 2; MSHEET['A' + n] = r.distributor; MSHEET['B' + n] = r.outstanding; MSHEET['C' + n] = r.dpd; });
   const LAST_M = macroRows.length + 1;
+  /** A finished macro from an earlier request (its blank filled in), as a code block to paste into Excel. */
+  const macroCode = (id) => { const q = LIST.find((x) => x.id === id); return '<pre class="code"><code>' + q.code.map((l) => (l.trim() === '___' ? l.replace('___', q.solutionLine) : l)).join('\n').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</code></pre>'; };
   function vba(o) {
     return Object.assign({ chapter: 9, kind: 'vbafix', from: 'lestari', file: 'piutang_senin.xlsm', sheet: MSHEET, sheetCols: ['A', 'B', 'C', 'D', 'E', 'F'], sheetRows: LAST_M,
       nudge: 'Read the lines around the blank: what does the macro need at that point? Then press Run it to see the sheet change.' }, o);
@@ -1577,13 +1618,13 @@
       note: { fn: 'For loops', what: 'For r = 2 To lastRow … Next r: once per data row.', shape: 'For r = 2 To lastRow' }
     }),
     vba({
-      id: '9.3', due: '10:30', title: 'Decide with If', macroName: 'FlagKol3',
+      id: '9.3', due: '10:30', title: 'Decide with If', macroName: 'FlagKol3', altSheet: Object.assign({}, MSHEET, { C2: 45, C4: 90, C6: 91 }),
       code: ['Sub FlagKol3()', '    Dim r As Long', '    For r = 2 To ' + LAST_M, '        ___', '            Cells(r, 4).Value = "KOL 3+"', '        Else', '            Cells(r, 4).Value = "OK"', '        End If', '    Next r', 'End Sub'],
       solutionLine: 'If Cells(r, 3).Value > 90 Then', choices: ['If Cells(r, 3).Value > 90 Then', 'If Cells(r, 2).Value > 90 Then', 'If Cells(r, 3).Value < 90 Then'],
       intro: ['Citra wants loans <b>more than 90 days late</b> marked KOL 3+.', 'The If line is missing.', '@file'],
       ask: 'Write the If line: days late (column 3) more than 90.',
       lesson: { idea: 'If … Then decides what happens on each row.', teach: '<p><code>If Cells(r, 3).Value &gt; 90 Then</code> runs the next lines only when the test is true. <code>Else</code> runs when it is false. <code>End If</code> closes it.</p>', bridge: 'Like an approval rule applied to each file.' },
-      replies: { pass: ['Exactly the KOL 3+ list 👍'], wrong: 'The wrong loans are marked 🤔 It is <b>days late</b>, more than 90.' },
+      replies: { pass: ['Exactly the KOL 3+ list 👍'], wrong: 'The wrong loans are marked 🤔 It is <b>days late</b>, more than 90.', fixed: 'It fits today\'s list, but on last month\'s list the wrong loans got KOL 3+ 😅 The rule is <b>more than 90</b> days late.' },
       hints: ['Test days late, column 3.', 'More than 90 is > 90.', 'If Cells(r, 3).Value > 90 Then'],
       note: { fn: 'If … Then … Else', what: 'Runs lines only when a test is true; Else covers the rest.', shape: 'If Cells(r, 3).Value > 90 Then' }
     }),
@@ -1623,14 +1664,69 @@
   );
   LIST.push({
     id: '9.7', chapter: 9, kind: 'excel', valuesOnly: true, from: 'lestari', due: '15:30', title: 'Run a macro in real Excel', file: 'piutang_senin.xlsx',
-    cells: MSHEET, cols: ['A', 'B', 'C', 'D'], num: ['B', 'C'], dateCols: [], first: 2, last: LAST_M, answerCell: 'D2', fill: { col: 'D', first: 2, last: LAST_M },
+    cells: MSHEET, cols: ['A', 'B', 'C', 'D'], num: ['B', 'C'], dateCols: [], headRow: 1, first: 2, last: LAST_M, answerCell: 'D2', fill: { col: 'D', first: 2, last: LAST_M },
     wantValues: macroRows.map((r) => (r.dpd > 30 ? 'LATE' : 'OK')), solution: '', rowReply: 'Row {row} says {got}, but {key} should be {want}.', keyCol: 'A',
-    intro: ['Last one, in <b>real Excel</b> 💻', 'Download the list, add the <b>MarkLate</b> macro (LATE above 30 days, otherwise OK in column D), run it, save and send it back.', '@file'],
+    intro: ['Now one in <b>real Excel</b> 💻', 'Download the list, add the <b>MarkLate</b> macro (LATE above 30 days, otherwise OK in column D), run it, save and send it back.', '@file'],
     ask: 'In Excel: run MarkLate so column D says LATE or OK, then upload.',
-    lesson: { idea: 'A macro in real Excel.', teach: '<p>Windows: Alt+F11. Mac: Tools, Macro, Visual Basic Editor. Insert, Module, paste the macro, run it with F5.</p><p>Save as .xlsx: the macro is dropped, its results stay, and that is what Kicau checks. Keep an .xlsm copy to reuse it.</p>', bridge: 'Your Monday job, done in one click.' },
-    replies: { pass: ['Received, every status is right. Terima kasih! 🙏', 'That is Chapter 9. You can automate the boring parts now.'], wrong: '', typed: '' },
-    after: 'Chapter 10 is the final report: join Rasa Kenari\'s falling sales with Bank Kenari\'s days late into an early-warning list. It arrives in the next build.',
+    xstep: 'With <b>Sheet1</b> showing, add <b>MarkLate</b> in the Visual Basic Editor, run it with F5, then save',
+    lesson: { idea: 'A macro in real Excel.', teach: '<p>Windows: Alt+F11. Mac: Tools, Macro, Visual Basic Editor. Insert, Module, paste this macro, run it with F5. It works on the sheet that is showing, so have Sheet1 in front when you run it.</p>' + macroCode('9.2') + '<p>Save as .xlsx: the macro is dropped, its results stay, and that is what Kicau checks. Keep an .xlsm copy to reuse it.</p>', bridge: 'Your Monday job, done in one click.' },
+    replies: { pass: ['Received, every status is right. Terima kasih! 🙏'], wrong: '', typed: '' },
     note: { fn: 'Macros in real Excel', what: 'VBA editor, Module, F5. Save .xlsm to keep the macro.', shape: 'Sub MarkLate() … End Sub' }
+  });
+  /* Month-end: a longer list with days late spread out, so a limit of 0, 30, 60 or 90 each marks different rows.
+     The second copy has "n/a" typed in one row, the kind of value that crashes a macro with Type mismatch. */
+  const MONTH_END = [['CV Nuri Makmur', 32900000, 0], ['CV Kepodang Niaga', 92700000, 94], ['UD Jalak Sentosa', 22900000, 41], ['UD Pipit Karya', 38100000, 75], ['CV Kutilang Abadi', 29900000, 12], ['UD Srigunting Utama', 48900000, 63], ['CV Bangau Sejahtera', 17400000, 33], ['UD Seriti Jaya', 26300000, 0]];
+  const ESHEET = { A1: 'Distributor', B1: 'Outstanding (Rp)', C1: 'Days late', D1: 'Status' };
+  MONTH_END.forEach((r, i) => { ESHEET['A' + (i + 2)] = r[0]; ESHEET['B' + (i + 2)] = r[1]; ESHEET['C' + (i + 2)] = r[2]; });
+  const LAST_E = MONTH_END.length + 1;
+  const ESHEET_NA = Object.assign({}, ESHEET, { C6: 'n/a' });
+  const me = (o) => vba(Object.assign({ file: 'piutang_akhir_bulan.xlsm', sheet: ESHEET, sheetRows: LAST_E }, o));
+  LIST.push(
+    me({
+      id: '9.8', due: '16:00', title: 'Ask for the limit with InputBox', macroName: 'MarkLateBy', inputs: ['60'], altInputs: ['90'],
+      code: ['Sub MarkLateBy()', '    Dim r As Long, limit As Long', '    ___', '    For r = 2 To ' + LAST_E, '        If Cells(r, 3).Value > limit Then', '            Cells(r, 4).Value = "LATE"', '        Else', '            Cells(r, 4).Value = "OK"', '        End If', '    Next r', 'End Sub'],
+      solutionLine: 'limit = InputBox("Mark as LATE above how many days?")', choices: ['limit = 30', 'limit = InputBox("Mark as LATE above how many days?")', 'MsgBox "Mark as LATE above how many days?"'],
+      intro: ['Month-end 😅 MarkLate works, but the limit keeps changing.', 'Collections uses 30 days, the auditors want 60, the bank asks for 90.', 'Can the macro <b>ask me</b> for the limit each time? This time I will type <b>60</b>.', '@file'],
+      ask: 'Write the line that asks for the limit with InputBox and keeps the answer in limit.',
+      lesson: { idea: 'InputBox asks the person running the macro for a value.', teach: '<p><code>limit = InputBox("Mark as LATE above how many days?")</code> opens a box with your question, and what is typed goes into limit.</p><p>InputBox always gives text. limit is declared <code>As Long</code>, so VBA turns "60" into the number 60. MsgBox only tells; InputBox asks.</p>', bridge: 'Like a form field a colleague fills in before you run the report.' },
+      replies: { pass: ['60 days, marked. Next time I type 90 for the bank 👍'], wrong: 'Hmm, these statuses do not match the 60 I typed 🤔', noask: 'It never asked me for the limit 🤔 I want to type it each time.', fixed: 'It works for 60, but when I typed <b>90</b> nothing changed 😅 The limit has to come from what I type.' },
+      hints: ['The macro must ask, then keep the answer in limit.', 'InputBox("…") asks. Put limit = in front of it.', 'limit = InputBox("Mark as LATE above how many days?")'],
+      note: { fn: 'InputBox', what: 'Asks for a value while the macro runs. It gives text; a Long variable turns it into a number.', shape: 'limit = InputBox("Mark as LATE above how many days?")' }
+    }),
+    me({
+      id: '9.9', due: '16:30', title: 'Skip what is not a number', macroName: 'MarkLateSafe', sheet: ESHEET_NA,
+      code: ['Sub MarkLateSafe()', '    Dim r As Long, days As Long', '    For r = 2 To ' + LAST_E, '        ___', '            days = Cells(r, 3).Value', '            If days > 30 Then', '                Cells(r, 4).Value = "LATE"', '            Else', '                Cells(r, 4).Value = "OK"', '            End If', '        Else', '            Cells(r, 4).Value = "CHECK"', '        End If', '    Next r', 'End Sub'],
+      solutionLine: 'If IsNumeric(Cells(r, 3).Value) Then', choices: ['If Cells(r, 3).Value <> "" Then', 'If IsNumeric(Cells(r, 3).Value) Then', 'If IsNumeric(Cells(r, 2).Value) Then'],
+      intro: ['Tolong 😩 Someone typed <b>n/a</b> in the days-late column and my macro crashed: "Type mismatch".', 'When the value is not a number, write <b>CHECK</b> in column D and carry on with the rest.', '@file'],
+      ask: 'Write the If line: only when days late (column 3) is a number.',
+      lesson: { idea: 'IsNumeric tests a value before you use it as a number.', teach: '<p><code>IsNumeric(Cells(r, 3).Value)</code> is True for 45 or "45", and False for "n/a". Inside an If, only numbers reach <code>days = …</code>, and the Else branch writes CHECK.</p><p>Putting "n/a" into a Long is what raised Type mismatch, error 13.</p>', bridge: 'Like checking a form is filled in properly before you key it into the system.' },
+      replies: { pass: ['No crash, and the n/a row says CHECK. I will chase that one 👍'], wrong: 'Hmm, column D is not right yet 🤔', stopped: 'It crashed again 😟 Excel says: <b>{stop}</b>' },
+      hints: ['Test the days-late value before it goes into days.', 'IsNumeric(…) is True only for numbers. Days late is column 3.', 'If IsNumeric(Cells(r, 3).Value) Then'],
+      note: { fn: 'IsNumeric', what: 'True when a value can be used as a number. Test before you calculate.', shape: 'If IsNumeric(Cells(r, 3).Value) Then' }
+    }),
+    me({
+      id: '9.10', due: '17:00', title: 'Catch the error with On Error GoTo', macroName: 'TotalLate', sheet: ESHEET_NA,
+      code: ['Sub TotalLate()', '    Dim r As Long, days As Long, total As Double', '    ___', '    For r = 2 To ' + LAST_E, '        days = Cells(r, 3).Value', '        If days > 30 Then', '            total = total + Cells(r, 2).Value', '        End If', '    Next r', '    Range("F1").Value = total', '    Exit Sub', 'BadValue:', '    MsgBox "Row " & r & " is not a number: " & Cells(r, 3).Value', 'End Sub'],
+      solutionLine: 'On Error GoTo BadValue', choices: ['On Error Resume Next', 'On Error GoTo BadValue', 'On Error GoTo 0'],
+      intro: ['Collections wants the <b>total outstanding</b> of everything more than 30 days late, in F1.', 'If a value is bad, I do not want Excel\'s grey error box, and I do not want a wrong total either.', 'Show me <b>which row</b> is bad and stop. The message is already written at the bottom.', '@file'],
+      ask: 'Write the line that sends any error to BadValue.',
+      lesson: { idea: 'On Error GoTo sends the macro to your own message when a line fails.', teach: '<p><code>On Error GoTo BadValue</code>: from here on, if a line fails, the macro jumps to the label <code>BadValue:</code> instead of stopping with the grey box. Err.Number tells you which error it was.</p><p><code>Exit Sub</code> above the label keeps a normal run out of the error message. <code>On Error Resume Next</code> skips the failing line in silence: here the bad row would borrow the row above\'s days late, and the total would be quietly wrong.</p>', bridge: 'Like a rule in a procedure manual: when something is off, stop and report the line.' },
+      replies: { pass: ['"Row 6 is not a number: n/a". Clear, and no wrong total sent to collections 🙏'], wrong: 'Hmm, that hides the bad row 😬 F1 got a total, and nobody was told about row 6.', stopped: 'The grey error box again 😟 Excel says: <b>{stop}</b>' },
+      hints: ['Errors should jump to the BadValue: label at the bottom.', 'On Error GoTo, then the label name.', 'On Error GoTo BadValue'],
+      note: { fn: 'On Error GoTo', what: 'Jump to your own handler when a line fails. Exit Sub above the label keeps normal runs out.', shape: 'On Error GoTo BadValue … Exit Sub … BadValue:' }
+    })
+  );
+  LIST.push({
+    id: '9.11', chapter: 9, kind: 'excel', valuesOnly: true, from: 'lestari', due: '17:30', title: 'A button for the team, in real Excel', file: 'piutang_akhir_bulan.xlsx',
+    cells: ESHEET, cols: ['A', 'B', 'C', 'D'], num: ['B', 'C'], dateCols: [], headRow: 1, first: 2, last: LAST_E, answerCell: 'D2', fill: { col: 'D', first: 2, last: LAST_E },
+    wantValues: MONTH_END.map((r) => (r[2] > 90 ? 'LATE' : 'OK')), solution: '', rowReply: 'Row {row} says {got}, but {key} should be {want}. Did you type 90 in the InputBox?', keyCol: 'A',
+    xstep: 'Add <b>MarkLateBy</b>, put a <b>button</b> on <b>Sheet1</b> that runs it, click it and type <b>90</b>, then save',
+    intro: ['Last one today, in <b>real Excel</b> 💻', 'The team does not open the VBA editor. Put a <b>button</b> on the sheet that runs <b>MarkLateBy</b>.', 'Then test it: click the button, type <b>90</b> for the bank, save and send it back.', '@file'],
+    ask: 'In Excel: a button that runs MarkLateBy, clicked with 90, then upload.',
+    lesson: { idea: 'A button runs a macro with one click.', teach: '<p>Add MarkLateBy first: Alt+F11 (Mac: Tools, Macro, Visual Basic Editor), Insert, Module, paste this.</p>' + macroCode('9.8') + '<p>Show the <b>Developer</b> tab. Windows: File, Options, Customize Ribbon, tick Developer. Mac: Excel, Preferences, Ribbon &amp; Toolbar, tick Developer. Then Developer, Insert, <b>Button</b> under Form Controls (Mac: Developer, <b>Button</b>), draw it on Sheet1, pick <b>MarkLateBy</b> in Assign Macro, OK. Right-click it to rename it.</p><p>Save as .xlsx for Kicau: it checks the statuses in column D. Keep an .xlsm copy for the team: that one keeps the macro.</p>', bridge: 'Like a shortcut on the desktop: nobody needs to know what is behind it.' },
+    replies: { pass: ['Received. Only Kepodang is past 90, exactly what the bank asked 🙏', 'That is Chapter 9. You can automate the boring parts now, and hand them to the team.'], wrong: '', typed: '' },
+    after: 'Next is Chapter 10, the final report: join Rasa Kenari\'s falling sales with Bank Kenari\'s days late into an early-warning list.',
+    note: { fn: 'A macro button', what: 'Developer, Insert, Button (Mac: Developer, Button), Assign Macro. One click for the whole team.', shape: 'Button → MarkLateBy' }
   });
 
   /* ---------- Chapter 10: The early-warning report ----------

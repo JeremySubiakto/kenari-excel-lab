@@ -31,7 +31,9 @@ const localDay = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const dateText = (serial) => { const d = new Date(Date.UTC(1899, 11, 30) + serial * 864e5); return pad(d.getUTCDate()) + ' ' + MON[d.getUTCMonth()]; };
-const strip = (h) => String(h).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&');
+/** HTML to plain text. A tag needs a tag name, so "< −10% AND days late >" in a request is kept. The result is
+    plain text: escape it again with esc() before it goes into innerHTML. */
+const strip = (h) => String(h).replace(/<\/?[a-z][^>]*>/gi, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
 
 /* ---------- Saved progress ---------- */
 const KEY = 'kicau.v1';
@@ -92,7 +94,7 @@ const enginePromise = engineGate.then(load).then((api) => {
   console.warn('Engine load failed', err);
 });
 function paintExample(el) {
-  /* A lesson's example result is worked out the first time the lesson shows, not for all 97 at start-up. */
+  /* A lesson's example result is worked out the first time the lesson shows, not for every request at start-up. */
   const id = el.dataset.exres;
   if (ENG.ex[id] === undefined && ENG.api && byId[id] && byId[id].lesson && byId[id].lesson.exFormula) ENG.ex[id] = evalOn(ENG.api, byId[id].cells, 'Z1', byId[id].lesson.exFormula);
   const v = ENG.ex[id];
@@ -182,10 +184,10 @@ function replyCard() {
   if (!m) return `<div class="empty">All caught up. ${ST.promoted ? 'Bank Kenari sends Chapter 2 soon.' : ''}</div>`;
   const P = PEOPLE[m.from];
   const started = MST(m.id).started;
-  return `<a class="card" href="#chat-${m.from}">${avatar(m.from, 46, { on: true })}<div class="body"><div class="top"><b>${esc(P.name)}</b><small>${esc(m.due)}</small></div><div class="role">${esc(P.role)}</div><p class="pv${started ? '' : ' unread'}">${strip(fill(m.intro[started ? 1 : 0]))}</p><div class="tags"><span class="tag due">Due ${esc(m.due)}</span><span class="tag"><span class="xl${m.kind === 'macro' ? ' m' : ''}">X</span>${esc(m.file)}</span>${started ? '<span class="tag">In progress</span>' : ''}</div></div></a>`;
+  return `<a class="card" href="#chat-${m.from}">${avatar(m.from, 46, { on: true })}<div class="body"><div class="top"><b>${esc(P.name)}</b><small>${esc(m.due)}</small></div><div class="role">${esc(P.role)}</div><p class="pv${started ? '' : ' unread'}">${esc(strip(fill(m.intro[started ? 1 : 0])))}</p><div class="tags"><span class="tag due">Due ${esc(m.due)}</span><span class="tag"><span class="xl${m.kind === 'macro' ? ' m' : ''}">X</span>${esc(m.file)}</span>${started ? '<span class="tag">In progress</span>' : ''}</div></div></a>`;
 }
 function laterCard() {
-  if (ST.promoted) return `<a class="card" href="#chat-citra">${avatar('citra', 46, { on: true })}<div class="body"><div class="top"><b>Citra</b></div><div class="role">Head of Collection, <span class="ext">${I('bank')}Bank Kenari</span></div><p class="pv${ST.opened.citra ? '' : ' unread'}">${strip(fill(logOf('citra')[0] ? logOf('citra')[0].html : ''))}</p></div></a>`;
+  if (ST.promoted) return `<a class="card" href="#chat-citra">${avatar('citra', 46, { on: true })}<div class="body"><div class="top"><b>Citra</b></div><div class="role">Head of Collection, <span class="ext">${I('bank')}Bank Kenari</span></div><p class="pv${ST.opened.citra ? '' : ' unread'}">${esc(strip(fill(logOf('citra')[0] ? logOf('citra')[0].html : '')))}</p></div></a>`;
   const left = 8 - ST.closed.length;
   return `<div class="lock">${avatar('citra', 46, { dim: true })}<div class="body"><b>Bank Kenari wants to meet you</b>Citra, Head of Collection. Opens when you reach Analyst, ${left} ${left === 1 ? 'request' : 'requests'} from now.<div class="bar"><i style="width:${(ST.closed.length / 8) * 100}%"></i></div></div>${I('lock')}</div>`;
 }
@@ -226,7 +228,7 @@ function renderChat(p) {
   if (act && !MST(act.id).started) UI.dock = 'min';
   else if (UI.dock === 'min') UI.dock = 'open';
   const head =`<header class="chathd">${LAP.matches ? '' : `<a class="icb" href="#desk" aria-label="Back to chats">${I('back')}</a>`}${avatar(p, 40, { on: true })}<div class="who"><b>${esc(P.name)}</b><small class="${UI.busy[p] ? 'live' : ''}" id="whostate">${UI.busy[p] ? 'typing…' : esc(P.role + ', ' + P.org)}</small></div></header>`;
-  const pin = act ? `<button class="pin" id="pin">${I('spark')}<span class="txt"><b>Request ${esc(act.id)}</b> ${strip(act.ask)}</span><span class="tag due">Due ${esc(act.due)}</span></button>` : '';
+  const pin = act ? `<button class="pin" id="pin">${I('spark')}<span class="txt"><b>Request ${esc(act.id)}</b> ${esc(strip(act.ask))}</span><span class="tag due">Due ${esc(act.due)}</span></button>` : '';
   const inner = `<div class="chatwrap"><section class="chatcol">${head}${pin}<div class="wall" id="wall" role="log" aria-label="Messages"></div>${!act && !held && LIST.some((m) => m.from === p) && !LAP.matches ? `<div class="foot" style="padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)"><a class="btn wide" href="${current() ? '#chat-' + current().from : '#desk'}">${current() ? `Next: ${esc(PEOPLE[current().from].short)}` : 'Back to chats'}</a></div>` : ''}</section>${act ? dockHTML(act) : held ? reviewHTML(held) : LAP.matches ? idlePanel(p) : ''}</div>`;
   app.innerHTML = shell('chat', inner);
   wireSide();
@@ -240,7 +242,7 @@ function renderChat(p) {
 }
 /** The line under a file card: how many rows, and the other workbooks it comes with. */
 function fileNote(m) {
-  const rows = m.first && m.last ? m.last - m.first + 1 : MS.rows.length;
+  const rows = m.first && m.last ? m.last - m.first + 1 : m.sheetRows ? m.sheetRows - 1 : MS.rows.length;
   const more = m.books && m.books.length > 1 ? ' · with ' + m.books.slice(1).map((b) => b.file).join(', ') : '';
   return rows + ' rows' + more;
 }
@@ -332,7 +334,7 @@ function renderMini() {
   const box = $('#minilog');
   if (!box || !UI.person) return;
   const m = activeFor(UI.person) || (ST.hold ? LIST.find((x) => x.id === ST.hold) : null);
-  $('#miniask').innerHTML = m ? `<b>Request ${esc(m.id)}</b> ${strip(m.ask)}` : '';
+  $('#miniask').innerHTML = m ? `<b>Request ${esc(m.id)}</b> ${esc(strip(m.ask))}` : '';
   box.innerHTML = logOf(UI.person).slice(-12).map(miniLine).join('') + (UI.busy[UI.person] ? `<p class="mm"><span class="typing"><span class="dots"><i></i><i></i><i></i></span></span></p>` : '');
   box.scrollTop = box.scrollHeight;
 }
@@ -495,8 +497,8 @@ function gridHTML(m, solved) {
     for (const col of cols) {
       const ref = col + r;
       let v = c[ref], cls = '';
-      if (r === 4) cls = 'hd';
-      else if (r < 4 && col === 'A') cls = 'lb';
+      if (r === (m.headRow || 4)) cls = 'hd';
+      else if (r < (m.headRow || 4) && col === 'A') cls = 'lb';
       else if (r >= m.first && num.includes(col)) { cls = 'n'; v = fmt(v); }
       else if (r >= m.first && dates.includes(col)) v = dateText(v);
       else if ((m.dateCells || []).includes(ref) && typeof v === 'number') v = dateText(v);
@@ -627,7 +629,7 @@ function dockHTML(m) {
   const left = coffeesLeft();
   return `<section class="dock ${LAP.matches ? 'open' : UI.dock}" id="dock" aria-label="Workbook">
     <button class="grab" id="grab" aria-label="Make the workbook bigger or smaller"></button>
-    <div class="shd">${bookTabsHTML(m, '· from ' + PEOPLE[m.from].short)}${dlButton()}${LAP.matches ? maxButton() : `<button class="icb" id="dockbig" aria-label="Full screen sheet">${I(UI.dock === 'full' ? 'collapse' : 'expand')}</button>`}</div>
+    <div class="shd">${bookTabsHTML(m, '· from ' + PEOPLE[m.from].short)}${aiButton()}${dlButton()}${LAP.matches ? maxButton() : `<button class="icb" id="dockbig" aria-label="Full screen sheet">${I(UI.dock === 'full' ? 'collapse' : 'expand')}</button>`}</div>
     <div class="fbar"><span class="nbox" title="Name box: the cell your answer goes in">${esc(m.answerCell)}</span><span class="fxi" aria-hidden="true">fx</span><div class="fxbox"><div class="paint" id="paint" aria-hidden="true"></div><input id="fx" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Formula for ${esc(m.answerCell)}" ${coarse ? 'inputmode="none"' : ''}></div></div>
     ${m.spill ? `<div class="fxlabel">Type one formula in <b>${esc(m.answerCell)}</b>. Its answer spills down and across by itself.</div>` : m.fill ? `<div class="fxlabel">Type it in <b>${esc(m.answerCell)}</b>. When you send, Kicau copies it down to <b>${esc(m.fill.col + m.fill.last)}</b>.</div>` : LAP.matches ? `<div class="fxlabel">Answer cell <b>${esc(m.answerCell)}</b> Tap cells, or drag across them. F4 fixes a reference with $.</div>` : ''}
     <div class="gw" id="gw">${sheetGrid(m)}</div>
@@ -745,6 +747,8 @@ function cycleAbs() {
 function wireDock(m) {
   const dl = $('#dlx');
   if (dl) dl.onclick = () => downloadXlsx(m);
+  const ai = $('#cpai');
+  if (ai) ai.onclick = () => copyForAI(m);
   if (m.kind === 'macro') { wireMacro(m); return; }
   if (m.kind === 'excel') { wireExcel(m); return; }
   if (BUILDERS.includes(m.kind)) { wireBuild(m); return; }
@@ -842,7 +846,7 @@ async function send() {
   }
   const typed = inp.value;
   const v = Check.judge(m, typed, run(m));
-  window.__lastVerdict = v;
+  window.__lastVerdict = Object.assign({ mid: m.id }, v);
   const st = MST(m.id);
   if (v.state === 'empty' || v.state === 'error') {
     await play(m.from, [{ k: 'nudge', who: 'sari', pre: true, title: v.title, plain: v.plain, fix: v.fix }]);
@@ -950,7 +954,7 @@ function macroDockHTML(m) {
     <div class="mac-acts"><button class="btn ghost" id="mback" aria-label="Back one line">${I('undo')}</button><button class="btn ghost" id="mend" aria-label="Run to the end">${I('ff')}End</button><button class="btn" id="mstep">${I('play')}Run the first line</button></div>
     <div class="msgbox" id="mmsg" hidden role="alertdialog" aria-label="Message box"><small>Microsoft Excel</small><span id="mmsgt"></span><button class="btn wide sm" id="mok" style="margin-top:10px">OK</button></div></section>`;
 }
-const KW = /\b(Sub|End Sub|Dim|As|Long|For|To|Next|If|Then|Else|End If|MsgBox)\b/g;
+const KW = /\b(On Error GoTo|On Error Resume Next|Exit Sub|End Sub|End If|Do While|Sub|Dim|As|Long|Double|String|Boolean|For|To|Next|ElseIf|If|Then|Else|Loop|MsgBox|InputBox|IsNumeric|GoTo|And|Or|Not|Mod)\b/g;
 function vbPaint(line) {
   const c = line.indexOf("'");
   if (c >= 0) return esc(line.slice(0, c)) + '<span class="cm">' + esc(line.slice(c)) + '</span>';
@@ -1026,6 +1030,51 @@ function loadExcel() {
   if (!excelLoading) excelLoading = new Promise((ok, fail) => { const sc = document.createElement('script'); sc.src = EXCELJS; sc.onload = () => ok(window.ExcelJS); sc.onerror = () => { excelLoading = null; fail(new Error('ExcelJS did not load')); }; document.head.append(sc); });
   return excelLoading;
 }
+/* ---------- Copy for AI ----------
+   One tap copies a message for Claude or any AI: the task, the cell to answer in, every open sheet as a table, the
+   formula so far and Kicau's last verdict. It asks the AI to coach, not to hand over the answer. */
+const aiButton = () => `<button class="icb ai" id="cpai" type="button" aria-label="Copy for AI" title="Copy for AI: the task, the sheet and your formula">${I('spark')}<span>Copy for AI</span></button>`;
+function sheetAsTable(cells, cols, last, dateCols, first, dateCells) {
+  const lines = [['', ...cols].join('\t')];
+  const asDate = (serial) => dateText(serial) + ' ' + new Date(Date.UTC(1899, 11, 30) + serial * 864e5).getUTCFullYear();
+  for (let r = 1; r <= last; r++) {
+    const row = cols.map((c) => { let v = cells[c + r]; if (v === undefined) return ''; if (typeof v === 'number' && ((r >= first && (dateCols || []).includes(c)) || (dateCells || []).includes(c + r))) v = asDate(v); return String(v); });
+    if (row.some((x) => x !== '')) lines.push([r, ...row].join('\t'));
+  }
+  return lines.join('\n');
+}
+function aiText(m) {
+  const plain = (h) => String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*<p>/gi, '\n').replace(/<\/?[a-z][^>]*>/gi, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
+  const task = m.practice ? plain(m.statement) : [plain(fill((m.intro || []).filter((l) => l !== '@file').join(' '))), 'In short: ' + plain(m.ask)].join('\n');
+  const where = m.spill ? `Type one formula in ${m.answerCell}; it spills.` : m.fill ? `Type the formula in ${m.answerCell} and fill it down to ${m.fill.col}${m.fill.last}.` : `The answer goes in ${m.answerCell}.`;
+  const parts = [`I am learning Excel on Kenari Excel Lab (Microsoft 365). Please coach me: explain the idea and point out my mistake, but do not give me the full formula unless I ask for it.`, '', `Task${m.practice ? ' (practice problem ' + m.n + ', ' + m.difficulty + ')' : ' (request ' + m.id + ')'}:`, task, where, ''];
+  for (const b of booksOf(m)) for (const sh of b.sheets) {
+    const cells = sh.main ? m.cells : sheetCells(m, b.file, sh.name);
+    const cols = sh.main ? (m.cols || COLS) : sh.cols;
+    parts.push(`Workbook ${b.file}, sheet ${sh.name}${sh.main ? ' (the answer goes here)' : ''}:`, sheetAsTable(cells, cols, sh.main ? m.last : sh.last, sh.main ? (m.dateCols || ['A']) : sh.dateCols, sh.main ? m.first : sh.first, sh.main ? m.dateCells : sh.dateCells), '');
+  }
+  const f = ($('#fx') || {}).value || '';
+  parts.push(`My formula so far: ${f && f !== '=' ? f : '(nothing yet)'}`);
+  /* Only what Kicau said about THIS task: a verdict from another problem would mislead the AI. */
+  const lv = window.__lastVerdict;
+  const said = ($('#pres') || {}).textContent || (lv && lv.mid === m.id && lv.title) || '';
+  if (said) parts.push(`Kicau said: ${said.replace(/\s+/g, ' ').trim()}`);
+  parts.push('', 'My Excel may use ; between arguments (Indonesian settings); Kicau accepts both.');
+  return parts.join('\n');
+}
+async function copyForAI(m) {
+  const text = aiText(m);
+  try { await navigator.clipboard.writeText(text); flash('Copied. Paste it into Claude or any AI.'); return; } catch (e) { /* the frame may refuse the clipboard: show the text to copy by hand */ }
+  document.querySelectorAll('.aicopy').forEach((x) => x.remove());
+  const el = document.createElement('div');
+  el.className = 'aicopy';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Copy for AI');
+  el.innerHTML = `<div class="in"><b>Copy this, then paste it into Claude or any AI</b><textarea readonly>${esc(text)}</textarea><button class="btn sm" type="button">Done</button></div>`;
+  document.body.append(el);
+  const ta = el.querySelector('textarea'); ta.focus(); ta.select();
+  el.querySelector('button').onclick = () => el.remove();
+}
 const dlButton = () => `<button class="icb dl" id="dlx" aria-label="Download for Excel" title="Download for Excel">${I('download')}</button>`;
 /** The request's sheet as a real .xlsx: the same cells, headers in bold, the answer cells marked. */
 /** Write a sheet's cells into an ExcelJS worksheet: bold headers, dates as dates, thousands separators. */
@@ -1035,8 +1084,8 @@ function fillWorksheet(ws, cells, o) {
     const row = +ref.replace(/\D/g, ''), col = ref.replace(/\d/g, '');
     if (((row >= o.first && o.dates.includes(col)) || (o.dateCells || []).includes(ref)) && typeof v === 'number') { cell.value = new Date(Date.UTC(1899, 11, 30) + v * 864e5); cell.numFmt = 'dd mmm'; }
     else cell.value = v;
-    if (row === 4) cell.font = { bold: true };
-    if (row < 4 && col === 'A') cell.font = { bold: true };
+    if (row === (o.head || 4)) cell.font = { bold: true };
+    if (row < (o.head || 4) && col === 'A') cell.font = { bold: true };
     if (typeof v === 'number' && v >= 1000) cell.numFmt = '#,##0';
   }
   o.cols.forEach((c, i) => { ws.getColumn(i + 1).width = c === 'A' ? 16 : c === 'B' ? 22 : 14; });
@@ -1048,15 +1097,15 @@ async function buildXlsx(m) {
   const wb = new X.Workbook();
   wb.creator = 'Kicau, Kenari Excel Lab';
   const ws = wb.addWorksheet(m.sheetName || 'Sheet1');
-  fillWorksheet(ws, m.cells, { first: m.first, dates: m.dateCols || ['A'], dateCells: m.dateCells, cols: m.cols || COLS });
-  const isReport = BUILDERS.includes(m.kind) || m.pivotCheck;
+  fillWorksheet(ws, m.cells, { first: m.first, head: m.headRow, dates: m.dateCols || ['A'], dateCells: m.dateCells, cols: m.cols || COLS });
+  const isReport = BUILDERS.includes(m.kind) || m.pivotCheck || m.gpd;
   if (!isReport) for (const ref of fillRefs(m)) ws.getCell(ref).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF3B0' } };
   /* The other sheets of the same workbook come along. */
   for (const b of booksOf(m)) if (b.file === m.file) for (const sh of b.sheets) if (!sh.main) fillWorksheet(wb.addWorksheet(sh.name), sheetCells(m, b.file, sh.name), { first: sh.first, dates: sh.dateCols || [], cols: sh.cols });
   const req = wb.addWorksheet('Request');
   req.getCell('A1').value = PEOPLE[m.from].name + ', ' + PEOPLE[m.from].role;
   req.getCell('A2').value = strip(m.ask);
-  req.getCell('A3').value = isReport ? 'Build it in Excel from the data on ' + (m.sheetName || 'Sheet1') + '.' : m.spill ? 'Type one formula in ' + m.answerCell + ' and let it spill.' : m.fill ? 'Type the formula in ' + m.answerCell + ', then copy it down to ' + m.fill.col + m.fill.last + '.' : 'Type the formula in ' + m.answerCell + '.';
+  req.getCell('A3').value = m.xstep ? strip(m.xstep) + '.' : isReport ? 'Build it in Excel from the data on ' + (m.sheetName || 'Sheet1') + '.' : m.spill ? 'Type one formula in ' + m.answerCell + ' and let it spill.' : m.fill ? 'Type the formula in ' + m.answerCell + ', then copy it down to ' + m.fill.col + m.fill.last + '.' : 'Type the formula in ' + m.answerCell + '.';
   if (m.books && m.books.length > 1) req.getCell('A4').value = 'Open these workbooks too, with their names unchanged: ' + m.books.slice(1).map((b) => b.file).join(', ') + '. Then click into them while you type, and Excel writes the links.';
   req.getColumn(1).width = 90;
   return xlsxBlob(wb);
@@ -1114,13 +1163,14 @@ function excelDockHTML(m) {
     <button class="grab" id="grab" aria-label="Make the workbook bigger or smaller"></button>
     <div class="shd"><span class="xl">X</span><span class="nm">${esc(m.file)}</span><small>· real Excel</small>${maxButton()}</div>
     <div class="xsteps"><div class="xstep"><b>1</b><span>${m.books && m.books.length > 1 ? `Download the ${m.books.length} files and open them all in Excel` : 'Download the file'}</span><button class="btn sm" id="xdl">${I('download')}Download for Excel</button></div>
-    <div class="xstep"><b>2</b><span>${m.pivotCheck ? 'Insert a PivotTable: Distributor in Rows, Sum of Net in Values, then save' : m.spill ? `Type one formula in <code>${esc(m.answerCell)}</code> in Excel and let it spill, then save` : m.fill ? `Type the formula in <code>${esc(m.answerCell)}</code> and copy it down to <code>${esc(m.fill.col + m.fill.last)}</code> in Excel, then save` : `Type the formula in <code>${esc(m.answerCell)}</code> in Excel, then save`}</span></div>
+    <div class="xstep"><b>2</b><span>${m.xstep ? m.xstep : m.pivotCheck ? 'Insert a PivotTable: Distributor in Rows, Sum of Net in Values, then save' : m.spill ? `Type one formula in <code>${esc(m.answerCell)}</code> in Excel and let it spill, then save` : m.fill ? `Type the formula in <code>${esc(m.answerCell)}</code> and copy it down to <code>${esc(m.fill.col + m.fill.last)}</code> in Excel, then save` : `Type the formula in <code>${esc(m.answerCell)}</code> in Excel, then save`}</span></div>
     <div class="xstep"><b>3</b><span>Send the file back</span><label class="btn sm" for="xup">${I('upload')}Upload .xlsx</label><input type="file" id="xup" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" class="sr"></div></div>
     <div class="gw" id="gw">${gridHTML(m)}</div></section>`;
 }
 /** Read an uploaded workbook and judge column I: every grade right, and every cell a formula. */
 async function checkUpload(m, buf, name) {
   if (!m || m.kind !== 'excel' || UI.busy[m.from]) return;
+  if (m.gpd) return checkGpdUpload(m, buf, name);
   if (m.pivotCheck) return checkPivotUpload(m, buf, name);
   const st = MST(m.id);
   let got = [], formulas = 0, readErr = null;
@@ -1155,40 +1205,91 @@ async function checkUpload(m, buf, name) {
     : formulas < needF && wrongRow < 0 ? m.replies.typed
     : m.rowReply ? fill(m.rowReply, { row, got: esc(fmt(got[wrongRow] == null ? 'nothing' : got[wrongRow])), want: esc(fmt(want[wrongRow])), key: esc(m.cells[(m.keyCol || 'B') + row]) })
     : `Row ${row} says ${esc(fmt(got[wrongRow] === undefined || got[wrongRow] === null ? 'nothing' : got[wrongRow]))}, but ${esc(m.cells['B' + row])} is ${m.cells['F' + row]} days late, so our rule gives ${esc(fmt(want[wrongRow]))}.`;
-  await play(m.from, [{ k: 'text', who: m.from, html: reply }, { k: 'sari', who: 'sari', html: readErr ? 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' : 'Fix it in Excel, save, and upload again. Your formula should start in <b>' + m.answerCell + '</b>' + (m.spill ? '.' : ' and be copied down with the fill handle.') }]);
+  await play(m.from, [{ k: 'text', who: m.from, html: reply }, { k: 'sari', who: 'sari', html: readErr ? 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' : m.valuesOnly ? 'Click the <b>' + esc(m.sheetName || 'Sheet1') + '</b> tab, then run the macro again so column ' + esc(m.fill.col) + ' is filled in. Save, and upload again.' : 'Fix it in Excel, save, and upload again. Your formula should start in <b>' + m.answerCell + '</b>' + (m.spill ? '.' : ' and be copied down with the fill handle.') }]);
 }
 /** A real PivotTable: Excel saves its visible cells like any others, so find each distributor and the total beside it. */
 async function checkPivotUpload(m, buf, name) {
-  const want = m.pairs || MS.DATA_TOTALS, found = {};
+  const want = m.pairs || MS.DATA_TOTALS, seen = Object.create(null), per = [];
   let readErr = null, sheets = 0;
   try {
     const X = await loadExcel();
     const wb = new X.Workbook();
     await wb.xlsx.load(buf);
     sheets = wb.worksheets.length;
-    wb.worksheets.forEach((ws) => ws.eachRow((row) => {
-      row.eachCell((cell, col) => {
-        const k = typeof cell.value === 'string' ? cell.value.trim() : null;
-        if (!k || !(k in want)) return;
-        const nv = row.getCell(col + 1).value;
-        const n = nv && typeof nv === 'object' ? nv.result : nv;
-        if (typeof n === 'number' && Math.abs(n - want[k]) < 1) found[k] = true;
+    /* A PivotTable saves its cells as plain values: a label, and its number in the next column. */
+    wb.worksheets.forEach((ws) => {
+      const own = Object.create(null);
+      per.push(own);
+      ws.eachRow((row) => {
+        row.eachCell((cell, col) => {
+          const k = typeof cell.value === 'string' ? cell.value.trim() : null;
+          if (!k) return;
+          const nv = row.getCell(col + 1).value;
+          const n = nv && typeof nv === 'object' ? nv.result : nv;
+          if (typeof n === 'number') { (seen[k] = seen[k] || []).push(n); (own[k] = own[k] || []).push(n); }
+        });
       });
-    }));
+    });
   } catch (err) { readErr = err; }
+  const has = (tot) => (k) => (seen[k] || []).some((n) => Math.abs(n - tot[k]) < 1);
   MST(m.id).attempts++;
-  const missing = Object.keys(want).filter((k) => !found[k]);
-  logOf(m.from).push({ k: 'upload', who: 'me', mission: m.id, name: name || 'workbook.xlsx', summary: readErr ? 'could not be read' : `${sheets} sheets, ${Object.keys(want).length - missing.length} of ${Object.keys(want).length} totals found`, t: clock() });
+  const missing = Object.keys(want).filter((k) => !has(want)(k));
+  /* The unfiltered totals where filtered ones were asked for: the slicer (or filter) is not set. */
+  const unfiltered = !!m.pairs && Object.keys(MS.DATA_TOTALS).every(has(MS.DATA_TOTALS));
+  /* Category as an outer Rows field lists the right totals among the others. A filtered PivotTable shows only
+     the distributors asked for, each beside one number. Sheet1 has text after every name, so it never counts. */
+  const right = (s, k) => (s[k] || []).some((n) => Math.abs(n - want[k]) < 1);
+  /* Stray: a distributor that should be filtered out is showing, or one that is right also shows another number. */
+  const strayOn = (s) => Object.keys(MS.DATA_TOTALS).some((k) => !(k in want) && (s[k] || []).length) || Object.keys(want).some((k) => right(s, k) && s[k].some((n) => Math.abs(n - want[k]) >= 1));
+  /* One sheet with every total asked for and nothing else is the filtered PivotTable: an older one elsewhere does not count against it. */
+  const clean = per.some((s) => Object.keys(want).every((k) => right(s, k)) && !strayOn(s));
+  const stray = !!m.pivotAll && !clean && strayOn(seen);
+  logOf(m.from).push({ k: 'upload', who: 'me', mission: m.id, name: name || 'workbook.xlsx', summary: readErr ? 'could not be read' : `${sheets} sheets, ${Object.keys(want).length - missing.length} of ${Object.keys(want).length} totals found${stray ? ', other totals too' : ''}`, t: clock() });
   save();
   renderWall();
-  if (!readErr && !missing.length) {
+  if (!readErr && !missing.length && !stray) {
     MST(m.id).solved = 'PivotTable';
     await play(m.from, m.replies.pass.map((l, i, a) => ({ k: 'text', who: m.from, html: fill(l), react: i === a.length - 1 ? '🙏🎉' : '' })));
     await closeMission(m);
     return;
   }
-  const reply = readErr ? 'Hmm, I cannot open that file 🤔 Is it saved as Excel Workbook (.xlsx)?' : `I cannot find the right total for <b>${esc(missing[0])}</b> 🤔 Is Net summed, and Distributor in Rows?`;
-  await play(m.from, [{ k: 'text', who: m.from, html: reply }, { k: 'sari', who: 'sari', html: 'In the PivotTable field list, tick <b>Distributor</b> (it goes to Rows) and <b>Net</b> (it goes to Values as Sum). Save, then upload again.' }]);
+  const reply = readErr ? 'Hmm, I cannot open that file 🤔 Is it saved as Excel Workbook (.xlsx)?' : (unfiltered || stray) && m.pivotAll ? fill(m.pivotAll) : fill(m.pivotMiss || 'I cannot find the right total for <b>{miss}</b> 🤔 Is Net summed, and Distributor in Rows?', { miss: esc(missing[0]) });
+  await play(m.from, [{ k: 'text', who: m.from, html: reply }, { k: 'sari', who: 'sari', html: readErr ? 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' : fill(m.pivotHint || 'In the PivotTable field list, tick <b>Distributor</b> (it goes to Rows) and <b>Net</b> (it goes to Values as Sum). Save, then upload again.') }]);
+}
+/** GETPIVOTDATA: some cell holds a GETPIVOTDATA formula whose saved result is the number asked for. */
+async function checkGpdUpload(m, buf, name) {
+  const g = m.gpd;
+  let readErr = null, found = 'none', sheets = 0;
+  const rank = { none: 0, other: 1, calc: 2, link: 2, pass: 3 };
+  try {
+    const X = await loadExcel();
+    const wb = new X.Workbook();
+    await wb.xlsx.load(buf);
+    sheets = wb.worksheets.length;
+    wb.worksheets.forEach((ws) => ws.eachRow((row) => row.eachCell((cell) => {
+      const v = cell.value;
+      if (!v || typeof v !== 'object') return;
+      /* cell.formula also reads a filled-down (shared) formula, which the raw value only points at. */
+      const f = String(cell.formula || '');
+      if (!f) return;
+      const hit = typeof v.result === 'number' && Math.abs(v.result - g.want) < 1;
+      const bare = /^(?:(?:'[^']+'|[\w.]+)!)?\$?[A-Z]{1,3}\$?\d+$/i.test(f.trim());
+      const k = /GETPIVOTDATA\s*\(/i.test(f) ? (hit ? 'pass' : 'other') : hit ? (bare ? 'link' : 'calc') : 'none';
+      if (rank[k] > rank[found]) found = k;
+    })));
+  } catch (err) { readErr = err; }
+  MST(m.id).attempts++;
+  logOf(m.from).push({ k: 'upload', who: 'me', mission: m.id, name: name || 'workbook.xlsx', summary: readErr ? 'could not be read' : `${sheets} sheets, ${found === 'pass' ? 'GETPIVOTDATA found' : found === 'link' ? 'a plain cell link' : found === 'calc' ? 'another formula' : found === 'other' ? 'GETPIVOTDATA with another number' : 'no GETPIVOTDATA'}`, t: clock() });
+  save();
+  renderWall();
+  if (!readErr && found === 'pass') {
+    MST(m.id).solved = 'GETPIVOTDATA';
+    await play(m.from, m.replies.pass.map((l, i, a) => ({ k: 'text', who: m.from, html: fill(l), react: i === a.length - 1 ? '🙏🎉' : '' })));
+    await closeMission(m);
+    return;
+  }
+  const say = readErr ? { reply: 'Hmm, I cannot open that file 🤔 Is it saved as Excel Workbook (.xlsx)?', hint: 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' } : g[found];
+  await play(m.from, [{ k: 'text', who: m.from, html: fill(say.reply) }, { k: 'sari', who: 'sari', html: fill(say.hint) }]);
 }
 function wireExcel(m) {
   $('#xdl').onclick = () => downloadXlsx(m);
@@ -1240,9 +1341,14 @@ const sameTable = (a, b) => JSON.stringify(a.head) === JSON.stringify(b.head) &&
 
 /* ---------- Macros with one line to write: run the whole macro, compare what it did to the sheet ---------- */
 const fullCode = (m, line) => m.code.map((l) => (l.trim() === '___' ? l.replace('___', line) : l)).join('\n');
-/** Run a macro to the end on a copy of the sheet. Returns {sheet, fill, msgs} or {error}. */
-function runMacro(m, line) {
-  try { const mac = VBA.create(fullCode(m, line), JSON.parse(JSON.stringify(m.sheet))); const st = mac.runToEnd(); return { sheet: st.sheet, fill: st.fill, msgs: st.msgs }; }
+/** Run a macro to the end on a copy of the sheet. Returns {sheet, fill, msgs, asked, stopped, excel, why} or {error}.
+    asked: what each InputBox was answered (m.inputs, typed by the colleague). stopped: the run-time error that ended it early;
+    excel is that error in Excel's own words, why is Kicau's explanation. error: Kicau could not run the line at all. */
+function runMacro(m, line, inputs) {
+  try { const mac = VBA.create(fullCode(m, line), JSON.parse(JSON.stringify(m.sheet)), { inputs: inputs || m.inputs || [], who: PEOPLE[m.from].short }); const st = mac.runToEnd();
+    /* st.vba is VBA's own error number. Without one, the demo itself gave up: that is never Excel's doing. */
+    if (st.error && !st.vba) return { error: st.error };
+    return { sheet: st.sheet, fill: st.fill, msgs: st.msgs, asked: st.asked, stopped: st.error || '', excel: st.vba ? "Run-time error '" + st.vba + "': " + st.vbaDesc : '', why: st.vbaMore || '' }; }
   catch (err) { return { error: String(err && err.message || err) }; }
 }
 function macroSheetHTML(m, res) {
@@ -1263,15 +1369,22 @@ function vbaFixHTML(m) {
     <div class="shd"><span class="xl m">X</span><span class="nm">${esc(m.file)}</span><small>· ${esc(m.macroName)}</small>${maxButton()}</div>
     <div class="mac"><div class="split"><div class="code-v" id="codev">${code}</div><div class="gw" id="mgw">${macroSheetHTML(m, st.res)}</div></div>
     <div class="brow">${m.choices.map((c) => `<button class="chip" data-line="${esc(c)}">${esc(c.trim())}</button>`).join('')}</div>
-    ${st.res && st.res.msgs && st.res.msgs.length ? `<p class="bsum">MsgBox: ${esc(st.res.msgs[st.res.msgs.length - 1])}</p>` : ''}</div>
+    <div id="vsum">${macroSumHTML(m, st.res)}</div></div>
     <div class="mac-acts"><button class="btn ghost" id="vrun">${I('play')}Run it</button><button class="btn" id="vsend">${I('send')}Send to ${esc(PEOPLE[m.from].short)}</button></div></section>`;
+}
+function macroSumHTML(m, res) {
+  if (!res) return '';
+  const typed = (res.asked || []).map((a) => (a.answer === '' ? 'nothing (Cancel)' : a.answer));
+  return (typed.length ? `<p class="bsum">InputBox: ${esc(PEOPLE[m.from].short)} typed ${esc(typed.join(', '))}</p>` : '')
+    + (res.msgs && res.msgs.length ? `<p class="bsum">MsgBox: ${esc(res.msgs[res.msgs.length - 1])}</p>` : '')
+    + (res.stopped ? `<p class="bsum stop">The macro stopped: ${esc(res.stopped)}</p>` : '');
 }
 function wireVbaFix(m) {
   const st = MST(m.id);
   const inp = $('#vline');
   inp.oninput = () => { st.line = inp.value; save(); };
   $('#dock').querySelectorAll('[data-line]').forEach((b) => { b.onclick = () => { inp.value = b.dataset.line.trim(); st.line = inp.value; save(); }; });
-  $('#vrun').onclick = () => { st.res = runMacro(m, inp.value); save(); if (st.res.error) flash('Kicau could not run it: ' + st.res.error); $('#mgw').innerHTML = macroSheetHTML(m, st.res); };
+  $('#vrun').onclick = () => { st.res = runMacro(m, inp.value); save(); if (st.res.error) flash('Kicau could not run it: ' + st.res.error); $('#mgw').innerHTML = macroSheetHTML(m, st.res); $('#vsum').innerHTML = macroSumHTML(m, st.res.error ? null : st.res); };
   $('#vsend').onclick = () => sendVba(m);
   $('#grab').onclick = () => setDock(UI.dock === 'full' ? 'open' : 'full');
 }
@@ -1283,11 +1396,19 @@ async function sendVba(m) {
   st.attempts++;
   const mine = runMacro(m, line), want = runMacro(m, m.solutionLine);
   st.res = mine.error ? null : mine;
-  const ok = !mine.error && JSON.stringify(mine.sheet) === JSON.stringify(want.sheet) && JSON.stringify(mine.fill) === JSON.stringify(want.fill) && JSON.stringify(mine.msgs) === JSON.stringify(want.msgs);
+  /* Cells are compared by address, so the order a macro wrote them in does not matter. */
+  const flat = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+  const same = (a, b) => !a.error && !a.stopped && flat(a.sheet) === flat(b.sheet) && flat(a.fill) === flat(b.fill) && JSON.stringify(a.msgs) === JSON.stringify(b.msgs);
+  let ok = same(mine, want), fixed = false;
+  /* With an InputBox, a second answer catches a value typed into the macro instead of asked for. */
+  if (ok && m.altInputs && !same(runMacro(m, line, m.altInputs), runMacro(m, m.solutionLine, m.altInputs))) { ok = false; fixed = true; }
+  /* A second list the learner does not see catches a line that only fits today's numbers. */
+  if (ok && m.altSheet) { const alt = Object.assign({}, m, { sheet: m.altSheet }); if (!same(runMacro(alt, line), runMacro(alt, m.solutionLine))) { ok = false; fixed = true; } }
   logOf(m.from).push({ k: 'built', who: 'me', mission: m.id, text: line, html: mine.error ? '' : macroSheetHTML(m, mine), ok, t: clock() });
   save();
   renderWall();
   const g = $('#mgw'); if (g && !mine.error) g.innerHTML = macroSheetHTML(m, mine);
+  const vs = $('#vsum'); if (vs) vs.innerHTML = macroSumHTML(m, mine.error ? null : mine);
   if (ok) {
     st.solved = line;
     await play(m.from, m.replies.pass.map((l, i, a) => ({ k: 'text', who: m.from, html: fill(l), react: i === a.length - 1 ? '🙏🎉' : '' })));
@@ -1295,8 +1416,14 @@ async function sendVba(m) {
     return;
   }
   await play(m.from, mine.error
-    ? [{ k: 'sari', who: 'sari', html: 'Kicau could not run that line: ' + esc(mine.error) + ' Check the spelling and the brackets.' }]
-    : [{ k: 'text', who: m.from, html: fill(m.replies.wrong) }, { k: 'sari', who: 'sari', html: m.nudge }]);
+    ? [{ k: 'sari', who: 'sari', html: 'Kicau could not run that line: ' + esc(/[.!?]$/.test(mine.error) ? mine.error : mine.error + '.') + (/spelling|real Excel|loop can end|needs Then/i.test(mine.error) ? '' : ' Check the spelling and the brackets.') }]
+    : mine.stopped
+      ? [{ k: 'text', who: m.from, html: fill(m.replies.stopped || 'It stopped halfway 😟 Excel says: <b>{stop}</b>', { stop: esc(mine.excel) }) }, { k: 'sari', who: 'sari', html: (mine.why ? esc(mine.why) + ' ' : '') + m.nudge }]
+      : m.inputs && !(mine.asked || []).length && m.replies.noask
+      ? [{ k: 'text', who: m.from, html: fill(m.replies.noask) }, { k: 'sari', who: 'sari', html: m.nudge }]
+      : fixed && m.replies.fixed
+      ? [{ k: 'text', who: m.from, html: fill(m.replies.fixed) }, { k: 'sari', who: 'sari', html: m.nudge }]
+      : [{ k: 'text', who: m.from, html: fill(m.replies.wrong) }, { k: 'sari', who: 'sari', html: m.nudge }]);
 }
 
 /* ---------- Report builders: PivotTable, chart, and rules (conditional formatting, data validation) ---------- */
@@ -1719,7 +1846,7 @@ function practiceDockHTML(m) {
   const where = m.spill ? `Type one formula in <b>${esc(m.answerCell)}</b>. It spills by itself.` : m.fill ? `Type it in <b>${esc(m.answerCell)}</b>. Submit fills it down to <b>${esc(m.fill.col + m.fill.last)}</b>.` : `Answer cell <b>${esc(m.answerCell)}</b>`;
   return `<section class="dock ${LAP.matches ? 'open' : UI.dock === 'min' ? 'open' : UI.dock}" id="dock" aria-label="Workbook">
     <button class="grab" id="grab" aria-label="Make the workbook bigger or smaller"></button>
-    <div class="shd">${bookTabsHTML(m, '· problem ' + m.n)}${LAP.matches ? maxButton() : `<button class="icb" id="dockbig" aria-label="Full screen sheet">${I(UI.dock === 'full' ? 'collapse' : 'expand')}</button>`}</div>
+    <div class="shd">${bookTabsHTML(m, '· problem ' + m.n)}${aiButton()}${LAP.matches ? maxButton() : `<button class="icb" id="dockbig" aria-label="Full screen sheet">${I(UI.dock === 'full' ? 'collapse' : 'expand')}</button>`}</div>
     <div class="fbar"><span class="nbox" title="Name box: the cell your answer goes in">${esc(m.answerCell)}</span><span class="fxi" aria-hidden="true">fx</span><div class="fxbox"><div class="paint" id="paint" aria-hidden="true"></div><input id="fx" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Formula for ${esc(m.answerCell)}" ${coarse ? 'inputmode="none"' : ''}></div></div>
     <div class="fxlabel">${where}</div>
     <div class="gw" id="gw">${sheetGrid(m)}</div>
@@ -1752,7 +1879,7 @@ function drawProblem(m, P) {
   wireMax();
   const ps = $('#pshow');
   if (ps) ps.onclick = () => { $('#psol').innerHTML = solutionHTML(m); };
-  $('#preset').onclick = () => { const st = MST(m.id); st.draft = ''; st.shownVals = null; st.shown = undefined; st.shownOk = false; save(); setFormula(m.starter || '='); const gw = $('#gw'); if (gw) { gw.innerHTML = sheetGrid(m); padGrid(gw); } $('#pres').innerHTML = ''; };
+  $('#preset').onclick = () => { window.__lastVerdict = null; const st = MST(m.id); st.draft = ''; st.shownVals = null; st.shown = undefined; st.shownOk = false; save(); setFormula(m.starter || '='); const gw = $('#gw'); if (gw) { gw.innerHTML = sheetGrid(m); padGrid(gw); } $('#pres').innerHTML = ''; };
   $('#ppick2').onclick = () => { const todo = L.filter((x) => !pr.solved[x.id] && x.id !== m.id); const pick = todo.length ? todo[Math.floor(Math.random() * todo.length)] : L[0]; location.hash = '#p-' + pick.n; };
   if (solved && !MST(m.id).draft) setFormula(solved.formula);
   fitGrids();
@@ -1766,7 +1893,7 @@ function submitPractice(m) {
   if (!ENG.api) { const e = $('#engmsg'); if (e) { e.hidden = false; e.textContent = ENG.failed ? 'The practice sheet did not load. Reload to try again.' : 'Warming up the practice sheet. Submit again in a moment.'; } return; }
   const typed = $('#fx').value;
   const v = Check.judge(m, typed, run(m));
-  window.__lastVerdict = v;
+  window.__lastVerdict = Object.assign({ mid: m.id }, v);
   const pr = PR(), st = MST(m.id);
   if (v.state === 'empty') { box.innerHTML = `<div class="verdict err"><b>Nothing to submit</b><p>${esc(v.plain)}</p></div>`; return; }
   if (v.state === 'error') { box.innerHTML = `<div class="verdict err"><b>${esc(v.title)}</b><p>${esc(v.plain)}</p>${v.fix ? `<p>Try <code>${esc(v.fix.formula)}</code></p>` : ''}</div>`; return; }
@@ -1844,4 +1971,4 @@ if (!UI.introPlaying) { engineGo(); document.documentElement.classList.remove('k
 render();
 
 /* For the browser tests. */
-window.__kicau = { setLine: (l) => { MST(current().id).line = l; }, sendVba: () => sendVba(current()), runQuery, setSteps: (steps) => { cfgOf(current()).steps = JSON.parse(JSON.stringify(steps)); }, setCfg: (cfg) => { const m = current(); Object.assign(cfgOf(m), cfg); }, sendBuild: () => sendBuild(current()), pivot, get ST() { return ST; }, LIST, MS, send, setFormula, coffee, pick, current, engine: enginePromise, run: (m) => run(m), Check, fillValues, uploadBuffer: (buf, name) => checkUpload(current(), buf, name || 'koleksi_oktober.xlsx'), buildXlsx: (m) => buildXlsx(m || current()), buildBooks: (m) => buildBooks(m || current()), cont, refsIn, get UI() { return UI; }, loadPractice, submitPractice, PR };
+window.__kicau = { setLine: (l) => { MST(current().id).line = l; }, sendVba: () => sendVba(current()), runQuery, setSteps: (steps) => { cfgOf(current()).steps = JSON.parse(JSON.stringify(steps)); }, setCfg: (cfg) => { const m = current(); Object.assign(cfgOf(m), cfg); }, sendBuild: () => sendBuild(current()), pivot, get ST() { return ST; }, LIST, MS, send, setFormula, coffee, pick, current, engine: enginePromise, run: (m) => run(m), Check, fillValues, uploadBuffer: (buf, name) => checkUpload(current(), buf, name || 'koleksi_oktober.xlsx'), buildXlsx: (m) => buildXlsx(m || current()), buildBooks: (m) => buildBooks(m || current()), cont, refsIn, get UI() { return UI; }, loadPractice, submitPractice, PR, aiText };

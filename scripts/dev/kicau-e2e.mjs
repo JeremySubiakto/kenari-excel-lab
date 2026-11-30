@@ -168,7 +168,7 @@ const inView = async (p, sel, name) => {
 
   /* The rest of the week. */
   for (let guard = 0; guard < 200; guard++) {
-    const m = await p.ev(`(() => { const c = window.__kicau.current(); return c ? { id: c.id, from: c.from, kind: c.kind, solution: c.solution, want: c.want, steps: c.solutionSteps, line: c.solutionLine, choices: c.choices, valuesOnly: !!c.valuesOnly, pivotCheck: !!c.pivotCheck } : null; })()`);
+    const m = await p.ev(`(() => { const c = window.__kicau.current(); return c ? { id: c.id, from: c.from, kind: c.kind, solution: c.solution, want: c.want, steps: c.solutionSteps, line: c.solutionLine, choices: c.choices, valuesOnly: !!c.valuesOnly, pivotCheck: !!c.pivotCheck, pairs: !!c.pairs, gpd: !!c.gpd, altInputs: !!c.altInputs, inputs: c.inputs } : null; })()`);
     if (!m) break;
     await pressContinue(p, 'phone ' + m.id, false);
     if ((await p.ev(`location.hash`)) !== '#chat-' + m.from) await p.ev(`location.hash = '#chat-${m.from}'`);
@@ -176,11 +176,81 @@ const inView = async (p, sel, name) => {
     await sleep(120);
     if (m.kind === 'vbafix') {
       const wrong = m.choices.find((c) => c !== m.line);
+      /* 9.1 to 9.10 share one chat, so an earlier nudge is still on screen: this send must add one. */
+      const nudges = () => p.ev(`[...document.querySelectorAll('.mentor')].filter((x) => /Read the lines around the blank|could not run/.test(x.textContent)).length`);
+      const nudgesBefore = await nudges();
       await p.ev(`window.__kicau.setLine(${JSON.stringify(wrong)})`);
       await p.ev(`window.__kicau.sendVba()`);
-      ok(await until(p, `!document.querySelector('.typingb') && [...document.querySelectorAll('.mentor')].some((x) => /Read the lines around the blank|could not run/.test(x.textContent))`), `${m.id}: a wrong line gets a nudge`);
+      ok(await until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`) && await nudges() === nudgesBefore + 1, `${m.id}: a wrong line gets a nudge`, [nudgesBefore, await nudges()]);
       ok(await p.ev(`!window.__kicau.ST.closed.includes('${m.id}')`), `${m.id}: a wrong line does not pass`);
       if (m.id === '9.2') await p.shot('kicau-phone-vbafix');
+      if (m.altInputs) {
+        /* A limit typed into the macro matches the first answer, and the second answer catches it. */
+        const quiet = () => until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`);
+        await quiet();
+        const never = () => p.ev(`[...document.querySelectorAll('.b.them')].filter((b) => /never asked me/.test(b.textContent)).length`);
+        const before = await never();
+        await p.ev(`window.__kicau.setLine('limit = ${m.inputs[0]}')`);
+        await p.ev(`window.__kicau.sendVba()`);
+        await sleep(150); await quiet();
+        ok(await never() === before + 1, `${m.id}: a limit typed into the macro is told it never asked`, [before, await never()]);
+        ok(await p.ev(`!window.__kicau.ST.closed.includes('${m.id}')`), `${m.id}: a typed-in limit does not pass`);
+        /* It asks, but ignores what was typed: right for 60 by luck, and the second answer (90) shows it. */
+        await p.ev(`window.__kicau.setLine('limit = Len(InputBox("Days?")) * 30')`);
+        await p.ev(`window.__kicau.sendVba()`);
+        ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /when I typed/.test(b.textContent))`), `${m.id}: a line that ignores the answer is caught by a second answer`);
+        ok(await p.ev(`!window.__kicau.ST.closed.includes('${m.id}')`), `${m.id}: ignoring the answer does not pass`);
+        await quiet();
+        /* A line Kicau cannot run is Kicau's limit, never "Excel says". */
+        await p.ev(`window.__kicau.setLine('limit = Sqr(InputBox("Days?"))')`);
+        await p.ev(`window.__kicau.sendVba()`);
+        ok(await until(p, `[...document.querySelectorAll('.mentor')].some((x) => /Kicau could not run that line/.test(x.textContent))`), `${m.id}: a line the demo cannot run is Kicau's limit`);
+        ok(await p.ev(`![...document.querySelectorAll('.b.them')].some((b) => /Excel says/.test(b.textContent))`), `${m.id}: and nobody says Excel raised it`);
+        await quiet();
+        await p.ev(`window.__kicau.setLine(${JSON.stringify(m.line)})`);
+        await p.ev(`document.getElementById('vline').value = ${JSON.stringify(m.line)}; document.getElementById('vrun').click()`);
+        ok(await until(p, `/InputBox: .* typed ${m.inputs[0]}/.test((document.getElementById('vsum') || {}).textContent || '')`), `${m.id}: Run it shows what the InputBox was answered`, await p.ev(`(document.getElementById('vsum') || {}).textContent`));
+        await p.shot('kicau-phone-inputbox');
+      }
+      if (m.id === '9.9') {
+        await until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`);
+        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => /crashed again/.test(b.textContent) && /Run-time error '13': Type mismatch/.test(b.textContent) && !/whole number/.test(b.textContent))`), '9.9: the colleague quotes only what Excel\'s box says');
+        ok(await p.ev(`[...document.querySelectorAll('.mentor')].some((x) => /holds a whole number/.test(x.textContent))`), '9.9: Mbak Sari gives the explanation');
+        ok(await p.ev(`/^OK/.test((document.querySelector('#mgw tbody tr:nth-child(2) td:nth-child(5)') || {}).textContent || '')`), '9.9: row 2 (0 days) was marked OK before the stop, as in Excel', await p.ev(`(document.querySelector('#mgw tbody tr:nth-child(2)') || {}).textContent`));
+        await p.shot('kicau-phone-vba-stopped');
+        ok(await p.ev(`![...document.querySelectorAll('#pin, #miniask, #minitext, .mm, [aria-live]')].some((x) => /&(#39|quot|amp|lt|gt);/.test(x.textContent))`), '9.9: no raw entities in the pinned line, the small chat or the screen-reader line');
+        /* A natural answer that is not the listed one, and is right in real Excel. */
+        await p.ev(`window.__kicau.setLine('If Cells(r, 3).Value <> "n/a" Then')`);
+        await p.ev(`window.__kicau.sendVba()`);
+        ok(await until(p, `window.__kicau.ST.closed.includes('${m.id}')`), '9.9: comparing with "n/a" also closes it');
+        continue;
+      }
+      if (m.id === '9.3') {
+        /* The line from the request before fits today's list (0, 94, 95 days) and is still wrong. */
+        await until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`);
+        await p.ev(`window.__kicau.setLine('If Cells(r, 3).Value > 30 Then')`);
+        await p.ev(`window.__kicau.sendVba()`);
+        await until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`);
+        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => /last month/.test(b.textContent))`) && await p.ev(`!window.__kicau.ST.closed.includes('9.3')`), '9.3: more than 30 fits today\'s list and is caught by a second list');
+      }
+      if (m.id === '9.2') {
+        /* Bottom to top fills the same cells: the order of writing does not matter. */
+        await until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`);
+        await p.ev(`window.__kicau.setLine('For r = lastRow To 2 Step -1')`);
+        await p.ev(`window.__kicau.sendVba()`);
+        ok(await until(p, `window.__kicau.ST.closed.includes('9.2')`), '9.2: a loop from the last row up closes it too');
+        continue;
+      }
+      if (m.id === '9.10') {
+        const calm = () => until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`);
+        await calm();
+        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => /hides the bad row/.test(b.textContent))`), '9.10: On Error Resume Next is told it hides the bad row');
+        await p.ev(`window.__kicau.setLine('On Error GoTo 0')`);
+        await p.ev(`window.__kicau.sendVba()`);
+        await calm();
+        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => /grey error box again/.test(b.textContent) && /Run-time error '13': Type mismatch/.test(b.textContent))`), '9.10: On Error GoTo 0 brings the error box back, in Excel\'s words');
+        ok(await p.ev(`!window.__kicau.ST.closed.includes('9.10')`), '9.10: neither wrong choice passes');
+      }
       await p.ev(`window.__kicau.setLine(${JSON.stringify(m.line)})`);
       await p.ev(`window.__kicau.sendVba()`);
       ok(await until(p, `window.__kicau.ST.closed.includes('${m.id}')`), `${m.id}: the right line closes it`);
@@ -214,17 +284,53 @@ const inView = async (p, sel, name) => {
       ok(await until(p, `window.__kicau.ST.closed.includes('${m.id}')`), `${m.id}: the right ${m.kind} closes it`);
       if (m.id === '6.3' || m.id === '6.8' || m.id === '6.9') { await sleep(300); await p.shot('kicau-phone-pass-' + m.id.replace('.', '-')); }
     } else if (m.pivotCheck) {
-      const passed = await p.ev(`(async () => {
+      /* A workbook laid out the way Excel saves a PivotTable: labels in A, numbers in B. extra(ws) adds a cell. */
+      const pivotFile = (totals, extra) => p.ev(`(async () => {
         const K = window.__kicau, m = K.current();
         const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await (await K.buildXlsx(m)).arrayBuffer());
         const ws = wb.addWorksheet('Pivot'); ws.getCell('A3').value = 'Row Labels'; ws.getCell('B3').value = 'Sum of Net (Rp)';
-        Object.entries(K.MS.DATA_TOTALS).forEach(([k, v], i) => { ws.getCell('A' + (4 + i)).value = k; ws.getCell('B' + (4 + i)).value = v; });
+        const t = ${totals === 'pairs' ? 'm.pairs' : 'K.MS.DATA_TOTALS'};
+        Object.entries(t).forEach(([k, v], i) => { ws.getCell('A' + (4 + i)).value = k; ws.getCell('B' + (4 + i)).value = v; });
+        ${extra || ''}
         await K.uploadBuffer(await wb.xlsx.writeBuffer(), 'laporan.xlsx');
         return K.ST.closed.includes(m.id);
       })()`);
-      ok(passed, 'a workbook with a real PivotTable layout passes');
-      await sleep(300);
-      await p.shot('kicau-phone-pivot-excel');
+      const settle = () => until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`);
+      const said = (re) => p.ev(`[...document.querySelectorAll('.b.them')].filter((b) => ${re}.test(b.textContent)).length`);
+      if (m.pairs) {
+        ok(await pivotFile('all') === false, `${m.id}: the unfiltered totals do not pass`);
+        await sleep(150); await settle();
+        ok(await said('/not Sambal/') === 1, `${m.id}: Anton says he can still see sales that are not Sambal`);
+        /* Category above Distributor in Rows: the Sambal totals are all there, among every other category's. */
+        const nested = `let r = 4; const put = (k, v) => { ws.getCell('A' + r).value = k; ws.getCell('B' + r).value = v; r++; };
+          ws.getCell('A3').value = 'Row Labels'; ws.getCell('B3').value = 'Sum of Net (Rp)';
+          for (const c of [...new Set(m.data.map((d) => d.Category))].sort()) { const rows = m.data.filter((d) => d.Category === c); put(c, rows.reduce((a, d) => a + d.Net, 0)); for (const k of [...new Set(rows.map((d) => d.Distributor))].sort()) put(k, rows.filter((d) => d.Distributor === k).reduce((a, d) => a + d.Net, 0)); }`;
+        ok(await p.ev(`(async () => { const K = window.__kicau, m = K.current(); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await (await K.buildXlsx(m)).arrayBuffer()); const ws = wb.addWorksheet('Pivot'); ${nested} await K.uploadBuffer(await wb.xlsx.writeBuffer(), 'laporan.xlsx'); return K.ST.closed.includes(m.id); })()`) === false, `${m.id}: Category as an outer Rows field, with no filter, does not pass`);
+        await sleep(150); await settle();
+        ok(await said('/not Sambal/') === 2, `${m.id}: and Anton says so again`);
+        ok(await pivotFile('pairs') === true, `${m.id}: the Sambal-only totals pass`);
+        await sleep(300); await p.shot('kicau-phone-slicer-pass');
+      } else if (m.gpd) {
+        const kep = `const row = 4 + Object.keys(t).indexOf('CV Kepodang Niaga');`;
+        ok(await pivotFile('all', kep + ` ws.getCell('E2').value = { formula: 'B' + row, result: t['CV Kepodang Niaga'] };`) === false, `${m.id}: a plain cell link does not pass`);
+        await sleep(150); await settle();
+        ok(await said('/plain cell address/') === 1, `${m.id}: Tika explains why a plain link breaks`);
+        ok(await pivotFile('all', kep + ` ws.getCell('E2').value = { formula: 'SUMIFS(Sheet1!F5:F24,Sheet1!B5:B24,"CV Kepodang Niaga")', result: t['CV Kepodang Niaga'] };`) === false, `${m.id}: a SUMIFS with the right number does not pass`);
+        await sleep(150); await settle();
+        ok(await said('/worked out from the data/') === 1 && await said('/plain cell address/') === 1, `${m.id}: and it is not called a plain cell address`);
+        ok(await pivotFile('all', kep + ` ws.getCell('E2').value = { formula: 'GETPIVOTDATA("Net (Rp)",$A$3,"Distributor","CV Nuri Makmur")', result: t['CV Nuri Makmur'] };`) === false, `${m.id}: GETPIVOTDATA for another distributor does not pass`);
+        await sleep(150); await settle();
+        ok(await said('/gives another number/') === 1, `${m.id}: Tika says it gives another number`);
+        /* Filled down from the cell above: Excel saves that as a shared formula, which only points at its first cell. */
+        ok(await pivotFile('all', kep + ` ws.getCell('D2').value = 'CV Nuri Makmur'; ws.getCell('D3').value = 'CV Kepodang Niaga';
+          ws.getCell('E2').value = { formula: 'GETPIVOTDATA("Net (Rp)",$A$3,"Distributor",D2)', result: t['CV Nuri Makmur'], shareType: 'shared', ref: 'E2:E3' };
+          ws.getCell('E3').value = { sharedFormula: 'E2', result: t['CV Kepodang Niaga'] };`) === true, `${m.id}: a GETPIVOTDATA cell filled down from the one above passes`);
+        await sleep(300); await p.shot('kicau-phone-gpd-pass');
+      } else {
+        ok(await pivotFile('all') === true, 'a workbook with a real PivotTable layout passes');
+        await sleep(300);
+        await p.shot('kicau-phone-pivot-excel');
+      }
     } else if (m.kind === 'excel') {
       await p.shot('kicau-phone-excel');
       const blobOk = await p.ev(`(async () => { const b = await window.__kicau.buildXlsx(); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await b.arrayBuffer()); const m = window.__kicau.current(); const ws = wb.getWorksheet(m.sheetName || 'Sheet1'); const h = m.spill ? 'G4' : m.fill ? m.fill.col + (m.fill.first - 1) : 'A1'; return { size: b.size, head: ws.getCell(h).value, want: m.cells[h], req: !!wb.getWorksheet('Request') }; })()`);
@@ -258,6 +364,32 @@ const inView = async (p, sel, name) => {
       if (m.id === '4.8') { await sleep(100); await p.shot('kicau-phone-task-4-8'); }
       if (m.id === '5.3') { await sleep(100); await p.shot('kicau-phone-task-5-3'); }
       if (m.id === '3.1') { await p.ev(`window.__kicau.setFormula('=VLOOKUP(C5,$G$5:$K$16,2,FALSE')`); await sleep(100); await p.shot('kicau-phone-task-3-1'); }
+      if (m.id === '3.1') {
+        /* Copy for AI: the message carries the request, the sheet as a table and the formula so far. */
+        const ai = await p.ev(`(() => { const K = window.__kicau, t = K.aiText(K.current()); return { t, len: t.length }; })()`);
+        ok(/VLOOKUP\(C5,\$G\$5:\$K\$16,2,FALSE/.test(ai.t) && /\t/.test(ai.t) && ai.len > 400, '3.1: Copy for AI holds the formula and the sheet as a table', ai.t.slice(0, 200));
+        ok(!/@file|<[a-z\/]|&[#a-z0-9]+;/i.test(ai.t), '3.1: Copy for AI is plain text, no markup or entities');
+        /* A name with an apostrophe is stored escaped; the copied text must show it as typed. */
+        const apos = await p.ev(`(() => { const K = window.__kicau, old = K.ST.name; K.ST.name = "Ma'ruf"; const t = K.aiText(K.LIST[0]); K.ST.name = old; return t; })()`);
+        ok(/Ma'ruf/.test(apos) && !/&#39;|&amp;/.test(apos), 'Copy for AI shows a name with an apostrophe as typed', apos.slice(0, 160));
+        /* Kicau's verdict on another task is never quoted. */
+        const cross = await p.ev(`(() => { const K = window.__kicau; window.__lastVerdict = { mid: 'somewhere-else', title: 'STALE VERDICT' }; const a = K.aiText(K.current()); window.__lastVerdict = { mid: K.current().id, title: 'FRESH VERDICT' }; const b = K.aiText(K.current()); window.__lastVerdict = null; return { a: /STALE VERDICT/.test(a), b: /Kicau said: FRESH VERDICT/.test(b) }; })()`);
+        ok(!cross.a && cross.b, 'Copy for AI quotes only this task\'s verdict', cross);
+        /* Clipboard allowed: a short confirmation. */
+        await p.ev(`window.__clip = ''; navigator.clipboard.writeText = (t) => { window.__clip = t; return Promise.resolve(); }`);
+        await tap(p, '#cpai');
+        ok(await until(p, `[...document.querySelectorAll('[role=status]')].some((x) => /Copied/.test(x.textContent))`), '3.1: Copy for AI confirms the copy');
+        ok(await p.ev(`window.__clip === window.__kicau.aiText(window.__kicau.current()) && !document.querySelector('.aicopy')`), '3.1: and the clipboard holds the whole message');
+        /* Clipboard refused (some app views do): the text is shown, selected, to copy by hand. */
+        await p.ev(`navigator.clipboard.writeText = () => Promise.reject(new Error('refused'))`);
+        await tap(p, '#cpai');
+        ok(await until(p, `!!document.querySelector('.aicopy textarea')`), '3.1: when the clipboard is refused, the text is shown to copy');
+        const modal = await p.ev(`(() => { const a = document.querySelector('.aicopy textarea'); return a ? { same: a.value === window.__kicau.aiText(window.__kicau.current()), sel: a.selectionEnd - a.selectionStart } : null; })()`);
+        ok(modal && modal.same && modal.sel > 0, '3.1: the copy box holds the whole message, selected', modal);
+        await p.shot('kicau-phone-copy-ai');
+        await p.ev(`document.querySelector('.aicopy button').click()`);
+        ok(await until(p, `!document.querySelector('.aicopy')`), '3.1: the copy box closes');
+      }
       if (m.id === '3.4') { await p.ev(`window.__kicau.setFormula('=XLOOKUP(C5,$G$5:$G$16,$H$5:$H$16)')`); await tap(p, '#send'); ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /Not in list/.test(b.textContent) && /N\\/A/.test(b.textContent))`), 'Bayu asks for Not in list'); await until(p, `!document.querySelector('.typingb')`); await p.shot('kicau-phone-notfound'); }
       await p.ev(`window.__kicau.setFormula(${JSON.stringify(m.solution)})`);
       await tap(p, '#send');
