@@ -407,6 +407,7 @@ const inView = async (p, sel, name) => {
       await inView(p, '#mstep', N + ' macro');
       await tap(p, '#mend');
       ok(await until(p, `!document.getElementById('mmsg').hidden`), 'the macro ends with its message box');
+      ok(await p.ev(`document.querySelector('#mmsg small').textContent`) === 'Message box', 'the message box has a neutral title');
       await tap(p, '#mok');
       ok(await until(p, `!!document.querySelector('[data-pick]')`), 'Bu Lestari asks how many need review');
       const answer = await p.ev(`window.__kicau.LIST.find((x) => x.id === '1.8').answer`);
@@ -726,6 +727,7 @@ for (const [N, w, h, mobile] of [['practice laptop', 1366, 768, false], ['practi
   await tap(p, '#send');
   ok(await until(p, `window.__kicau.ST.closed.includes('1.1')`), 'the artifact build passes a request');
   await p.ev(`location.hash = '#you'`); await sleep(150);
+  ok(await p.ev(`/not affiliated with Microsoft/.test((document.querySelector('.about') || {}).textContent || '')`), 'the You page says the site is not affiliated with Microsoft');
   await tap(p, '#wipe');
   ok(await p.ev(`window.__kicau.ST.closed.length`) === 1, 'one tap on start again does not clear');
   await tap(p, '#wipe');

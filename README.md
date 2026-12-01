@@ -15,6 +15,8 @@ You are the new analyst at Rasa Kenari, a made-up food company, and later at Ban
 
 Rasa Kenari, Bank Kenari, their products, distributors and people are all invented. See `docs/NAMES.md`.
 
+Kenari Excel Lab is an independent project. It is not affiliated with Microsoft. Excel is a trademark of the Microsoft group of companies.
+
 Made by Jeremy Subiakto. Also by him: [Kenari Collection SQL Lab](https://jeremysubiakto.github.io/kenari-sql-lab/). Something wrong? [Report a problem](https://github.com/JeremySubiakto/kenari-excel-lab/issues/new?template=problem.md).
 
 ## Run it on your computer

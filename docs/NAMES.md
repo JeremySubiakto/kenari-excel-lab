@@ -20,8 +20,12 @@ Distributors are named after Indonesian birds with common business words, like C
 ## Open decisions (the owner's)
 
 - Keep **Rasa Kenari**, or rename it. Ideas with no hits in the BPOM copy or on the web: Rasa Teduh, Rasa Pagi, Dapur Pagi. Keeping it keeps the link to the Kenari Labs name.
-- Keep **Kenari Excel Lab** and add a line such as "Not affiliated with Microsoft. Excel is a trademark of Microsoft.", or rename the site (ideas: Kenari Lab Rumus, Kenari Spreadsheet Lab) with a truthful tagline like "Practice for Microsoft Excel".
-- The macro demo's message box is titled "Microsoft Excel", like Excel's own dialog (`assets/js/kicau/app.js`, `macroHTML`). A neutral title avoids looking affiliated.
+- **Kenari Excel Lab** keeps its name for now. Renaming is still open (ideas: Kenari Lab Rumus, Kenari Spreadsheet Lab, with a truthful tagline like "Practice for Microsoft Excel").
+
+## Decided on 2026-12-01
+
+- The You page and the README say: "Kenari Excel Lab is an independent project. It is not affiliated with Microsoft. Excel is a trademark of the Microsoft group of companies."
+- The macro demo's message box is titled "Message box". It used to say "Microsoft Excel", like Excel's own dialog.
 
 ## To check by hand before relying on any name
 

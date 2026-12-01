@@ -70,7 +70,12 @@ ok(cnt(ms.other) >= 2 && ms.target !== ms.other, 'the second distributor differs
 ok(ms.example && ms.example !== ms.target, 'the example uses another distributor');
 
 /* ---------- VBA stepper ---------- */
-const MACRO = fs.readFileSync(path.join(ROOT, 'assets/js/kicau/app.js'), 'utf8').match(/const MACRO = `([\s\S]*?)`;/)[1];
+const APP_SRC = fs.readFileSync(path.join(ROOT, 'assets/js/kicau/app.js'), 'utf8');
+const MACRO = APP_SRC.match(/const MACRO = `([\s\S]*?)`;/)[1];
+/* The site is independent of Microsoft, says so, and does not dress its own boxes as Excel's. */
+ok(/not affiliated with Microsoft/.test(APP_SRC) && /trademark of the Microsoft group of companies/.test(APP_SRC), 'the You page says the site is not affiliated with Microsoft');
+ok(!/<small>Microsoft Excel<\/small>/.test(APP_SRC), 'no box of ours is titled Microsoft Excel');
+ok(/not affiliated with Microsoft/.test(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')), 'the README says so too');
 const rows = Data.macroSheet();
 const sheet = { A1: 'Distributor', B1: 'Outstanding', C1: 'DPD', D1: 'Status', E1: 'To review' };
 rows.forEach((r, i) => { const n = i + 2; sheet['A' + n] = r.distributor; sheet['B' + n] = r.outstanding; sheet['C' + n] = r.dpd; });
