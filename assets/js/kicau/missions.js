@@ -1987,7 +1987,6 @@
       hints: ['Cartons in D5 times the carton price of the SKU in C5. The price is in the other workbook.', 'Tap the master_produk.xlsx tab: the table is $A$5:$D$16 and the price is its 4th column.', 'It looks like =D5*VLOOKUP(C5,[master_produk.xlsx]Produk!$A$5:$D$16,4,FALSE).']
     })
   );
-  /* Requests 11.2 to 11.10: each written, then solved blind and checked by a second reviewer against Excel. */
   LIST.push(
     (() => {
       const P = PROD('penjualan_q4.xlsx');

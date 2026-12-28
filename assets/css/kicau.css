@@ -574,7 +574,7 @@ ol.steps li button{margin-left:auto;width:30px;height:30px;border-radius:8px;fon
 .code-v .ln.blank span{text-indent:0;padding-left:0;display:flex;white-space:pre}
 .mac .brow .chip{font:500 12px var(--mono);white-space:normal;overflow-wrap:anywhere;text-align:left;flex:0 1 auto;max-width:100%;padding-block:8px;line-height:1.35}
 
-/* ===================== The workbook looks like desktop Excel (option A of the sheet looks) =====================
+/* ===================== The workbook looks like desktop Excel =====================
    Green title bar, name box and fx under it, Calibri (Carlito), grey headers, thin gridlines, green active cell
    with the fill handle, the active cell's column and row headers lit, and a sheet tab under the grid.
    Moods a and b get Excel's light sheet; Night Shift gets Excel's dark sheet. */

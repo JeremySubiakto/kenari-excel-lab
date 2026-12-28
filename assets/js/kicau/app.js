@@ -1,7 +1,7 @@
 /*
  * Kicau: Rasa Kenari's chat app, where each Excel lesson arrives as a request from a colleague.
  *
- * One page, plain hash routes (artifact frames pass only #name): #desk, #chat-<person>, #notes, #career, #you.
+ * One page, plain hash routes: #desk, #chat-<person>, #notes, #career, #you.
  * Progress lives in this browser only (localStorage "kicau.v1").
  * Answers are judged by core/check.js on two sheets, with the real formula engine, and every verdict
  * comes back as something the colleague would say. ?fast skips the typing delays (for tests),
@@ -1122,28 +1122,19 @@ async function buildBooks(m) {
   }
   return out;
 }
-/** Hand the file over: through the viewer's save prompt inside claude.ai, or a normal download elsewhere. */
 async function downloadXlsx(m) {
   const btn = $('#dlx');
   try {
     if (btn) btn.disabled = true;
     /* One request, one file; a request with several workbooks gives each its real name, so Excel's links match. */
     const files = m.books && m.books.length > 1 ? await buildBooks(m) : [{ filename: 'kicau-' + m.id + '-' + m.file.replace(/\.xls[xm]$/, '') + '.xlsx', blob: await buildXlsx(m) }];
-    const host = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
     for (const f of files) {
-      if (host) {
-        try { await host.save({ filename: f.filename, data: f.blob }); flash('Saved ' + f.filename); }
-        catch (err) { if (err && err.code !== 'declined') flash(err.code === 'unavailable' || err.code === 'not_granted' ? 'Downloads are off in this view.' : 'The download did not go through.'); if (err && (err.code === 'declined' || err.code === 'unavailable' || err.code === 'not_granted')) break; }
-      } else if (window.KENARI_ARTIFACT) {
-        flash('Downloads are off in this view.'); break;
-      } else {
-        const url = URL.createObjectURL(f.blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = f.filename; document.body.append(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
-        flash(files.length > 1 ? 'Downloaded ' + files.map((x) => x.filename).join(' and ') : 'Downloaded ' + f.filename);
-        if (files.length > 1) await wait(400);
-      }
+      const url = URL.createObjectURL(f.blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = f.filename; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      flash(files.length > 1 ? 'Downloaded ' + files.map((x) => x.filename).join(' and ') : 'Downloaded ' + f.filename);
+      if (files.length > 1) await wait(400);
     }
   } catch (err) {
     flash('Excel export needs the internet the first time.');
@@ -1952,7 +1943,7 @@ if (window.visualViewport) {
   const fit = () => { app.style.height = visualViewport.height + 'px'; };
   visualViewport.addEventListener('resize', fit);
 }
-/* The opening (Mix 1, "The whole day") plays once per visit, over the app as it loads. ?fast and ?nointro skip it,
+/* The opening plays once per visit, over the app as it loads. ?fast and ?nointro skip it,
    ?intro plays it again. A tap, any key or the Skip button ends it; reduced motion gets a calm fade. */
 (function opening() {
   if (typeof window.kcIntro !== 'function' || FAST || Q.has('nointro')) return;

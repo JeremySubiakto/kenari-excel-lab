@@ -17,7 +17,7 @@
   const AS_OF = '2026-10-31';
   const MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
 
-  /* Web-searched on 2026-11-05: no brand found under these names. See docs/NAMES.md. */
+  /* made-up brands */
   const PRODUCTS = [
     ['MLK-GOR', 'Mi Lekas Goreng', 'Noodles', 40, 112000],
     ['MLK-SOT', 'Mi Lekas Soto', 'Noodles', 40, 108000],

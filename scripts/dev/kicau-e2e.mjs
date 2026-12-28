@@ -708,16 +708,14 @@ for (const [N, w, h, mobile] of [['practice laptop', 1366, 768, false], ['practi
   ok(p.errors.length === 0, `${N}: no console errors`, p.errors);
 }
 
-/* ---------- 4. The published artifact build: the engine from its own folder ---------- */
+/* ---------- 4. First request, the You page and starting again ---------- */
 {
   const p = await b.page();
   await p.viewport(390, 720, { mobile: true, dpr: 2 });
   await p.android();
-  await openK(p, '/dist/kicau/preview.html?fast&reset');
-  ok(await p.ev(`!!document.querySelector('.welcome')`), 'the artifact build opens the welcome');
-  ok(await ready(p) === 'ready', 'the artifact build loads the engine');
-  ok(await p.ev(`window.KENARI_ENGINE_BASE.endsWith('/dist/kicau/vendor/')`), 'it points the engine at its own folder', await p.ev(`window.KENARI_ENGINE_BASE`));
-  ok(await p.ev(`performance.getEntriesByType('resource').some((r) => r.name.endsWith('/dist/kicau/vendor/formualizer_wasm_bg.wasm')) && !performance.getEntriesByType('resource').some((r) => /jsdelivr/.test(r.name))`), 'the engine comes from the bundle, not the CDN');
+  await openK(p, '/index.html?fast&reset');
+  ok(await p.ev(`!!document.querySelector('.welcome')`), 'a fresh start opens the welcome');
+  ok(await ready(p) === 'ready', 'the engine loads');
   await p.ev(`(() => { const i = document.getElementById('wname'); i.value = 'Rani'; i.dispatchEvent(new Event('input')); })()`);
   await tap(p, '[data-mood="b"]');
   await tap(p, '#go');
@@ -725,14 +723,14 @@ for (const [N, w, h, mobile] of [['practice laptop', 1366, 768, false], ['practi
   await until(p, `!document.querySelector('.typingb') && !!document.querySelector('#fx')`);
   await p.ev(`window.__kicau.setFormula('=SUM(D5:D24)')`);
   await tap(p, '#send');
-  ok(await until(p, `window.__kicau.ST.closed.includes('1.1')`), 'the artifact build passes a request');
+  ok(await until(p, `window.__kicau.ST.closed.includes('1.1')`), 'the first request passes');
   await p.ev(`location.hash = '#you'`); await sleep(150);
   ok(await p.ev(`/not affiliated with Microsoft/.test((document.querySelector('.about') || {}).textContent || '')`), 'the You page says the site is not affiliated with Microsoft');
   await tap(p, '#wipe');
   ok(await p.ev(`window.__kicau.ST.closed.length`) === 1, 'one tap on start again does not clear');
   await tap(p, '#wipe');
   ok(await p.ev(`window.__kicau.ST.closed.length`) === 0, 'a second tap clears progress');
-  ok(p.errors.length === 0, 'no console errors in the artifact build', p.errors);
+  ok(p.errors.length === 0, 'no console errors after starting again', p.errors);
 }
 
 console.log(`${passes} passed, ${fails} failed. Screenshots in ${OUT}`);

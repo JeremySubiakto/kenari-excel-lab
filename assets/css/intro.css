@@ -1,4 +1,4 @@
-/* Kicau's opening, Mix 1 "The whole day": messages arrive, the formula solves itself, the canary takes off.
+/* Kicau's opening: messages arrive, the formula solves itself, the canary takes off.
    Plays once per visit before the app (see intro.js). Everything is scoped under #kc-intro. */
 #kc-intro{position:fixed;inset:0;z-index:2147483000;overflow:hidden;contain:strict;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1C1A14;line-height:1.2;text-align:left;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:default;touch-action:manipulation;--ct:58%;--cb:42%}
 #kc-intro *,#kc-intro *::before,#kc-intro *::after{box-sizing:border-box;margin:0;padding:0}
@@ -7,7 +7,7 @@
 #kc-intro .kci-lay{position:absolute;inset:0}
 #kc-intro .kci-probe{position:absolute;left:0;top:0;width:0;height:0;overflow:hidden}
 
-/* ---------- Act 1: the requests arrive on a dark stage (from Option B) ---------- */
+/* ---------- Act 1: the requests arrive on a dark stage ---------- */
 #kc-intro .k1-dark{overflow:hidden;background:radial-gradient(55% 45% at 88% 6%,rgba(46,107,214,.13),rgba(46,107,214,0) 70%),radial-gradient(50% 45% at 6% 96%,rgba(194,69,58,.11),rgba(194,69,58,0) 70%),#1C1A14}
 #kc-intro .k1-dark::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 95% at 50% 50%,rgba(0,0,0,0) 52%,rgba(0,0,0,.42) 100%)}
 #kc-intro .k1-glow{position:absolute;left:50%;top:50%;width:130vmax;height:130vmax;margin:-65vmax 0 0 -65vmax;border-radius:50%;background:radial-gradient(closest-side,rgba(242,183,5,.17),rgba(242,183,5,.06) 42%,rgba(242,183,5,0) 72%)}
@@ -47,7 +47,7 @@
 #kc-intro .k1-sh.w{background:#FFFFFF}
 #kc-intro .k1-cl{position:absolute;left:0;top:0;opacity:0;transform-origin:0 0}
 
-/* ---------- Act 2: the workbook (from Option A) ---------- */
+/* ---------- Act 2: the workbook ---------- */
 /* the light opens from the middle as a disc with a short soft rim (a wide rim left a dark vignette in the corners), then the workbook's backdrop settles in over it */
 #kc-intro .k2-iris{position:absolute;left:50%;top:50%;border-radius:50%;background:radial-gradient(closest-side,#F6F4EF 95%,rgba(246,244,239,0) 100%);transform:scale(0)}
 #kc-intro .k2-bg{overflow:hidden;background:#F6F4EF;opacity:0}
@@ -137,7 +137,7 @@
 #kc-intro .k3-num{position:absolute;display:flex;align-items:center;justify-content:flex-end;font-family:Carlito,Calibri,"Segoe UI",Arial,sans-serif;font-weight:700;color:#1C1A14;white-space:nowrap}
 #kc-intro .k3-num span{display:inline-block;transform-origin:60% 55%}
 
-/* ---------- Act 3: the canary takes off (from Option C) ---------- */
+/* ---------- Act 3: the canary takes off ---------- */
 #kc-intro .k3-wipe{clip-path:polygon(-50% 0%,-1% 0%,-26% 100%,-50% 100%)}
 #kc-intro .k3-s1{background:#FFF0BF}
 #kc-intro .k3-s2{background:#E29C00}

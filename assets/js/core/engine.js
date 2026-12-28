@@ -1,11 +1,11 @@
 /*
  * The formula engine: Formualizer 0.13.0 (MIT or Apache-2.0), shipped in assets/engine/ (or a pinned CDN URL).
  * Its npm package is built for bundlers, so this wires up the WebAssembly by hand.
- * docs/ENGINE.md says why this engine was chosen and what it gets wrong.
+ * docs/ENGINE.md lists where it differs from Excel.
  */
 const VERSION = '0.13.0';
 const CDN = `https://cdn.jsdelivr.net/npm/formualizer@${VERSION}/pkg/`;
-/* A page can ship the two engine files itself (a private artifact cannot fetch the .wasm from a CDN).
+/* The site ships the two engine files itself, see index.html.
    It sets window.KENARI_ENGINE_BASE to the folder that holds them. */
 const BASE = (typeof window !== 'undefined' && window.KENARI_ENGINE_BASE) || CDN;
 

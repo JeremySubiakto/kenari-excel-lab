@@ -38,7 +38,6 @@ The Mac's Excel uses `;` between arguments and `,` as the decimal point. So:
 ## What could not be cross-checked
 
 - **Real spill behavior.** AppleScript can only array-enter a formula across a fixed range, so a short spill shows `#N/A` in the spare cells. The values were compared with that in mind. `H2#` and `#SPILL!` were tested in the engines only.
-- **Reading an uploaded workbook.** Formualizer has `fromXlsxBytes`, which may serve the Phase 2 upload check. It has not been tried.
 
 ## How the cross-check ran
 

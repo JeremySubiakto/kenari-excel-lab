@@ -40,9 +40,8 @@ for (const n of allNames) for (const r of REAL) {
   ok(!new RegExp('\\b' + r + '\\b', 'i').test(n), 'not a real brand: ' + n + ' / ' + r);
 }
 
-/* Nothing from the owner's real job may appear anywhere in this repository, including inside a made-up name.
-   The words live outside the repository, in ~/.config/kenari/private-words.txt (one per line), so this public file
-   does not hold them in any form. Without that file the scan is skipped and says so. */
+/* Nothing from my actual job belongs in here, not even inside a made-up name. The words to look for are kept in ~/.config/kenari/private-words.txt (one per line), not in this repo.
+   Without that file the scan is skipped. */
 const WORDS_FILE = path.join(process.env.HOME || '', '.config/kenari/private-words.txt');
 const PRIVATE_WORDS = fs.existsSync(WORDS_FILE) ? fs.readFileSync(WORDS_FILE, 'utf8').split('\n').map((w) => w.trim()).filter((w) => w && !w.startsWith('#')) : [];
 if (!PRIVATE_WORDS.length) console.log('Skipped the private-word scan: no ' + WORDS_FILE);
@@ -258,7 +257,7 @@ ok(Check.explain('=IF(OR(F5>30,E5/D5>0.9),"Review","OK")', '#VALUE!').title === 
 ok(Check.explain('=SUMIFS(E5:E20,B5:B24,B1)', '#VALUE!').title === 'The ranges do not line up', 'a #VALUE! in SUMIFS is explained as ranges of different sizes');
 ok(Check.explain('=INDEX(A5:A9,SEQUENCE(3))', '#VALUE!').title === 'The practice sheet cannot do this one yet', 'INDEX with a list of rows is explained as an engine gap');
 
-/* ---------- Copy rules from the SQL lab's docs/AUTHORING.md ---------- */
+/* ---------- Wording ---------- */
 const copyFiles = ['assets/js/core/check.js', 'index.html', 'README.md'];
 const BANNED = /\b(simply|just|obviously|easy|easily|basically|trivial|of course|clearly)\b/i;
 for (const f of copyFiles) {

@@ -1,12 +1,12 @@
 /*
- * Kicau opening, Mix 1: "The whole day". One story in three acts, each seam carried by an element.
- * Act 1 (0 to 0.85 s, from Option B): on the dark stage, Tika, Bayu and Citra pop in with typing bubbles that open into
+ * The opening, in three acts.
+ * Act 1 (0 to 0.85 s): on the dark stage, Tika, Bayu and Citra pop in with typing bubbles that open into
  *   short requests, while the red badge counts 1, 2, 3.
  * Seam 1: the stage brightens and the bubbles fly into a desktop-Excel window that tilts in. Tika's bubble reshapes into
  *   the formula bar and her words land in it; Bayu's and Citra's become the Orders and Loans sheet tabs.
- * Act 2 (to 2.1 s, from Option A): =SUMIFS types itself over Tika's words with its ranges lit, and the three sales fly into E1.
+ * Act 2 (to 2.1 s): =SUMIFS types itself over Tika's words with its ranges lit, and the three sales fly into E1.
  * Seam 2: the answer cell fills with gold and reshapes into the canary (a clip-path polygon morph).
- * Act 3 (to 4.3 s, from Option C): the canary takes off under the three-yellow sweep, swoops back and perches; it chirps
+ * Act 3 (to 4.3 s): the canary takes off under the three-yellow sweep, swoops back and perches; it chirps
  *   while "Kicau" and "Kenari Excel Lab" spring in; the yellow curtain tears open on the diagonal to the welcome screen.
  * window.kcIntro(onDone) builds #kc-intro, plays it (about 4.3 s, plus at most 0.07 s waiting for fonts), removes it, then calls onDone.
  * Only transform, opacity, clip-path and SVG stroke are animated (Web Animations API, no libraries).
