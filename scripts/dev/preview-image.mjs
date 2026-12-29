@@ -27,10 +27,12 @@ for (let k = 0; k < 5; k++) {
   await until(`window.__kicau.ST.closed.length === ${k + 1}`);
   await sleep(300);
 }
-await p.ev(`location.hash = '#chat-tika'`);
+await p.ev(`location.hash = '#chat-' + window.__kicau.current().from`);
 await until(`!!document.getElementById('fx') && !document.querySelector('.typingb')`);
 await sleep(1500);
 await p.ev(`window.__kicau.setFormula('=SUMIFS(E5:E24,B5:B24,B1')`);
+await sleep(300);
+await until(`document.getElementById('fonts').media === 'all' && document.fonts.size > 0 && document.fonts.status === 'loaded' && document.fonts.check('700 16px "Plus Jakarta Sans"')`, 30000);
 await sleep(300);
 await p.shot('preview');
 const shot = path.join(OUT, 'preview.png');

@@ -228,6 +228,49 @@ ok(/Sub MarkLate\(\)/.test(byId('9.7').lesson.teach), '9.7 gives the whole MarkL
 ok(!/record/i.test(byId('8.8').after), 'Chapter 9 is not announced as teaching recording');
 ok(byId('7.8').xstep && /Group By/.test(byId('7.8').pivotHint), '7.8 talks about Power Query, not PivotTables');
 ok(!/Windows:/.test(JSON.stringify(byId('6.13').gpd)) && byId('6.13').gpd.calc, '6.13 gives one path for Generate GetPivotData, and has a reply for a SUMIFS answer');
+/* ---------- How people talk ---------- */
+require(path.join(ROOT, 'assets/js/kicau/people.js'));
+const CAST = globalThis.KicauPeople.PEOPLE;
+const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2701}-\u{2712}\u{2714}-\u{27BF}\u{2B50}]/u;
+for (const f of ['assets/js/kicau/missions.js', 'assets/js/kicau/people.js', 'assets/js/kicau/app.js', 'index.html']) ok(!EMOJI.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), 'no emojis in ' + f);
+for (const [k, c] of Object.entries(CAST)) {
+  if (c.group) { ok(c.members.every((x) => CAST[x] && !CAST[x].group) && c.members.includes(c.lead), k + ': a team chat has real members, and its lead is one of them'); ok(/and (you|\d+ others)$/.test(c.role), k + ' says who is in it', c.role); }
+  else if (k !== 'me' && k !== 'sari') ok(/\{value\}/.test(c.off || ''), k + ' has a line of their own for a wrong number');
+  if (!c.group && k !== 'me') {
+    ok(c.about && c.pic && /^#[0-9A-F]{6}$/.test(c.bg), k + ' has a line about themselves, a tint and words for the large picture');
+    for (const [size, max] of [['small', 12], ['big', 70]]) { const f = path.join(ROOT, 'assets/people', size + '-' + k + '.webp'), kb = fs.existsSync(f) ? fs.statSync(f).size / 1024 : 0; ok(kb > 1 && kb < max, k + ' has a ' + size + ' picture that loads fast', Math.round(kb) + ' KB'); }
+  }
+}
+/* Side requests open together after the first week, so each one has a title and a line for the list, and leans on no other. */
+const sides = MSN.LIST.filter((x) => x.side);
+ok(sides.length === 12 && sides.every((x) => x.job && x.job.length === 2 && x.job[1].length < 90), 'the side requests have a title and a line in the list');
+ok(MSN.LIST.slice(-sides.length).every((x) => x.side) && MSN.LIST.slice(0, 8).every((x) => !x.side), 'they stand apart from the main story');
+ok(sides.every((x) => !/chapter \d|request \d|last time you/i.test(JSON.stringify([x.intro, x.lesson, x.replies, x.hints]))), 'and none of them refers to another request');
+const plainOf = (l) => (typeof l === 'string' ? l : l.t || l.sys || '').replace(/<[^>]+>/g, '').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+const openings = new Map();
+for (const mm of MSN.LIST) {
+  const chat = CAST[mm.from], lead = mm.lead || chat.lead || mm.from;
+  ok(chat && CAST[lead] && !CAST[lead].group, mm.id + ' comes from someone who exists');
+  ok(mm.intro.filter((l) => l === '@file').length === 1, mm.id + ' sends its workbook once');
+  const said = mm.intro.filter((l) => l !== '@file').concat(mm.replies.pass);
+  for (const l of said) if (typeof l === 'object') {
+    ok(l.sys || !l.who || (chat.group && chat.members.includes(l.who)), mm.id + ': ' + l.who + ' is in that chat');
+    ok(!l.vn || /^\d:\d\d$/.test(l.vn), mm.id + ' a voice note has a length');
+    ok(l.sys || l.gone || l.t, mm.id + ' a line has words', l);
+  }
+  const lines = said.map(plainOf).concat(Object.entries(mm.replies).filter(([k]) => k !== 'pass').map(([, v]) => plainOf(v)), (mm.traps || []).map((t) => plainOf(t.reply || '')));
+  const banned = lines.find((t) => /\b(just|simply|obviously|easily|basically|clearly|of course|trivial)\b/i.test(t) || /\u2014/.test(t));
+  ok(!banned, mm.id + ' keeps to the house wording', banned);
+  /* A name is for a greeting or a call: once in the opening of a chat, or as an @mention. Never at the end of a sentence. */
+  const named = lines.filter((t) => t.includes('{name}'));
+  ok(named.length <= 1 && lines.slice(mm.intro.length - 1).every((t) => !t.includes('{name}')), mm.id + ' says the name at most once, and only when asking', named);
+  ok(!/\b(Mas|Mbak|Pak|Bu) \{name\}/i.test(lines.join('\n')), mm.id + ' does not guess who the learner is');
+  const first = plainOf(said.find((l) => typeof l === 'string' || !l.sys)).toLowerCase().replace(/\{name\}/g, '').replace(/[^a-z ]+/g, ' ').split(/\s+/).filter((w) => w && !['pagi', 'siang', 'sore', 'halo', 'hai', 'hi', 'hey', 'selamat'].includes(w)).slice(0, 4).join(' ');
+  ok(!openings.has(first), mm.id + ' opens like nobody else', [first, openings.get(first)]);
+  openings.set(first, mm.id);
+  ok(!/^(last one|one more|quick one|next one|next\.|for the )/i.test(plainOf(said[0])), mm.id + ' has a real opening', plainOf(said[0]));
+}
+ok(new Set(MSN.LIST.map((mm) => mm.from)).size >= 14, 'the requests come from many different chats', new Set(MSN.LIST.map((mm) => mm.from)).size);
 /* The slicer and GETPIVOTDATA requests check numbers that really differ from the plain totals. */
 const slicer = MSN.LIST.find((x) => x.pairs);
 ok(slicer && Object.keys(slicer.pairs).every((k) => Math.abs(slicer.pairs[k] - MSN.DATA_TOTALS[k]) >= 1), 'every filtered total differs from the unfiltered one', slicer && slicer.pairs);

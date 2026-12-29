@@ -1,51 +1,72 @@
 /*
- * The people of Kicau: Rasa Kenari's colleagues, the mentor, and Bank Kenari's team.
- * Faces are drawn in SVG so every colleague is a person, not a letter. Everyone here is invented.
+ * The people of Kicau: Rasa Kenari's colleagues, the mentor, and Bank Kenari's team. Everyone here is invented.
+ * Each colleague has two pictures in assets/people/: small-<key>.webp for the chat and big-<key>.webp for the card that
+ * opens when you tap a face. bg is the tint behind the face while it loads, about is the line they wrote about themselves,
+ * and pic says what the big picture shows.
  * Classic script: window.KicauPeople.
  */
 (function (root) {
   'use strict';
 
   const PEOPLE = {
-    tika: { name: 'Tika Rahayu', short: 'Tika', role: 'Sales Finance', org: 'Rasa Kenari', f: { bg: '#FFE4D6', skin: '#C88B63', style: 'hijab', hijab: '#E2603A', top: '#B8452A' } },
-    bayu: { name: 'Bayu Prakoso', short: 'Bayu', role: 'Warehouse Supervisor', org: 'Rasa Kenari', f: { bg: '#DCF2E3', skin: '#A86F48', style: 'cap', cap: '#2F855A', top: '#276749' } },
-    anton: { name: 'Pak Anton', short: 'Pak Anton', role: 'Area Sales Manager', org: 'Rasa Kenari', f: { bg: '#EEEBE5', skin: '#C08A64', style: 'short', hair: '#A7A29C', top: '#3F3F46', glasses: true } },
-    lestari: { name: 'Bu Lestari', short: 'Bu Lestari', role: 'Credit Control', org: 'Rasa Kenari', f: { bg: '#FCE7F3', skin: '#B97F59', style: 'bob', hair: '#1F1A17', top: '#BE185D' } },
-    sari: { name: 'Mbak Sari', short: 'Mbak Sari', role: 'Senior Analyst, your mentor', org: 'Rasa Kenari', f: { bg: '#E9E5FF', skin: '#D9A27C', style: 'bun', hair: '#3A2A22', top: '#6D5BD0', glasses: true } },
-    citra: { name: 'Citra', short: 'Citra', role: 'Head of Collection', org: 'Bank Kenari', bank: true, f: { bg: '#DFECFF', skin: '#C99A72', style: 'hijab', hijab: '#2C5FB0', top: '#1E3A8A' } },
-    dimas: { name: 'Dimas', short: 'Dimas', role: 'Portfolio Analyst', org: 'Bank Kenari', bank: true, f: { bg: '#E0F2FE', skin: '#B07A52', style: 'side', hair: '#1C1917', top: '#0369A1' } },
-    me: { name: 'You', short: 'You', role: 'Junior Analyst', org: 'Rasa Kenari', f: { bg: 'var(--brand-soft)', skin: '#C99068', style: 'side', hair: '#231A15', top: 'var(--me)' } }
+    tika: { name: 'Tika Rahayu', short: 'Tika', role: 'Sales Finance', org: 'Rasa Kenari', bg: '#E4CDB6', about: 'sorry for the short notice', pic: 'at her busy desk, phone in hand', off: 'hmm I get something else, not {value}. which column and rows did you use?' },
+    bayu: { name: 'Bayu Prakoso', short: 'Bayu', role: 'Warehouse Supervisor', org: 'Rasa Kenari', bg: '#C9D4C6', about: 'at the dock. voice note is faster', pic: 'at the loading bay', off: '{value}? doesn\'t match mine bos. check which column and rows you took' },
+    anton: { name: 'Pak Anton', short: 'Pak Anton', role: 'Area Sales Manager', org: 'Rasa Kenari', bg: '#C6CFD5', about: 'On the road... will reply', pic: 'beside his car at a rest stop', off: '{value}... that is not what I expected. Please check the column and the rows...' },
+    lestari: { name: 'Bu Lestari', short: 'Bu Lestari', role: 'Credit Control', org: 'Rasa Kenari', bg: '#DDC9D0', about: 'A due date is a date.', pic: 'at her tidy desk with binders', off: 'I arrive at a different answer than {value}. Would you check which column and which rows it uses?' },
+    sari: { name: 'Mbak Sari', short: 'Mbak Sari', role: 'Senior Analyst, your mentor', org: 'Rasa Kenari', bg: '#DAD2EE', about: 'Coffee first, then formulas.', pic: 'at her desk, with a coffee and a formula on a card' },
+    citra: { name: 'Citra', short: 'Citra', role: 'Head of Collection', org: 'Bank Kenari', bank: true, bg: '#C3CCDA', about: 'The rule first, then the request.', pic: 'in a bank meeting room', off: '{value} does not match my numbers. Please check the column and the rows.' },
+    dimas: { name: 'Dimas', short: 'Dimas', role: 'Portfolio Analyst', org: 'Bank Kenari', bank: true, bg: '#C3DBEB', about: 'one more chart', pic: 'at his desk in the bank, two charts behind him', off: 'hmm, {value} is not what I get. which column and which rows went in?' },
+    /* The rest of the office. off is what they say about a wrong number. */
+    reza: { name: 'Reza Mahendra', short: 'Reza', role: 'Field Sales, Bandung', org: 'Rasa Kenari', bg: '#F1D6A4', about: 'with a client, bentar ya kak', pic: 'outside a small shop, his helmet on the counter', off: 'kak, {value} can\'t be right, he\'s shaking his head. can you check the column and the rows?' },
+    yoga: { name: 'Yoga Aditya', short: 'Yoga', role: 'Brand Manager, Kopi Sekejap', org: 'Rasa Kenari', bg: '#D8CCBA', about: 'final_v4_REALLY_FINAL', pic: 'in front of a wall of coffee packs', off: '{value} feels off-brand. Could you check which column and rows it\'s using?' },
+    maria: { name: 'Maria Simanjuntak', short: 'Maria', role: 'Accounting and Tax', org: 'Rasa Kenari', bg: '#CED7DE', about: 'Closing is Friday. Not Friday-ish.', pic: 'at the accounts desk, beside her printing calculator', off: '{value} is wrong. Check the column. Then the rows.' },
+    wulan: { name: 'Wulan Safitri', short: 'Wulan', role: 'Human Resources', org: 'Rasa Kenari', bg: '#F0D3CE', about: 'Gentle reminder: read the announcement', pic: 'by the notice board, with a box of new lanyards', off: 'Hmm, {value} doesn\'t look right to me. Could you check the column and the rows again?' },
+    hendra: { name: 'Pak Hendra', short: 'Pak Hendra', role: 'General Affairs', org: 'Rasa Kenari', bg: '#C3D9D1', about: 'PRINTER ON FLOOR 3 IS ALIVE AGAIN', pic: 'in the supply room, with the snacks for the meeting', off: '{value} DOES NOT MATCH MY PAPER. PLEASE CHECK THE COLUMN AND THE ROWS. THANK YOU' },
+    nadia: { name: 'Nadia Putri', short: 'Nadia', role: 'Intern, Sales Finance', org: 'Rasa Kenari', bg: '#E4D5A6', about: 'maaf slow reply', pic: 'at the corner desk by the photocopier', off: 'maaf kak, I get something different from {value}. is it the right column and rows? it could be me' },
+    gilang: { name: 'Gilang Ramadhan', short: 'Gilang', role: 'IT Support', org: 'Rasa Kenari', bg: '#C7CFD9', about: 'udah coba restart?', pic: 'in the server room, headphones around his neck', off: '{value}? not what i get. check the column and the rows. then try again' },
+    joko: { name: 'Pak Joko', short: 'Pak Joko', role: 'Driver Coordinator', org: 'Rasa Kenari', bg: '#BDD8E3', about: 'Voice notes only, ya', pic: 'in the truck yard, recording a voice note', off: '{value}? No, that can\'t be it. Have a look at the column and the rows, ya.' },
+    ratna: { name: 'Bu Ratna', short: 'Bu Ratna', role: 'Finance Director', org: 'Rasa Kenari', bg: '#D9CFC5', about: 'In a meeting.', pic: 'at her desk, with one sheet of paper', off: '{value} is wrong.' },
+    felix: { name: 'Felix Tanoto', short: 'Felix', role: 'Relationship Manager', org: 'Bank Kenari', bank: true, bg: '#C8D9EC', about: 'Lunch with a client', pic: 'in the lobby of Bank Kenari', off: 'hmm, {value} would be news to my client. can you check the column and the rows?' },
+    /* Team chats. lead is who the request comes from when a request does not name one. */
+    g_closing: { name: 'Closing Oktober', short: 'Closing', group: true, lead: 'tika', members: ['tika', 'maria', 'ratna', 'bayu', 'anton'], org: 'Rasa Kenari' },
+    g_gudang: { name: 'Gudang Cibitung', short: 'Gudang', group: true, lead: 'bayu', members: ['bayu', 'joko', 'nadia'], org: 'Rasa Kenari' },
+    g_lunch: { name: 'Makan Siang Lt. 3', short: 'Makan Siang', group: true, lead: 'tika', members: ['tika', 'yoga', 'nadia', 'gilang'], org: 'Rasa Kenari' },
+    g_dua: { name: 'Rasa Kenari x Bank Kenari', short: 'the joint chat', group: true, bank: true, lead: 'citra', members: ['citra', 'dimas', 'lestari', 'anton'], org: 'Rasa Kenari and Bank Kenari' },
+    me: { name: 'You', short: 'You', role: 'Junior Analyst', org: 'Rasa Kenari' }
   };
 
-  /** One drawn face, 40 by 40, clipped to a circle by #kc-clip in the page's sprite. */
-  function face(f) {
-    const s = (c) => `style="fill:${c}"`;
-    const hair = f.hair || '#231A15';
-    const hijab = f.style === 'hijab';
-    const ey = hijab ? 19.4 : 17.6;
-    const body = `<path ${s(f.top)} d="M5 41c.6-7.8 6.8-12 15-12s14.4 4.2 15 12z"/>`;
-    let back = '', front = '';
-    if (hijab) back = `<path ${s(f.hijab)} d="M10.4 22.4c0-7.6 4.2-13.2 9.6-13.2s9.6 5.6 9.6 13.2v6.2c-2.6 2.2-5.8 3.2-9.6 3.2s-7-1-9.6-3.2z"/>`;
-    if (f.style === 'bob') back = `<path ${s(hair)} d="M11.4 19.4c0-6.8 3.8-10.8 8.6-10.8s8.6 4 8.6 10.8v5.4h-3.4v-7.4c-2.4-1-4.2-3-5.2-5-1 2-2.8 4-5.2 5v7.4h-3.4z"/>`;
-    const head = hijab
-      ? `<ellipse ${s(f.skin)} cx="20" cy="20" rx="5.7" ry="6.6"/>`
-      : `<rect ${s(f.skin)} x="17.5" y="22" width="5" height="6" rx="1.4"/><circle ${s(f.skin)} cx="20" cy="17.6" r="7.3"/>`;
-    if (f.style === 'short' || f.style === 'bun' || f.style === 'side') front = `<path ${s(hair)} d="M12.5 16.8c0-5.4 3.3-8.7 7.5-8.7s7.5 3.3 7.5 8.7c-1.4-2.8-4.4-4.2-7.5-4.2-2 0-4 .6-5 1.6-.8.8-1.8 1.6-2.5 2.6z"/>`;
-    if (f.style === 'side') front += `<path ${s(hair)} d="M12.6 15.2c1.8-3.6 5-5 8.2-4.6-2.6 1.4-5.2 3.4-8.2 4.6z"/>`;
-    if (f.style === 'bun') front += `<circle ${s(hair)} cx="20" cy="8.4" r="3.4"/>`;
-    if (f.style === 'cap') front = `<path ${s(f.cap)} d="M12.3 15.6c0-4.8 3.4-7.9 7.7-7.9s7.7 3.1 7.7 7.9z"/><path ${s(f.cap)} d="M19 14.2h11.2c1 0 1 1.8 0 1.8H19z"/>`;
-    const eyes = `<circle style="fill:#241C18" cx="17.4" cy="${ey}" r=".9"/><circle style="fill:#241C18" cx="22.6" cy="${ey}" r=".9"/><path d="M17.9 ${ey + 3.1}q2.1 1.7 4.2 0" style="fill:none;stroke:#241C18;stroke-width:.95;stroke-linecap:round"/>`;
-    const gl = f.glasses ? `<g style="fill:none;stroke:#241C18;stroke-width:.8"><circle cx="17.4" cy="${ey}" r="2.3"/><circle cx="22.6" cy="${ey}" r="2.3"/><path d="M19.7 ${ey}h.6"/></g>` : '';
-    const cheeks = `<circle style="fill:#E86A5A;opacity:.18" cx="15.6" cy="${ey + 2.6}" r="1.5"/><circle style="fill:#E86A5A;opacity:.18" cx="24.4" cy="${ey + 2.6}" r="1.5"/>`;
-    return `<svg viewBox="0 0 40 40" class="face" aria-hidden="true"><g clip-path="url(#kc-clip)"><rect ${s(f.bg)} width="40" height="40"/>${hijab ? body + back : back + body}${head}${front}${eyes}${cheeks}${gl}</g></svg>`;
+  /* A team chat has no role: its line under the name says who is in it. */
+  for (const p of Object.values(PEOPLE)) if (p.group) {
+    const names = p.members.map((k) => PEOPLE[k].short);
+    p.role = names.length > 4 ? names.slice(0, 3).join(', ') + ' and ' + (names.length - 2) + ' others' : names.join(', ') + ' and you';
   }
 
-  /** An avatar: the face, plus a green dot when online, or grey when locked. */
+  /* The pictures sit next to this script's folder, wherever the page is served from. */
+  const here = root.document && root.document.currentScript && root.document.currentScript.src;
+  const DIR = here ? new URL('../../people/', here).href : 'assets/people/';
+  const picture = (key, size) => DIR + size + '-' + key + '.webp';
+
+  /** A colleague's face. You are your own initial, because nobody here has seen your picture yet. */
+  function face(key) {
+    if (key !== 'me') return `<img class="face" src="${picture(key, 'small')}" alt="" width="216" height="216" decoding="sync" draggable="false" style="background:${PEOPLE[key].bg}">`;
+    const letter = (String(api.me || '').match(/[\p{L}\p{N}]/u) || [''])[0];
+    return letter
+      ? `<svg viewBox="0 0 40 40" class="face mine" aria-hidden="true"><rect width="40" height="40"/><text x="20" y="20" dy=".355em" text-anchor="middle">${[...letter.toUpperCase()][0]}</text></svg>`
+      : '<svg viewBox="-6 -6 36 36" class="face mine" aria-hidden="true"><rect x="-6" y="-6" width="36" height="36"/><use href="#i-user" width="24" height="24"/></svg>';
+  }
+
+  /** An avatar: the face, plus a green dot when online, or grey when locked. With card it is a button that opens their card;
+      quiet is for places where the name stands right next to it, so a screen reader does not say it twice. */
   function avatar(key, size, opt) {
     const o = opt || {};
     const p = PEOPLE[key];
-    return `<span class="av${o.dim ? ' dim' : ''}" style="--s:${size}px" role="img" aria-label="${p.name}">${face(p.f)}${o.on ? '<i class="on"></i>' : ''}</span>`;
+    const said = o.quiet ? 'aria-hidden="true"' : `role="img" aria-label="${p.name}${p.group ? ', team chat' : ''}"`;
+    if (p.group) return `<span class="av grp${o.dim ? ' dim' : ''}" style="--s:${size}px" ${said}><i class="g1">${face(p.members[1])}</i><i class="g2">${face(p.members[0])}</i></span>`;
+    if (o.card) return `<button type="button" class="av" style="--s:${size}px" data-card="${key}" aria-label="${p.name}, open their card">${face(key)}</button>`;
+    return `<span class="av${o.dim ? ' dim' : ''}" style="--s:${size}px" ${said}>${face(key)}${o.on ? '<i class="on"></i>' : ''}</span>`;
   }
 
-  root.KicauPeople = { PEOPLE, face, avatar };
+  /* me is the learner's name, set by the app. */
+  const api = { PEOPLE, face, avatar, picture, me: '' };
+  root.KicauPeople = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

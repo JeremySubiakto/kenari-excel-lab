@@ -6,11 +6,11 @@ Try it here: https://jeremysubiakto.github.io/kenari-excel-lab/
 
 You answer on a practice sheet, then the chat checks your formula again on a second sheet with different numbers. Typing the answer in by hand won't get you past that.
 
-It goes from SUM up to PivotTables, Power Query, loans and macros, in 103 requests over 11 chapters. The last request of a chapter is done in real Excel, so you download the file, do the work and upload it back. There are also 500 separate practice problems, sorted by difficulty.
+It goes from SUM up to PivotTables, Power Query, loans and macros, in 103 requests over 11 chapters. Most chapters end with one done in real Excel, so you download the file, do the work and upload it back. After the first week the rest of the office starts asking too: 12 smaller requests you can do in any order, like splitting a lunch bill or finding meeting rooms that clash. There are also 500 separate practice problems, sorted by difficulty.
 
 It works on a phone or a laptop. There's no account, and your progress stays in your browser.
 
-Rasa Kenari, Bank Kenari and everyone in the chat are made up.
+Rasa Kenari, Bank Kenari and everyone in the chat are made up. Their faces are made in Blender from CC0 base meshes.
 
 ## Run it
 
@@ -26,7 +26,7 @@ Then open http://localhost:8766/
 
 ```sh
 node --no-warnings scripts/verify.mjs
-node --no-warnings scripts/dev/kicau-e2e.mjs   # plays the course in headless Chrome
+node --no-warnings scripts/dev/kicau-e2e.mjs   # plays the course in headless Chrome, KENARI_PART=phone runs one part
 ```
 
 The requests are in `assets/js/kicau/missions.js`. Formulas run on [Formualizer](https://www.npmjs.com/package/formualizer), and `docs/ENGINE.md` lists where it differs from real Excel.

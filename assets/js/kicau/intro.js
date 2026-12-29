@@ -1,846 +1,640 @@
 /*
- * The opening, in three acts.
- * Act 1 (0 to 0.85 s): on the dark stage, Tika, Bayu and Citra pop in with typing bubbles that open into
- *   short requests, while the red badge counts 1, 2, 3.
- * Seam 1: the stage brightens and the bubbles fly into a desktop-Excel window that tilts in. Tika's bubble reshapes into
- *   the formula bar and her words land in it; Bayu's and Citra's become the Orders and Loans sheet tabs.
- * Act 2 (to 2.1 s): =SUMIFS types itself over Tika's words with its ranges lit, and the three sales fly into E1.
- * Seam 2: the answer cell fills with gold and reshapes into the canary (a clip-path polygon morph).
- * Act 3 (to 4.3 s): the canary takes off under the three-yellow sweep, swoops back and perches; it chirps
- *   while "Kicau" and "Kenari Excel Lab" spring in; the yellow curtain tears open on the diagonal to the welcome screen.
- * window.kcIntro(onDone) builds #kc-intro, plays it (about 4.3 s, plus at most 0.07 s waiting for fonts), removes it, then calls onDone.
- * Only transform, opacity, clip-path and SVG stroke are animated (Web Animations API, no libraries).
- * Skip: the Skip button, any key, or a tap anywhere (250 ms fade). Reduced motion (or ?reduce=1): a 400 ms fade of the lockup.
+ * The opening: "Added to the group". First day, 07:52, a phone on a wooden desk. Tika adds you to a team chat, Bu Ratna
+ * asks for numbers, everybody points at you, and the file Tika sends unfolds into a workbook.
+ *
+ * Everything is written as plain functions of time: where is this thing at t? Before it plays, those functions are
+ * sampled into keyframes for the Web Animations API, so the browser's compositor does all the moving. Only transform
+ * and opacity change, nothing is laid out while it plays, and there is one timeline for all of it.
+ *
+ * window.kcIntro(onDone)  builds #kc-intro, plays it once, removes it, then calls onDone exactly once.
+ *                         The Skip button, any key or a tap ends it early. Reduced motion (or ?reduce=1) gets a still.
+ * window.kcSeek(ms)       freezes the opening at a moment, for looking at one frame. Resolves when the frame is set.
+ *
+ * How it ends depends on the screen underneath:
+ *   chat beside a sheet (laptop)   the phone's chat settles over .chatcol and a copy of .dock unfolds in its place
+ *   chat over a low sheet (phone)  the copy unfolds larger, slides down onto .dock, then everything dissolves
+ *   no sheet (welcome, desk)       the workbook unfolds beside the phone, then everything dissolves
+ *
+ * The desk and the photo are in assets/intro/. Faces come from window.KicauPeople.
  */
 (function () {
   'use strict';
 
-  var BIRD = 'M15.2 4.2a4.3 4.3 0 0 0-4.3 4.3v1.1C7.6 10 4.8 12.2 3.2 16c2.7-.7 4.8-.5 6.5.6L8.4 20.4h2.5l1.3-2.8c3.9-.5 6.9-3.6 6.9-7.5V9.2l2.6-1.4-2.4-1.5a4.3 4.3 0 0 0-4.1-2.1Z';
-  var WING = 'M11.6 10.2C8.9 10.3 6.1 11.7 3.9 14.5l2.3-.5-.7 1.4 2.4-1-.2 1.3 2.5-1.8c.9-.7 1.4-2 1.4-3.7Z';
-  var INK = '#1C1A14';
+  var root0 = document.documentElement;
+  var here = document.currentScript && document.currentScript.src;
+  var DIR = here ? new URL('../../intro/', here).href : 'assets/intro/';
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  var PATIENCE = 850;                         // how long the first frame may wait for pictures, faces and fonts
 
-  var EXPO = 'cubic-bezier(.16,1,.3,1)';
-  var QUART = 'cubic-bezier(.25,1,.5,1)';
-  var SOFT = 'cubic-bezier(.22,1,.36,1)';
-  var BACK = 'cubic-bezier(.34,1.56,.64,1)';
-  var INOUT = 'cubic-bezier(.65,0,.35,1)';
-  var IN = 'cubic-bezier(.5,0,.75,0)';
-  var OUTIN = 'cubic-bezier(.4,0,1,1)';
-  var IO = 'cubic-bezier(.45,0,.55,1)';
-  var DOCK = 'cubic-bezier(.55,0,.15,1)';      // a request flying into the workbook
-  var SWEEP = 'cubic-bezier(.62,0,.22,1)';
-  var CURTAIN = 'cubic-bezier(.83,0,.17,1)';
-  var HOLD = 'steps(1,end)';
-
-  var LINEAR_OK = false;
-  try { LINEAR_OK = !!(window.CSS && CSS.supports && CSS.supports('animation-timing-function', 'linear(0, 0.5, 1)')); } catch (e) { /* old engine */ }
-
-  /* A real damped spring as a CSS linear() easing (zeta sets the bounce); falls back to a back-out curve. */
-  function spring(zeta, ms) {
-    if (!LINEAR_OK) return BACK;
-    var T = ms / 1000, w = 6.4 / (zeta * T), wd = w * Math.sqrt(1 - zeta * zeta), pts = [];
-    for (var i = 0; i <= 48; i++) {
-      var t = T * i / 48;
-      pts.push((1 - Math.exp(-zeta * w * t) * (Math.cos(wd * t) + (zeta * w / wd) * Math.sin(wd * t))).toFixed(4));
-    }
-    pts[48] = '1';
-    return 'linear(' + pts.join(',') + ')';
-  }
-  /* The same spring sampled into keyframes, for values that map to several properties at once. */
-  function springKF(dur, zeta, map, n) {
-    n = n || 40;
-    var w0 = 5.2 / (zeta * dur / 1000), wd = w0 * Math.sqrt(1 - zeta * zeta), kf = [];
-    for (var i = 0; i <= n; i++) {
-      var t = (i / n) * dur / 1000;
-      var p = i === n ? 1 : 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
-      var k = map(p); k.offset = i / n; kf.push(k);
-    }
-    return kf;
-  }
-  /* A spring by stiffness and damping, with the time it takes to settle. */
-  function springKD(k, c) {
-    var x = 0, v = 0, dt = 1 / 300, t = 0, s = [0];
-    while (t < 2) {
-      v += (-k * (x - 1) - c * v) * dt; x += v * dt; t += dt; s.push(x);
-      if (t > .15 && Math.abs(1 - x) < .004 && Math.abs(v) < .06) break;
-    }
-    var out = [];
-    for (var i = 0; i <= 48; i++) out.push(+s[Math.round(i / 48 * (s.length - 1))].toFixed(4));
-    out[48] = 1;
-    return { e: LINEAR_OK ? 'linear(' + out.join(', ') + ')' : BACK, d: Math.round(t * 1000) };
-  }
-  /* [ms, props, easingToNext] stops into keyframes on a shared clock that runs to the last stop. */
-  function kfs(stops) {
-    var total = stops[stops.length - 1][0];
-    return stops.map(function (st) {
-      var f = { offset: st[0] / total };
-      for (var key in st[1]) f[key] = st[1][key];
-      if (st[2]) f.easing = st[2];
-      return f;
-    });
-  }
-  /* the flight curve of the sales chips, and the share of its duration at which it reaches progress p */
-  var FLY = [0.45, 0, 0.3, 1], FLY_E = 'cubic-bezier(.45,0,.3,1)';
-  function flyTime(p) {
-    var lo = 0, hi = 1, s = 0.5, u;
-    for (var n = 0; n < 32; n++) { s = (lo + hi) / 2; u = 1 - s; if (3 * u * u * s * FLY[1] + 3 * u * s * s * FLY[3] + s * s * s < p) lo = s; else hi = s; }
-    u = 1 - s;
-    return 3 * u * u * s * FLY[0] + 3 * u * s * s * FLY[2] + s * s * s;
-  }
-  var quartOut = function (u) { return 1 - Math.pow(1 - u, 4); };
-  var backOut = function (u) { var c = 1.9; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
-
-  /* Faces follow assets/js/kicau/people.js */
-  function face(f) {
-    var s = function (c) { return 'style="fill:' + c + '"'; };
-    var hijab = f.style === 'hijab', ey = hijab ? 19.4 : 17.6;
-    var body = '<path ' + s(f.top) + ' d="M5 41c.6-7.8 6.8-12 15-12s14.4 4.2 15 12z"/>';
-    var back = hijab ? '<path ' + s(f.hijab) + ' d="M10.4 22.4c0-7.6 4.2-13.2 9.6-13.2s9.6 5.6 9.6 13.2v6.2c-2.6 2.2-5.8 3.2-9.6 3.2s-7-1-9.6-3.2z"/>' : '';
-    var head = hijab ? '<ellipse ' + s(f.skin) + ' cx="20" cy="20" rx="5.7" ry="6.6"/>'
-      : '<rect ' + s(f.skin) + ' x="17.5" y="22" width="5" height="6" rx="1.4"/><circle ' + s(f.skin) + ' cx="20" cy="17.6" r="7.3"/>';
-    var front = f.style === 'cap' ? '<path ' + s(f.cap) + ' d="M12.3 15.6c0-4.8 3.4-7.9 7.7-7.9s7.7 3.1 7.7 7.9z"/><path ' + s(f.cap) + ' d="M19 14.2h11.2c1 0 1 1.8 0 1.8H19z"/>' : '';
-    var eyes = '<circle style="fill:#241C18" cx="17.4" cy="' + ey + '" r=".9"/><circle style="fill:#241C18" cx="22.6" cy="' + ey + '" r=".9"/><path d="M17.9 ' + (ey + 3.1) + 'q2.1 1.7 4.2 0" style="fill:none;stroke:#241C18;stroke-width:.95;stroke-linecap:round"/>';
-    var cheeks = '<circle style="fill:#E86A5A;opacity:.18" cx="15.6" cy="' + (ey + 2.6) + '" r="1.5"/><circle style="fill:#E86A5A;opacity:.18" cx="24.4" cy="' + (ey + 2.6) + '" r="1.5"/>';
-    return '<svg viewBox="0 0 40 40" aria-hidden="true"><rect ' + s(f.bg) + ' width="40" height="40"/>' + (hijab ? body + back : back + body) + head + front + eyes + cheeks + '</svg>';
-  }
-
-  /* Who asks what. Tika's request is the one the workbook answers; Bayu's and Citra's become sheet tabs. */
-  var CREW = [
-    { name: 'Tika', role: 'Sales Finance', col: '#B8452A', time: '09:12', msg: 'Total Mi Lekas sales this week?',
-      f: { bg: '#FFE4D6', skin: '#C88B63', style: 'hijab', hijab: '#E2603A', top: '#B8452A' } },
-    { name: 'Bayu', role: 'Warehouse', col: '#276749', time: '09:14', msg: 'Product names for the orders?',
-      f: { bg: '#DCF2E3', skin: '#A86F48', style: 'cap', cap: '#2F855A', top: '#276749' } },
-    { name: 'Citra', role: 'Bank Kenari', col: '#1E3A8A', time: '09:15', msg: 'Grade every loan 1 to 5?',
-      f: { bg: '#DFECFF', skin: '#C99A72', style: 'hijab', hijab: '#2C5FB0', top: '#1E3A8A' } }
-  ];
-
-  /* Faint formulas behind the chat, at three depths (z: 0 far and soft, 1 near and brighter). */
-  var C1 = '#7B9BFF', C2 = '#F87171', C3 = '#C084FC', C4 = '#34D399';
-  var TOKENS = [
-    { h: '=SUMIF(<b style="color:' + C1 + '">C2:C90</b>,"Mi Lekas",<b style="color:' + C4 + '">E2:E90</b>)', x: 5, y: 12, z: .9 },
-    { h: '=IF(<b style="color:' + C1 + '">D2</b>&gt;90,5,IF(<b style="color:' + C1 + '">D2</b>&gt;60,4,3))', x: 58, y: 23, z: .35 },
-    { h: '=VLOOKUP(<b style="color:' + C1 + '">B2</b>,<b style="color:' + C3 + '">Items!A:C</b>,2,FALSE)', x: 36, y: 85, z: .75 },
-    { h: '<b style="color:' + C2 + '">F2:F48</b>', x: 7, y: 70, z: .2 },
-    { h: 'fx', x: 82, y: 8, z: .55 },
-    { h: '&Sigma;', x: 88, y: 61, z: 1 },
-    { h: '=COUNTIFS(', x: -2, y: 41, z: .1 },
-    { h: '<b style="color:' + C4 + '">$E$2</b>', x: 74, y: 76, z: .45 }
-  ];
-
-  function birdSvg(cls) {
-    return '<svg class="' + cls + '" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="' + BIRD + '"/><circle cx="15.8" cy="8" r="1.15" fill="#fff"/></svg>';
-  }
-  /* the flying canary: the wing sits behind the body and only shows when it flaps */
-  function canarySvg(c) {
-    return '<svg class="k3-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-      '<g class="k3-wing"><path d="' + WING + '" fill="' + c.wing + '"/></g>' +
-      '<path d="' + BIRD + '" fill="' + c.body + '"/>' +
-      '<circle class="k3-eye" cx="15.8" cy="8" r="1.15" fill="' + c.eye + '"/></svg>';
-  }
-  function birdBox(cls, svg) {
-    return '<div class="k3-bird ' + cls + '"><div class="k3-fx"><div class="k3-fy"><div class="k3-fr"><div class="k3-sq">' + svg + '</div></div></div></div></div>';
-  }
-  var SKIP = '<button type="button" class="kci-skip" aria-label="Skip intro">Skip<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m6 6 6 6-6 6M13 6l6 6-6 6"/></svg></button>';
-
-  window.kcIntro = function kcIntro(onDone) {
-    var d = document, W = window;
-    var old = d.getElementById('kc-intro');
-    if (old) { if (old._kciEnd) old._kciEnd(true); else old.remove(); }
-
-    var reduce = /(?:^|[?&])reduce=1(?:&|$)/.test(W.location.search.slice(1)) ||
-      !!(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    var root = d.createElement('div');
-    root.id = 'kc-intro';
-    var anims = [], over = false, leaving = false, armed = false, timer = 0, remeasure = null;
-
-    function A(el, kf, at, dur, ease, fill) {
-      /* Give moving and fading pieces their own GPU layer up front, so the first frame of each move does not stall. */
-      var k0 = kf && kf[0];
-      if (k0 && (k0.transform !== undefined || k0.opacity !== undefined) && !el.style.willChange) el.style.willChange = k0.transform !== undefined ? 'transform, opacity' : 'opacity';
-      var a = el.animate(kf, { delay: at || 0, duration: Math.max(1, dur), easing: ease || 'linear', fill: fill || 'both' });
-      anims.push(a);
-      return a;
-    }
-    function end(silent) {
-      if (over) return;
-      over = true;
-      clearTimeout(timer);
-      W.removeEventListener('keydown', onKey, true);
-      if (remeasure) W.removeEventListener('resize', remeasure);
-      root.removeEventListener('pointerdown', onTap);
-      anims.forEach(function (a) { try { a.cancel(); } catch (e) { /* already gone */ } });
-      root.remove();
-      if (!silent && typeof onDone === 'function') onDone();
-    }
-    function skip() {
-      if (over || leaving) return;
-      leaving = true;
-      /* the overlay keeps catching pointer events while it fades, so the click after a tap never lands on the app */
-      var o = parseFloat(getComputedStyle(root).opacity);
-      var a = root.animate([{ opacity: isNaN(o) ? 1 : o }, { opacity: 0 }], { duration: 250, easing: 'cubic-bezier(.33,0,.2,1)', fill: 'forwards' });
-      anims.push(a);
-      a.finished.then(function () { end(); }, function () {});
-      clearTimeout(timer);
-      timer = setTimeout(function () { end(); }, 450);
-    }
-    function onKey(e) {
-      if (!armed) return;
-      /* keep browser shortcuts (Cmd, Ctrl, Alt and the F keys) working; any other key only skips */
-      if (!e.metaKey && !e.ctrlKey && !e.altKey && !/^F\d{1,2}$/.test(e.key || '')) e.preventDefault();
-      skip();
-    }
-    function onTap() { if (armed) skip(); }
-    root._kciEnd = end;
-
-    function mount(html) {
-      root.innerHTML = html;
-      d.body.appendChild(root);
-      W.addEventListener('keydown', onKey, true);
-      root.addEventListener('pointerdown', onTap);
-      /* arm on the next frames so the click or key that opened the intro does not also skip it */
-      requestAnimationFrame(function () { requestAnimationFrame(function () { armed = true; }); });
-      /* screen readers and switch access fire click without pointerdown */
-      var btn = root.querySelector('.kci-skip');
-      btn.addEventListener('click', skip);
-      return btn;
-    }
-    var ctl = { skip: skip };
-
-    /* ---------- reduced motion: the lockup fades in, holds, and the overlay fades away. Nothing moves. ---------- */
-    if (reduce) {
-      root.className = 'kci-rm';
-      var skR = mount('<div class="kci-lay kci-rmbg"></div><div class="kci-rmlock" aria-hidden="true"><span class="kci-tile">' + birdSvg('') + '</span><span class="kci-rmw"><b>Kicau</b><small>Kenari Excel Lab</small></span></div><span class="kci-sr">Kicau, Kenari Excel Lab</span>' + SKIP);
-      A(root.querySelector('.kci-rmlock'), [{ opacity: 0 }, { opacity: 1 }], 0, 400, 'ease');
-      A(skR, [{ opacity: 0 }, { opacity: 1 }], 0, 400, 'ease');
-      A(root, [{ opacity: 1 }, { opacity: 0 }], 1150, 400, 'ease', 'forwards').finished.then(function () { end(); }, function () {});
-      timer = setTimeout(function () { end(); }, 2200);
-      root.dataset.state = 'play';
-      root.dataset.t0 = String(performance.now());
-      return ctl;
-    }
-    if (!root.animate) { setTimeout(function () { if (typeof onDone === 'function') onDone(); }, 0); return ctl; }
-
-    /* ---------- geometry of the workbook: one unit f, rounded so gridlines stay crisp ---------- */
-    var vw = W.innerWidth, vh = W.innerHeight;
-    var f = Math.floor(Math.max(11, Math.min((vw - 40) / 26.3, vh * 0.026, 20)));
-    var RH = Math.round(f * 1.5);
-    var KEYS = ['#', 'A', 'B', 'C', 'D', 'E', 'F'];
-    var CW = { '#': 2.1, A: 3.7, B: 6.6, C: 5, D: 2.9, E: 4.4, F: 1.6 }, CX = {}, x = 0;
-    KEYS.forEach(function (k) { CW[k] = Math.round(CW[k] * f); CX[k] = x; x += CW[k]; });
-    var WBW = x, NR = 10, SH = (NR + 1) * RH + Math.round(f * 0.7), PAD = Math.round(f * 0.32);
-    function R_(c, r, n) { return { l: CX[c], t: r * RH, w: CW[c], h: (n || 1) * RH }; }
-    function P(o, g) { g = g || 0; return 'left:' + (o.l - g) + 'px;top:' + (o.t - g) + 'px;width:' + (o.w + 2 * g) + 'px;height:' + (o.h + 2 * g) + 'px'; }
-
-    /* Tika's question and its data (Mi Lekas: 1,250 + 1,430 + 1,120 = 3,800) */
-    var DATA = [
-      ['3-Nov', 'Mi Lekas', 'Jakarta', '120', '1,250'],
-      ['3-Nov', 'Kopi Sekejap', 'Bandung', '80', '980'],
-      ['4-Nov', 'Mi Lekas', 'Surabaya', '140', '1,430'],
-      ['4-Nov', 'Sambal Nyala', 'Jakarta', '60', '760'],
-      ['5-Nov', 'Mi Lekas', 'Bandung', '110', '1,120'],
-      ['5-Nov', 'Sabun Rimba', 'Medan', '40', '640']
-    ];
-    var HITS = [4, 6, 8], PART = ['1,250', '2,680', '3,800'];
-    var cells = [{ c: 'A', r: 1, t: 'Product', b: 1 }, { c: 'B', r: 1, t: 'Mi Lekas' }, { c: 'D', r: 1, t: 'Total', b: 1, n: 1 }];
-    ['Date', 'Product', 'Area', 'Qty', 'Sales'].forEach(function (t, i) { cells.push({ c: 'ABCDE'[i], r: 3, t: t, b: 1, n: i === 0 || i >= 3 }); });
-    DATA.forEach(function (row, ri) { row.forEach(function (t, ci) { cells.push({ c: 'ABCDE'[ci], r: 4 + ri, t: t, n: ci === 0 || ci >= 3 }); }); });
-    var FX = '=SUMIFS(E4:E9,B4:B9,B1)', N = FX.length;
-    var FXC = '=SUMIFS(<i style="color:#2E6BD6">E4:E9</i>,<i style="color:#C2453A">B4:B9</i>,<i style="color:#7B4FB5">B1</i>)';
-
-    /* ---------- markup: Act 1, the chat ---------- */
-    var kTok = Math.max(.72, Math.min(1, vw / 1100));
-    var tokens = TOKENS.map(function (t) {
-      var size = (11 + t.z * 8) * kTok, blur = (1 - t.z) * 1.3;
-      return '<span style="left:' + t.x + '%;top:' + t.y + '%;font-size:' + size.toFixed(1) + 'px' + (blur > .25 ? ';filter:blur(' + blur.toFixed(2) + 'px)' : '') + '">' + t.h + '</span>';
-    }).join('');
-    var who = function (p) { return '<div class="k1-who" style="color:' + p.col + '">' + p.name + '<span>' + p.role + '</span><time>' + p.time + '</time></div>'; };
-    var rowsHtml = CREW.map(function (p) {
-      return '<div class="k1-row"><div class="k1-av"><div class="k1-face">' + face(p.f) + '</div><i class="k1-on"></i></div>' +
-        '<div class="k1-bw"><div class="k1-bub"><div class="k1-dots"><i></i><i></i><i></i></div><div class="k1-txt">' +
-        who(p) + '<div class="k1-msg">' + p.msg + '</div></div></div></div></div>';
-    }).join('');
-    var flyHtml = CREW.map(function (p) {
-      return '<i class="k1-sh o"></i><i class="k1-sh w"></i><div class="k1-cl k1-cw">' + who(p) + '</div><div class="k1-cl k1-cm"><div class="k1-msg">' + p.msg + '</div></div>';
-    }).join('');
-
-    /* ---------- markup: Act 2, the workbook ---------- */
-    var S = [];
-    S.push('<div class="k2-hrow" style="height:' + RH + 'px"></div>');
-    S.push('<div class="k2-hcol" style="width:' + CW['#'] + 'px"></div>');
-    S.push('<div class="k2-fill in" style="' + P(R_('B', 1)) + '"></div>');
-    S.push('<div class="k2-fill th" style="left:' + CX.A + 'px;top:' + 3 * RH + 'px;width:' + (CX.F - CX.A) + 'px;height:' + RH + 'px"></div>');
-    S.push('<div class="k2-hon c ha" style="left:' + CX.A + 'px;top:0;width:' + CW.A + 'px;height:' + RH + 'px"></div>');
-    S.push('<div class="k2-hon c he" style="left:' + CX.E + 'px;top:0;width:' + CW.E + 'px;height:' + RH + 'px"></div>');
-    S.push('<div class="k2-hon r" style="left:0;top:' + RH + 'px;width:' + CW['#'] + 'px;height:' + RH + 'px"></div>');
-    HITS.forEach(function (r) {
-      S.push('<div class="k2-hit b" style="' + P(R_('B', r)) + '"></div>');
-      S.push('<div class="k2-hit e" style="' + P(R_('E', r)) + '"></div>');
-    });
-    for (var r = 2; r <= NR + 1; r++) S.push('<div class="k2-hl" style="top:' + (r * RH - 1) + 'px;background:linear-gradient(90deg,#D4D4D4 0 ' + CW['#'] + 'px,#E1E1E1 0)"></div>');
-    ['B', 'C', 'D', 'E', 'F'].forEach(function (k) { S.push('<div class="k2-vl" style="left:' + (CX[k] - 1) + 'px;background:linear-gradient(#D4D4D4 0 ' + RH + 'px,#E1E1E1 0)"></div>'); });
-    KEYS.slice(1).forEach(function (k) { S.push('<div class="k2-ch" style="left:' + CX[k] + 'px;top:0;width:' + CW[k] + 'px;height:' + RH + 'px">' + k + '</div>'); });
-    for (r = 1; r <= NR + 1; r++) S.push('<div class="k2-rh" style="left:0;top:' + r * RH + 'px;width:' + CW['#'] + 'px;height:' + RH + 'px">' + r + '</div>');
-    function rg(cls, c, r0, n, col, tint) { return '<div class="k2-rg ' + cls + '" style="' + P(R_(c, r0, n), 1) + ';--c:' + col + ';--t:' + tint + '"><i></i><i></i><i></i><i></i></div>'; }
-    S.push('<div class="k2-rngs">' +
-      rg('one r1', 'E', 4, 1, '#2E6BD6', 'rgba(46,107,214,.09)') + rg('full r1', 'E', 4, 6, '#2E6BD6', 'rgba(46,107,214,.09)') +
-      rg('one r2', 'B', 4, 1, '#C2453A', 'rgba(194,69,58,.09)') + rg('full r2', 'B', 4, 6, '#C2453A', 'rgba(194,69,58,.09)') +
-      rg('one r3', 'B', 1, 1, '#7B4FB5', 'rgba(123,79,181,.11)') + '</div>');
-    cells.forEach(function (c) {
-      S.push('<div class="k2-c' + (c.n ? ' n' : '') + (c.b ? ' b' : '') + '" data-r="' + c.r + '" data-c="' + c.c + '" style="' + P(R_(c.c, c.r)) + ';padding:0 ' + PAD + 'px"><span>' + c.t + '</span></div>');
-    });
-    PART.forEach(function (v, i) { S.push('<div class="k2-val' + (i === 2 ? ' fin' : '') + '" style="' + P(R_('E', 1)) + ';padding-right:' + PAD + 'px"><span>' + v + '</span></div>'); });
-    S.push('<div class="k2-selw" style="' + P(R_('E', 1), 1) + '"><div class="k2-sel"></div></div>');
-    S.push('<div class="k2-ring" style="' + P(R_('E', 1), 1) + '"></div>');
-    /* the flying sales chips sit above the cell cursor, so they pass over its fill handle on the way into E1 */
-    HITS.forEach(function (r) { S.push('<div class="k2-chip" style="' + P(R_('E', r)) + ';padding-right:' + Math.max(2, PAD - 3) + 'px"><b>' + DATA[r - 4][4] + '</b></div>'); });
-
-    var ic = function (p) { return '<svg viewBox="0 0 12 12"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="' + p + '"/></svg>'; };
-    var X_ = 'M2.5 2.5l7 7M9.5 2.5l-7 7', V_ = 'M2 6.4l2.6 2.6L10 3.2';
-    var titlebar = '<div class="k2-tb"><svg class="k2-xl" viewBox="0 0 16 16"><rect width="16" height="16" rx="3.2" fill="#fff"/><path d="M5.2 4.6l5.6 6.8M10.8 4.6l-5.6 6.8" stroke="#107C41" stroke-width="2" stroke-linecap="round"/></svg>' +
-      '<span class="k2-fn">Sales_November.xlsx' + (WBW >= 400 ? ' <small>&middot; Rasa Kenari</small>' : '') + '</span>' +
-      '<span class="k2-wc">' + ic('M2 6h8') + ic('M2.5 2.5h7v7h-7z') + ic(X_) + '</span></div>';
-    var fbar = '<div class="k2-fbar"><div class="k2-nbox"><span class="k2-nb a">A1</span><span class="k2-nb e">E1</span><i class="k2-dd"></i></div>' +
-      '<div class="k2-fxi"><span class="k2-ic x">' + ic(X_) + '<span class="on">' + ic(X_) + '</span></span><span class="k2-ic v">' + ic(V_) + '<span class="on">' + ic(V_) + '</span></span><em>fx</em></div>' +
-      '<div class="k2-fx"><span class="k2-fw"><span class="k2-ftw">' + FXC + '<span class="plain">' + FX + '</span></span><i class="k2-cw"><i class="k2-caret"></i></i></span></div></div>';
-    var tabs = '<div class="k2-tabs"><span class="arr">&lsaquo; &rsaquo;</span><b>Sales</b><span class="k2-tab o"><i>Orders</i></span><span class="k2-tab l"><i>Loans</i></span><span>+</span><span class="st"><i class="rdy">Ready</i><i class="ent">Enter</i></span></div>';
-
-    /* ---------- markup: Act 3, the canary and the lockup ---------- */
-    var word = 'Kicau'.split('').map(function (ch) { return '<span class="k3-ch">' + ch + '</span>'; }).join('');
-    var sub = 'Kenari Excel Lab'.split('').map(function (ch) { return '<span class="k3-sc">' + ch + '</span>'; }).join('');
-    var chirp = '<svg class="k3-chirp" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="' + INK + '" stroke-width="1.9" stroke-linecap="round">' +
-      '<path class="k3-dash k3-arc" pathLength="1" d="M4.6 16.1A6 6 0 0 0 1.6 14.4"/>' +
-      '<path class="k3-dash k3-arc" pathLength="1" d="M9.1 12.5A11 11 0 0 0 3.3 9.6"/>' +
-      '<path class="k3-dash k3-arc" pathLength="1" d="M13.6 8.9A16 16 0 0 0 5 4.8"/></svg>';
-    /* the lockup (with the ink canary) exists three times in the same place: one whole copy on top, plus one in each
-       curtain half, so at the end the logo itself splits on the diagonal and leaves with the curtain */
-    var top = function (cls) {
-      return '<div class="kci-lay k3-top ' + cls + '"><div class="kci-lay k3-stage"><div class="k3-lockup">' +
-          '<div class="k3-row"><span class="k3-slot">' + chirp + '</span><span class="k3-word">' + word + '</span></div>' +
-          '<div class="k3-sub"><i class="k3-rule k3-rl"></i><span class="k3-subtxt">' + sub + '</span><i class="k3-rule k3-rr"></i></div>' +
-        '</div></div>' +
-        birdBox('k3-bird-b', canarySvg({ body: INK, wing: '#4B4334', eye: '#FFFFFF' })) +
-        '</div>';
-    };
-    var D = Math.round(Math.min(Math.min(vw, vh) * .5, 290));
-    root.style.setProperty('--D', D + 'px');
-
-    var sk = mount(
-      '<span class="kci-sr">Kicau, Kenari Excel Lab</span>' +
-      '<svg class="kci-probe" aria-hidden="true" focusable="false"><path d="' + BIRD + '"/></svg>' +
-      '<div class="kci-lay k1-dark" aria-hidden="true"><i class="k1-glow"></i><i class="k1-grid"></i><div class="k1-tokens">' + tokens + '</div></div>' +
-      '<i class="k2-iris" aria-hidden="true"></i>' +
-      '<div class="kci-lay k2-bg" aria-hidden="true"><i class="k2-glow g1"></i><i class="k2-glow g2"></i><i class="k2-dots"></i></div>' +
-      '<div class="kci-lay k2-stage" aria-hidden="true" style="font-size:' + f + 'px"><div class="k2-cam"><div class="k2-floor"></div>' +
-        '<div class="k2-wb" style="width:' + WBW + 'px">' + titlebar + fbar + '<div class="k2-sheet" style="height:' + SH + 'px">' + S.join('') + '</div>' + tabs + '</div></div></div>' +
-      '<div class="kci-lay k1-chat" aria-hidden="true"><div class="k1-feed"><div class="k1-head"><span class="k1-hl">New requests</span><span class="k1-badge"><span class="k1-strip"><i>1</i><i>2</i><i>3</i></span></span></div>' + rowsHtml + '</div></div>' +
-      '<div class="kci-lay k1-fly" aria-hidden="true">' + flyHtml + '</div>' +
-      '<div class="kci-lay k3-morph" aria-hidden="true"><div class="k3-gold"><span class="k3-num"><span>3,800</span></span></div></div>' +
-      '<div class="kci-lay k3-wipe k3-s1" aria-hidden="true"></div>' +
-      '<div class="kci-lay k3-wipe k3-s2" aria-hidden="true"></div>' +
-      '<div class="kci-lay k3-night" aria-hidden="true">' + birdBox('k3-bird-a', canarySvg({ body: '#F2B705', wing: '#C28F00', eye: INK })) + '</div>' +
-      '<div class="kci-lay k3-wipe k3-yel" aria-hidden="true">' +
-        '<div class="kci-lay k3-lin k3-cl k3-lin-l"></div><div class="kci-lay k3-lin k3-cr k3-lin-r"></div>' +
-        '<div class="kci-lay k3-half k3-cl"><div class="k3-grid"></div>' + top('k3-split') + '</div>' +
-        '<div class="kci-lay k3-half k3-cr"><div class="k3-grid"></div>' + top('k3-split') + '</div>' +
-        top('k3-solo') +
-      '</div>' + SKIP);
-
-    /* Wait for the typefaces (at most 500 ms on a first visit; cached afterwards), so text never changes font mid-move. */
-    var fontsP = Promise.resolve();
-    try {
-      if (d.fonts && d.fonts.load) {
-        fontsP = Promise.all(['500 16px "Plus Jakarta Sans"', '700 16px "Plus Jakarta Sans"', '800 64px "Plus Jakarta Sans"', '500 16px "JetBrains Mono"', '400 16px Carlito', '700 16px Carlito']
-          .map(function (s) { return d.fonts.load(s).catch(function () {}); }));
-      }
-    } catch (e) { /* no font loading API */ }
-    /* Then wait for the page to go quiet (the app finishing its start-up), so the first moves never stutter.
-       Until then the still first frame, the dark stage, is on screen. */
-    var calm = function (fn) {
-      var go = function () { requestAnimationFrame(function () { requestAnimationFrame(fn); }); };
-      if (W.requestIdleCallback) W.requestIdleCallback(go, { timeout: 250 }); else setTimeout(go, 80);
-    };
-    Promise.race([fontsP, new Promise(function (res) { setTimeout(res, 500); })]).then(function () {
-      calm(function () {
-        if (over || leaving) return;
-        try { play(); } catch (err) { end(); if (W.console) console.error('kcIntro', err); }
-      });
-    });
-    return ctl;
-
-    function play() {
-      try { performance.mark('kc-intro-play'); } catch (e) { /* no performance marks */ }
-      var $ = function (s) { return root.querySelector(s); };
-      var $$ = function (s) { return Array.prototype.slice.call(root.querySelectorAll(s)); };
-      var BR = function (el) { return el.getBoundingClientRect(); };
-      var rect = function (b, dy) { return { l: b.left, t: b.top + (dy || 0), w: b.width, h: b.height }; };
-      var box = BR(root), Wd = box.width, H = box.height;
-
-      /* ================= measure once, before anything moves ================= */
-      var feed = $('.k1-feed'), head = $('.k1-head'), hl = $('.k1-hl'), hb = $('.k1-badge'), strip = $('.k1-strip');
-      var rows = $$('.k1-row');
-      var bubs = rows.map(function (rw) { return rw.querySelector('.k1-bub'); });
-      /* freeze each bubble's box, so a late font swap cannot change the shapes the flights start from */
-      bubs.forEach(function (b) { b.style.width = b.offsetWidth + 'px'; });
-      var bsz = bubs.map(function (b) { return { w: b.offsetWidth, h: b.offsetHeight }; });
-      var hr = BR(head), rr = rows.map(BR);
-      /* feed offsets: keep the block of arrived messages centred, like a chat pushing up */
-      var offs = rr.map(function (b) { return H / 2 - (hr.top + b.bottom + 13) / 2; });
-      var OY = offs[2];
-      var bR = bubs.map(function (b) { return rect(BR(b), OY); });
-      var whoR = rows.map(function (rw) { return rect(BR(rw.querySelector('.k1-who')), OY); });
-      var msgR = rows.map(function (rw) { return rect(BR(rw.querySelector('.k1-msg')), OY); });
-      var msgFS = parseFloat(getComputedStyle(rows[0].querySelector('.k1-msg')).fontSize) || 16;
-
-      var stage = $('.k2-stage'), wb = $('.k2-wb');
-      var fxR = rect(BR($('.k2-fx'))), fwR = BR($('.k2-fw'));
-      var tabEls = [$('.k2-tab.o'), $('.k2-tab.l')];
-      var tabR = tabEls.map(function (t) { return rect(BR(t)); });
-      var shR = BR($('.k2-sheet'));
-      var E1 = { l: shR.left + CX.E, t: shR.top + RH, w: CW.E, h: RH };
-      var ex = E1.l + E1.w / 2, ey = E1.t + E1.h / 2;
-      var cam = $('.k2-cam'), camR = BR(cam);
-
-      /* the bird outline, sampled into points for the cell-to-canary morph */
-      var probe = $('.kci-probe path'), NPT = 72, LEN = probe.getTotalLength(), bp = [];
-      for (var q = 0; q < NPT; q++) { var pt = probe.getPointAtLength(LEN * q / NPT); bp.push([pt.x, pt.y]); }
-
-      /* ================= timeline (ms from the start of play) ================= */
-      var ROWS = [40, 160, 280], TYPEIN = 190, EXPAND = 360;
-      var EXP = ROWS.map(function (s) { return s + TYPEIN; });
-      var TICK = EXP.map(function (e) { return e + 100; });
-      var S1 = 850;                      // the requests leave the chat for the workbook; the stage brightens
-      var W0 = S1 + 20;                  // the window tilts in under them, on the spreading light
-      var FLY0 = [S1 + 10, S1 + 50, S1 + 85], FLYD = [400, 360, 360];
-      var GRID = W0 + 40, VALS = W0 + 140, SEL = VALS + 240;
-      var TYPE = S1 + 410;
-      var tt = [], acc = 20;
-      var JIT = [0, 2, -2, 3, -2, 1, -1, 2, 0, -2, 3, -2, 1, 1, -1, 2, -1, 0, 1, -2, 1, -1, 2];
-      for (var i = 0; i < N; i++) {
-        if (i) acc += 14 + JIT[i] + (i === 8 ? 40 : (i === 14 || i === 20) ? 22 : i === 22 ? 16 : 0);
-        tt.push(acc);
-      }
-      var TD = tt[N - 1];
-      var ENTER = TYPE + TD + 30;
-      /* each sales chip flies up the E column and dissolves into E1 at the moment it reaches the cell's lower edge;
-         the running total ticks at that instant. PE(k) is the flight progress where chip k meets E1. */
-      var CHIPS = ENTER + 20, CH_GAP = 65, CH_DUR = 280;
-      var PE = function (k) { return 0.6 + ((1 - 1 / (HITS[k] - 1)) - 0.6) / 0.36 * 0.28; };
-      var ARR = function (k) { return CHIPS + k * CH_GAP + Math.round(flyTime(PE(k) + 0.06) * CH_DUR); };
-      var RESULT = ARR(2);
-      var GOLD = RESULT + 30, GD = 170;   // the answer cell fills with gold
-      var MORPH = RESULT + 230, MD = 220; // and reshapes into the canary
-      var T0 = MORPH + MD;               // the canary takes off
-      var LAND = T0 + 760;               // and perches in the lockup (one continuous flight, turns included)
-      var CURT = LAND + 640;             // the curtain tears open
-      var END = CURT + 400;
-
-      stage.style.visibility = 'visible';
-      root.dataset.state = 'play';
-      root.dataset.t0 = String(performance.now());
-      root.dataset.end = String(END);
-
-      /* ================= Act 1: requests arrive ================= */
-      A($('.k1-glow'), [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], 0, 900, SOFT);
-      A($('.k1-grid'), [{ opacity: 0 }, { opacity: 1 }], 60, 600, 'ease-out');
-      A($('.k1-grid'), [{ transform: 'translateY(18px)' }, { transform: 'translateY(-22px)' }], 0, S1 + 450, 'linear');
-      $$('.k1-tokens span').forEach(function (el, k) {
-        var t = TOKENS[k], op = .06 + t.z * .1, drift = 14 + t.z * 36;
-        A(el, [{ opacity: 0 }, { opacity: op }], 100 + k * 50, 600, 'ease-out');
-        A(el, [{ transform: 'translateY(' + (drift * .5).toFixed(1) + 'px)' }, { transform: 'translateY(' + (-drift).toFixed(1) + 'px)' }], 0, S1 + 450, 'cubic-bezier(.3,.1,.5,1)');
-      });
-      A(sk, [{ opacity: 0 }, { opacity: 1 }], 200, 320, 'ease-out');
-
-      A(hl, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 30, 420, EXPO);
-      A(head, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], S1 - 90, 190, OUTIN, 'forwards');
-
-      /* overlapping eased steps added together, sampled into keyframes (for numbers that move again before they settle) */
-      function glide(el, v0, steps, ease) {
-        var endT = 0; steps.forEach(function (s) { endT = Math.max(endT, s.at + s.dur); });
-        var kf = [], n = 48;
-        for (var j = 0; j <= n; j++) {
-          var t = endT * j / n, v = v0;
-          steps.forEach(function (s) { var u = Math.min(1, Math.max(0, (t - s.at) / s.dur)); v += (s.v - s.from) * (u >= 1 ? 1 : ease(u)); });
-          kf.push({ offset: j / n, transform: 'translateY(' + v.toFixed(2) + 'px)' });
-        }
-        return A(el, kf, 0, endT, 'linear');
-      }
-      glide(feed, offs[0], [
-        { at: ROWS[1], dur: 540, from: offs[0], v: offs[1] },
-        { at: ROWS[2], dur: 540, from: offs[1], v: offs[2] }
-      ], quartOut);
-
-      /* the red badge counts 1, 2, 3 as each request opens */
-      A(hb, springKF(480, .45, function (p) { return { transform: 'scale(' + p.toFixed(4) + ')' }; }), TICK[0], 480, 'linear');
-      glide(strip, 0, [
-        { at: TICK[1], dur: 320, from: 0, v: -20 },
-        { at: TICK[2], dur: 320, from: -20, v: -40 }
-      ], backOut);
-      var BUMP = [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }];
-      A(hb, BUMP, TICK[1], 280, 'ease-out', 'none');
-      A(hb, BUMP, TICK[2], 280, 'ease-out', 'none');
-
-      var pill = function (b) { return 'inset(' + (b.h - 36) + 'px ' + (b.w - 62) + 'px 0px 0px round 18px 18px 18px 6px)'; };
-      var full = 'inset(0px 0px 0px 0px round 18px 18px 18px 6px)';
-      rows.forEach(function (row, k) {
-        var s = ROWS[k], exp = EXP[k];
-        var av = row.querySelector('.k1-av'), on = row.querySelector('.k1-on'), bw = row.querySelector('.k1-bw');
-        var dots = row.querySelector('.k1-dots'), txt = row.querySelector('.k1-txt');
-        A(av, springKF(560, .5, function (p) { return { transform: 'translateY(' + (10 * (1 - p)).toFixed(2) + 'px) scale(' + (.25 + .75 * p).toFixed(4) + ')', opacity: Math.min(1, p * 3) }; }), s, 560, 'linear');
-        A(on, springKF(420, .45, function (p) { return { transform: 'scale(' + p.toFixed(4) + ')' }; }), s + 200, 420, 'linear');
-        A(bw, [{ opacity: 0, transform: 'translateY(18px) scale(.94)' }, { opacity: 1, transform: 'none' }], s + 50, 440, EXPO);
-        /* the typing pill opens into the full message */
-        A(bubs[k], [{ clipPath: pill(bsz[k]) }, { clipPath: full }], exp, EXPAND, EXPO);
-        Array.prototype.forEach.call(dots.querySelectorAll('i'), function (dot, j) {
-          anims.push(dot.animate([{ transform: 'translateY(0)', opacity: .5 }, { transform: 'translateY(-4px)', opacity: 1, offset: .28 }, { transform: 'translateY(0)', opacity: .5, offset: .56 }, { transform: 'translateY(0)', opacity: .5 }],
-            { duration: 600, delay: s + 50 + j * 100, easing: 'ease-in-out', iterations: Infinity, fill: 'both' }));
-        });
-        A(dots, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.6)' }], exp, 90, 'ease-in');
-        A(txt, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], exp + 40, 300, EXPO);
-
-        /* seam 1: the bubble hands over to its flight copy, and the face bows out */
-        A(bw, [{ opacity: 1 }, { opacity: 0 }], S1, 1, 'linear', 'forwards');
-        A(av, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(4px) scale(.3)' }], S1 - 40 + k * 20, 150, IN, 'forwards');
-      });
-
-      /* ================= Seam 1: the stage brightens; the requests fly into the workbook ================= */
-      /* sized so the disc clears the corners at about 80% of its growth: the light fills the screen without creeping into the corners */
-      var iris = $('.k2-iris'), IR = Math.ceil(Math.hypot(Wd / 2, H / 2) * 1.25 / 0.95) + 4;
-      iris.style.cssText = 'width:' + 2 * IR + 'px;height:' + 2 * IR + 'px;margin:' + -IR + 'px 0 0 ' + -IR + 'px';
-      A(iris, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], S1 - 70, 460, 'cubic-bezier(.3,.55,.25,1)');
-      A($('.k2-bg'), [{ opacity: 0 }, { opacity: 1 }], S1 + 230, 260, 'ease-out');
-      A($('.k1-dark'), [{ opacity: 1 }, { opacity: 0 }], S1 + 440, 1, 'linear', 'forwards');
-      A(iris, [{ opacity: 1 }, { opacity: 0 }], S1 + 520, 1, 'linear', 'forwards');
-      A($('.k2-glow.g1'), [{ transform: 'translate(20vw,-18vh) scale(.92)' }, { transform: 'translate(13vw,-11vh) scale(1.06)' }], S1 - 40, 2000, 'ease-in-out');
-      A($('.k2-glow.g2'), [{ transform: 'translate(-24vw,22vh) scale(1)' }, { transform: 'translate(-18vw,16vh) scale(1.1)' }], S1 - 40, 2000, 'ease-in-out');
-      A($('.k2-dots'), [{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'scale(1)' }], S1, 900, EXPO);
-
-      var ins = function (b, g, rad) {
-        return 'inset(' + (b.t - g).toFixed(1) + 'px ' + (Wd - b.l - b.w - g).toFixed(1) + 'px ' + (H - b.t - b.h - g).toFixed(1) + 'px ' + (b.l - g).toFixed(1) + 'px round ' + rad + ')';
-      };
-      var RBUB = function (g) { return (18 + g) + 'px ' + (18 + g) + 'px ' + (18 + g) + 'px ' + (6 + g) + 'px'; };
-      var RBOX = function (g) { return (1 + g) + 'px ' + (1 + g) + 'px ' + (1 + g) + 'px ' + (1 + g) + 'px'; };
-      var shO = $$('.k1-sh.o'), shW = $$('.k1-sh.w'), cW = $$('.k1-cw'), cM = $$('.k1-cm');
-      /* The bubble shapes fly by clip-path (main thread) and the words by transform (compositor). A constant, non-clipping
-         clip-path in the words' flight keeps that animation on the main thread too, so words and bubble move frame for frame. */
-      var SYNC = 'inset(-200px)';
-      var TGT = [fxR, tabR[0], tabR[1]];
-      CREW.forEach(function (p, k) {
-        var from = bR[k], to = TGT[k], at = FLY0[k], dur = FLYD[k], land = at + dur;
-        [shO[k], shW[k]].forEach(function (el, j) {
-          var g = j === 0 ? 1 : 0;
-          A(el, [{ clipPath: ins(from, g, RBUB(g)) }, { clipPath: ins(to, g, RBOX(g)) }], at, dur, DOCK);
-          A(el, [{ opacity: 0 }, { opacity: 1 }], S1, 1, 'linear');
-          A(el, [{ opacity: 1 }, { opacity: 0 }], land - 40, 140, 'ease-out', 'forwards');
-        });
-        cW[k].style.cssText = 'left:' + whoR[k].l.toFixed(1) + 'px;top:' + whoR[k].t.toFixed(1) + 'px;width:' + whoR[k].w.toFixed(1) + 'px';
-        cM[k].style.cssText = 'left:' + msgR[k].l.toFixed(1) + 'px;top:' + msgR[k].t.toFixed(1) + 'px;width:' + msgR[k].w.toFixed(1) + 'px';
-        if (!k) {
-          A(cW[k], [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-3px)' }], S1, 100, 'ease-in', 'forwards');
-        } else {
-          /* Bayu's and Citra's words ride inside their bubbles, shrinking with them, and fade just before the bubble becomes
-             its sheet tab (so no empty white box ever flies over the workbook) */
-          /* the words live inside the white shape, so its clip keeps them in the bubble even if the main thread (clip-path)
-             falls a frame behind the compositor (transform) on a slow device */
-          shW[k].appendChild(cW[k]); shW[k].appendChild(cM[k]);
-          var sc2 = Math.min(to.w / from.w, to.h / from.h), fcx = from.l + from.w / 2, fcy = from.t + from.h / 2, tcx = to.l + to.w / 2, tcy = to.t + to.h / 2;
-          var span = land - S1, o1 = (at - S1 + dur * 0.3) / span, o2 = (at - S1 + dur * 0.62) / span;
-          [[cW[k], whoR[k], 0.82], [cM[k], msgR[k], 1]].forEach(function (pr) {
-            var el = pr[0], r0 = pr[1];
-            var tx = tcx + (r0.l - fcx) * sc2 - r0.l, ty = tcy + (r0.t - fcy) * sc2 - r0.t;
-            A(el, [{ transform: 'translate(0px,0px) scale(1)', clipPath: SYNC }, { transform: 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + sc2.toFixed(4) + ')', clipPath: SYNC }], at, dur, DOCK);
-            A(el, [{ opacity: 1, offset: 0, clipPath: SYNC }, { opacity: 1, offset: o1 * pr[2], clipPath: SYNC }, { opacity: 0, offset: o2 * pr[2], clipPath: SYNC }, { opacity: 0, offset: 1, clipPath: SYNC }], S1, span, 'linear', 'forwards');
-          });
-          /* Bayu's and Citra's requests land as the Orders and Loans sheets */
-          A(tabEls[k - 1].firstChild, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], land - 70, 280, BACK);
-        }
-      });
-      /* Tika's words land in the formula bar, the line the formula will be typed on */
-      var mr = msgR[0], ms = (f * 0.86) / msgFS;
-      var mT = 'translate(' + (fwR.left - mr.l).toFixed(1) + 'px,' + (fxR.t + fxR.h / 2 - mr.h * ms / 2 - mr.t).toFixed(1) + 'px) scale(' + ms.toFixed(4) + ')';
-      A(cM[0], [{ opacity: 1 }, { opacity: 1 }], S1, 1, 'linear', 'forwards');
-      A(cM[0], [{ transform: 'translate(0px,0px) scale(1)', clipPath: SYNC }, { transform: mT, clipPath: SYNC }], FLY0[0], FLYD[0], DOCK);
-      A(cM[0], [{ opacity: 1, transform: mT }, { opacity: 0, transform: mT + ' translateY(-55%)' }], TYPE - 40, 130, 'ease-in', 'forwards');
-
-      /* ================= Act 2: the workbook answers ================= */
-      /* the window arrives in depth: a short 3D tilt on the window, a longer 2D settle on the stage */
-      A(stage, [{ transform: 'translateY(' + 3 * f + 'px) scale(.9)' }, { transform: 'none' }], W0, 640, EXPO);
-      A(wb, [{ transform: 'perspective(1400px) rotateX(22deg)' }, { transform: 'none' }], W0, 460, EXPO);
-      /* a short fade, so the window is never a see-through box under the flying requests */
-      A(wb, [{ opacity: 0 }, { opacity: 1 }], W0 + 30, 110, 'ease-out');
-      A($('.k2-floor'), [{ opacity: 0, transform: 'scaleX(.55)' }, { opacity: 1, transform: 'none' }], W0 + 40, 640, EXPO);
-      $$('.k2-tb > *').forEach(function (el, k) { A(el, [{ opacity: 0, transform: 'translateX(-.4em)' }, { opacity: 1, transform: 'none' }], W0 + 140 + k * 45, 340, EXPO); });
-
-      /* the grid draws itself */
-      A($('.k2-hrow'), [{ transform: 'scaleX(0)' }, { transform: 'none' }], GRID, 440, EXPO);
-      A($('.k2-hcol'), [{ transform: 'scaleY(0)' }, { transform: 'none' }], GRID + 30, 480, EXPO);
-      $$('.k2-hl').forEach(function (el, k) { A(el, [{ transform: 'scaleX(0)' }, { transform: 'none' }], GRID + 50 + k * 22, 420, EXPO); });
-      $$('.k2-vl').forEach(function (el, k) { A(el, [{ transform: 'scaleY(0)' }, { transform: 'none' }], GRID + 80 + k * 36, 480, EXPO); });
-      $$('.k2-ch').forEach(function (el, k) { A(el, [{ opacity: 0, transform: 'translateY(-45%)' }, { opacity: 1, transform: 'none' }], GRID + 80 + k * 26, 320, EXPO); });
-      $$('.k2-rh').forEach(function (el, k) { A(el, [{ opacity: 0, transform: 'translateX(-35%)' }, { opacity: 1, transform: 'none' }], GRID + 100 + k * 20, 320, EXPO); });
-      A($('.k2-tabs'), [{ opacity: 0 }, { opacity: 1 }], GRID + 160, 300, 'ease-out');
-
-      /* the numbers drop into their cells, row by row */
-      A($('.k2-fill.in'), [{ opacity: 0 }, { opacity: 1 }], VALS + 20, 300, 'ease-out');
-      A($('.k2-fill.th'), [{ transform: 'scaleX(0)' }, { transform: 'none' }], VALS + 50, 400, EXPO);
-      $$('.k2-c').forEach(function (el) {
-        var rr2 = +el.getAttribute('data-r'), col = 'ABCDE'.indexOf(el.getAttribute('data-c'));
-        A(el, [{ opacity: 0, transform: 'translateY(-70%)' }, { opacity: 1, transform: 'none' }], VALS + (rr2 - 1) * 24 + col * 14, 320, BACK);
-      });
-      /* the cell cursor starts at A1, then glides to E1 */
-      A($('.k2-sel'), [{ opacity: 0, transform: 'scale(1.25)' }, { opacity: 1, transform: 'none' }], VALS + 120, 240, BACK);
-      A($('.k2-hon.ha'), [{ opacity: 0 }, { opacity: 1 }], VALS + 120, 160, 'ease-out');
-      A($('.k2-hon.r'), [{ opacity: 0 }, { opacity: 1 }], VALS + 120, 160, 'ease-out');
-      A($('.k2-selw'), [{ transform: 'translateX(' + (CX.A - CX.E) + 'px) scaleX(' + (CW.A / CW.E).toFixed(3) + ')' }, { transform: 'none' }], SEL, 360, EXPO);
-      A($('.k2-hon.ha'), [{ opacity: 1 }, { opacity: 0 }], SEL + 40, 160, 'ease-out', 'forwards');
-      A($('.k2-hon.he'), [{ opacity: 0 }, { opacity: 1 }], SEL + 110, 200, 'ease-out');
-      /* the name box rolls like a slot: A1 leaves upward as E1 arrives from below */
-      A($('.k2-nb.a'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-75%)' }], SEL + 40, 200, INOUT, 'forwards');
-      A($('.k2-nb.e'), [{ opacity: 0, transform: 'translateY(75%)' }, { opacity: 1, transform: 'none' }], SEL + 40, 200, INOUT);
-
-      /* the formula types itself over Tika's words; its ranges light up as each reference is complete */
-      var ftw = $('.k2-ftw');
-      var clipK = [{ offset: 0, clipPath: 'inset(-3px 100% -3px 0)', easing: HOLD }], carK = [{ offset: 0, transform: 'translateX(0%)', easing: HOLD }];
-      for (i = 0; i < N; i++) {
-        var off = tt[i] / TD;
-        clipK.push({ offset: off, clipPath: 'inset(-3px ' + ((N - 1 - i) / N * 100).toFixed(3) + '% -3px 0)', easing: HOLD });
-        carK.push({ offset: off, transform: 'translateX(' + ((i + 1) / N * 100).toFixed(3) + '%)', easing: HOLD });
-      }
-      A(ftw, clipK, TYPE, TD, 'linear');
-      A($('.k2-cw'), carK, TYPE, TD, 'linear');
-      A($('.k2-caret'), [{ opacity: 0 }, { opacity: 1 }], TYPE - 30, 1, 'linear');
-      A($('.k2-caret'), [{ opacity: 1 }, { opacity: 0 }], ENTER, 1, 'linear', 'forwards');
-      $$('.k2-ic .on').forEach(function (el) {
-        A(el, [{ opacity: 0 }, { opacity: 1 }], TYPE, 160, 'ease-out');
-        A(el, [{ opacity: 1 }, { opacity: 0 }], ENTER + 120, 220, 'ease-out', 'forwards');
-      });
-      A($('.k2-ic.v'), [{ transform: 'scale(1)' }, { transform: 'scale(1.55)', offset: 0.35 }, { transform: 'scale(1)' }], ENTER - 20, 300, QUART, 'none');
-      /* status bar: Ready, then Enter while typing, then Ready again */
-      var stOut = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-60%)' }];
-      var stIn = [{ opacity: 0, transform: 'translateY(60%)' }, { opacity: 1, transform: 'none' }];
-      A($('.st .rdy'), stOut, TYPE - 40, 90, 'ease-in');
-      A($('.st .ent'), stIn, TYPE + 50, 160, EXPO);
-      A($('.st .ent'), stOut, ENTER + 40, 90, 'ease-in', 'forwards');
-      A($('.st .rdy'), stIn, ENTER + 130, 160, EXPO, 'forwards');
-
-      var one = function (el, at) { A(el, [{ opacity: 0, transform: 'scale(1.18)' }, { opacity: 1, transform: 'none' }], at, 180, QUART); };
-      var grow = function (oneEl, fullEl, at) {
-        var startClip = 'inset(-6px -6px ' + (fullEl.offsetHeight - RH - 4) + 'px -6px)';
-        A(fullEl, [{ clipPath: startClip }, { clipPath: 'inset(-6px -6px -6px -6px)' }], at, 260, EXPO);
-        A(fullEl, [{ opacity: 0 }, { opacity: 1 }], at, 1, 'linear');
-        A(oneEl, [{ opacity: 1 }, { opacity: 0 }], at + 20, 1, 'linear', 'forwards');
-      };
-      one($('.k2-rg.one.r1'), TYPE + tt[9]);
-      grow($('.k2-rg.one.r1'), $('.k2-rg.full.r1'), TYPE + tt[12]);
-      one($('.k2-rg.one.r2'), TYPE + tt[15]);
-      grow($('.k2-rg.one.r2'), $('.k2-rg.full.r2'), TYPE + tt[18]);
-      one($('.k2-rg.one.r3'), TYPE + tt[21]);
-
-      /* Enter: the matching rows light, the sales fly into E1 and add up */
-      A($('.k2-sel'), [{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.35 }, { transform: 'scale(1)' }], ENTER, 320, QUART, 'none');
-      A($('.k2-ftw .plain'), [{ opacity: 0 }, { opacity: 1 }], ENTER + 40, 240, 'ease-out');
-      A($('.k2-rngs'), [{ opacity: 1 }, { opacity: 0 }], ENTER + 160, 280, 'ease-out', 'forwards');
-      $$('.k2-hit').forEach(function (el, k) {
-        A(el, [{ opacity: 0 }, { opacity: 1 }], ENTER + 30 + (k >> 1) * 40, 200, 'ease-out');
-        A(el, [{ opacity: 1 }, { opacity: 0 }], RESULT + 80, 300, 'ease-out', 'forwards');
-      });
-      $$('.k2-c').forEach(function (el) {
-        var rr2 = +el.getAttribute('data-r');
-        if (rr2 === 5 || rr2 === 7 || rr2 === 9) A(el, [{ opacity: 1 }, { opacity: 0.3 }], ENTER + 40, 260, 'ease-out', 'forwards');
-      });
-      $$('.k2-chip').forEach(function (el, k) {
-        var dy = (HITS[k] - 1) * RH, dx = Math.round(f * 1.1), at = CHIPS + k * CH_GAP, pillEl = el.firstChild, pe = PE(k);
-        A(el, [
-          { transform: 'translate(0px,0px)' },
-          { transform: 'translate(0px,' + (-0.18 * f).toFixed(1) + 'px)', offset: 0.16 },
-          { transform: 'translate(' + dx + 'px,' + (-dy * 0.6).toFixed(1) + 'px)', offset: 0.6 },
-          { transform: 'translate(' + Math.round(dx * 0.25) + 'px,' + (-dy * 0.96).toFixed(1) + 'px)', offset: 0.88 },
-          { transform: 'translate(0px,' + (-dy) + 'px)' }
-        ], at, CH_DUR, FLY_E);
-        A(pillEl, [
-          { offset: 0, opacity: 0, transform: 'scale(.9)' },
-          { offset: 0.05, opacity: 1, transform: 'scale(1.1)' },
-          { offset: 0.3, opacity: 1, transform: 'scale(1)' },
-          { offset: pe - 0.1, opacity: 1, transform: 'scale(.95)' },
-          { offset: pe + 0.07, opacity: 0, transform: 'scale(.62)' },
-          { offset: 1, opacity: 0, transform: 'scale(.62)' }
-        ], at, CH_DUR, FLY_E);
-      });
-      var FIN = spring(0.42, 560);
-      $$('.k2-val').forEach(function (el, k) {
-        A(el, [{ opacity: 0 }, { opacity: 1 }], ARR(k), 1, 'linear');
-        if (k < 2) {
-          A(el.firstChild, [{ transform: 'translateY(.45em) scale(.9)' }, { transform: 'none' }], ARR(k), 200, EXPO);
-          A(el, [{ opacity: 1 }, { opacity: 0 }], ARR(k + 1), 1, 'linear', 'forwards');
-        } else {
-          A(el.firstChild, [{ transform: 'scale(.45)' }, { transform: 'none' }], ARR(k), 560, FIN);
-        }
-      });
-      A($('.k2-ring'), [{ opacity: 0.95, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.22,2.1)' }], RESULT, 620, EXPO, 'forwards');
-
-      /* ================= Seam 2: the answer cell fills with gold and becomes the canary ================= */
-      /* the canary stands on E1: its feet near the cell's middle, its body about twice a row tall */
-      var u = RH * 2.2 / 16.2;
-      var bcx = ex - 0.45 * u, bcy = ey + 0.15 * RH - 8.4 * u;
-      var birdPoly = bp.map(function (p) { return [bcx + (p[0] - 12) * u, bcy + (p[1] - 12) * u]; });
-      /* the cell as the same number of points, walked the same way round (head, back, tail, feet, breast, beak),
-         starting above the head, so the polygon morph reads as one shape changing */
-      var cellPoly = (function () {
-        var L0 = E1.l, T_ = E1.t, R1 = E1.l + E1.w, B_ = E1.t + E1.h;
-        var sx = Math.max(L0 + 1, Math.min(R1 - 1, bcx + 3.2 * u));
-        var V = [[sx, T_], [L0, T_], [L0, B_], [R1, B_], [R1, T_], [sx, T_]], seg = [], Pm = 0;
-        for (var j = 0; j < 5; j++) { var l = Math.hypot(V[j + 1][0] - V[j][0], V[j + 1][1] - V[j][1]); seg.push(l); Pm += l; }
-        var out = [];
-        for (j = 0; j < NPT; j++) {
-          var dd = Pm * j / NPT, sg = 0;
-          while (sg < 4 && dd > seg[sg]) { dd -= seg[sg]; sg++; }
-          var t = seg[sg] ? dd / seg[sg] : 0;
-          out.push([V[sg][0] + (V[sg + 1][0] - V[sg][0]) * t, V[sg][1] + (V[sg + 1][1] - V[sg][1]) * t]);
-        }
-        /* snap the nearest samples onto the corners, so the cell starts square */
-        var a2 = 0;
-        for (j = 1; j <= 4; j++) { a2 += seg[j - 1]; out[Math.round(a2 / Pm * NPT) % NPT] = V[j].slice(); }
-        return out;
-      })();
-      var flatPoly = cellPoly.map(function (p) { return [p[0], E1.t + E1.h]; });
-      var poly = function (pts) { return 'polygon(' + pts.map(function (p) { return p[0].toFixed(1) + 'px ' + p[1].toFixed(1) + 'px'; }).join(',') + ')'; };
-      var gold = $('.k3-gold'), morph = $('.k3-morph'), num = $('.k3-num');
-      /* the camera pushes into E1 while the answer lands; the gold layer rides the same push, so it stays on the cell */
-      /* the push stops where the whole window still fits on screen (on a phone that is a gentler push), and the pan toward
-         the centre is kept inside the frame, so the file name and column A are never cut off */
-      var EDGE = 8, Z = Math.max(1.06, Math.min(1.32, (Wd - 2 * EDGE) / camR.width));
-      var wL = ex + (camR.left - ex) * Z, wR = ex + (camR.right - ex) * Z, PX = (Wd / 2 - ex) * 0.3;
-      PX = Math.round(wR - wL <= Wd - 2 * EDGE ? Math.min(Wd - EDGE - wR, Math.max(EDGE - wL, PX)) : Wd / 2 - (wL + wR) / 2);
-      var PY = Math.round((H / 2 - ey) * 0.2), PUSH = 'cubic-bezier(.45,0,.2,1)';
-      cam.style.transformOrigin = (ex - camR.left).toFixed(1) + 'px ' + (ey - camR.top).toFixed(1) + 'px';
-      morph.style.transformOrigin = ex.toFixed(1) + 'px ' + ey.toFixed(1) + 'px';
-      [cam, morph].forEach(function (el) {
-        A(el, [{ transform: 'translate(0px,0px) scale(1)' }, { transform: 'translate(' + PX + 'px,' + PY + 'px) scale(' + Z + ')' }], RESULT - 60, 560, PUSH);
-      });
-      num.style.cssText = 'left:' + E1.l + 'px;top:' + E1.t + 'px;width:' + E1.w + 'px;height:' + E1.h + 'px;padding-right:' + PAD + 'px;font-size:' + (f * 0.92).toFixed(2) + 'px';
-      A(num.firstChild, [{ transform: 'scale(.45)' }, { transform: 'none' }], RESULT, 560, FIN);
-      A(morph, [{ opacity: 0 }, { opacity: 1 }], GOLD, 1, 'linear');
-      A(morph, [{ opacity: 1 }, { opacity: 0 }], T0, 1, 'linear', 'forwards');
-      A(gold, [{ clipPath: poly(flatPoly) }, { clipPath: poly(cellPoly) }], GOLD, GD, 'cubic-bezier(.3,.7,.4,1)');
-      A(gold, [{ clipPath: poly(cellPoly) }, { clipPath: poly(birdPoly) }], MORPH, MD, 'cubic-bezier(.6,0,.3,1)', 'forwards');
-      gold.style.transformOrigin = bcx.toFixed(1) + 'px ' + (bcy + 4 * u).toFixed(1) + 'px';
-      A(gold, [{ transform: 'none' }, { transform: 'scale(1.08)', offset: 0.7 }, { transform: 'none' }], MORPH, MD, 'ease-out', 'none');
-      A(num, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.85)' }], MORPH, 70, 'ease-in', 'forwards');
-
-      /* ================= Act 3: the canary takes off, swoops back and perches ================= */
-      var birdA = $('.k3-bird-a');
-      A(birdA, [{ opacity: 0 }, { opacity: 1 }], T0, 1, 'linear');
-      A(birdA.querySelector('.k3-eye'), [{ transform: 'scale(0)' }, { transform: 'scale(1.4)', offset: 0.55 }, { transform: 'scale(1)' }], T0 - 20, 220, 'cubic-bezier(.2,.7,.3,1)');
-
-      /* where the lockup's bird slot is (layout offsets ignore transforms, so a re-measure during the push still aims true) */
-      function measure() {
-        var el = root.querySelector('.k3-solo .k3-slot'), sx = 0, sy = 0, e = el, w = el.offsetWidth;
-        while (e && e !== root) { sx += e.offsetLeft; sy += e.offsetTop; e = e.offsetParent; }
-        return { vw: root.clientWidth || vw, vh: root.clientHeight || vh, sx: sx + w / 2, sy: sy + el.offsetHeight / 2, s: w, k: w / D };
-      }
-      /* aim the curtain's diagonal through the gap between "i" and "c", so the logo splits cleanly between letters */
-      function aimCut() {
-        var ch = root.querySelectorAll('.k3-solo .k3-ch'), cw = root.clientWidth || vw, chh = root.clientHeight || vh;
-        var offp = function (el) { var ox = 0, oy = 0, e = el; while (e && e !== root) { ox += e.offsetLeft; oy += e.offsetTop; e = e.offsetParent; } return [ox, oy]; };
-        var a = offp(ch[1]), c = offp(ch[2]);
-        var gx = (a[0] + ch[1].offsetWidth + c[0]) / 2, gy = a[1] + ch[1].offsetHeight * .55;
-        var t = Math.min(63, Math.max(53, gx / cw * 100 + 16 * gy / chh));
-        root.style.setProperty('--ct', t.toFixed(2) + '%');
-        root.style.setProperty('--cb', (t - 16).toFixed(2) + '%');
-      }
-      var m = measure();
-      aimCut();
-
-      /* the canary takes over from the gold shape exactly where the camera push left it */
-      var s0 = 24 * u * Z / D, LR = LAND - T0, ER = END - T0;
-      var bx0 = ex + PX + (bcx - ex) * Z, by0 = ey + PY + (bcy - ey) * Z;
-      /* The flight, as tracks: x, y, and turn plus scale (the squash and wings ride on their own).
-         One continuous flight that never leaves the screen: the canary lifts off the answer cell, rises, turns around
-         at the top of its arc (its width passes through zero, which reads as a turn), glides down toward the lockup,
-         turns back to face "Kicau" as it brakes, and perches. Over the sheet it shows gold; over the yellow it shows ink. */
-      function flight(mm) {
-        var h = D / 2, k = mm.k;
-        var sApex = Math.max(s0 * 1.25, k * .78);
-        var half = D * sApex * .6;
-        var ax = Math.min(bx0 + mm.vw * .05, mm.vw - half), ay = Math.max(half, Math.min(by0, mm.sy) - mm.vh * .2);
-        var px = mm.sx + mm.s * .4, py = mm.sy - mm.vh * .11;
-        var X = function (v) { return { transform: 'translateX(' + (v - h).toFixed(1) + 'px)' }; };
-        var Y = function (v) { return { transform: 'translateY(' + (v - h).toFixed(1) + 'px)' }; };
-        var Rt = function (r, s, dir) { return { transform: 'rotate(' + r + 'deg) scale(' + ((dir || 1) * s).toFixed(4) + ',' + s.toFixed(4) + ')' }; };
-        return {
-          fx: kfs([[0, X(bx0), 'cubic-bezier(.3,0,.2,1)'], [70, X(bx0 - .05 * s0 * D), 'cubic-bezier(.3,.1,.3,1)'], [210, X(ax), 'cubic-bezier(.4,0,.6,1)'],
-            [290, X(ax - mm.vw * .02), 'cubic-bezier(.35,0,.4,1)'], [560, X(px), 'cubic-bezier(.3,0,.3,1)'], [665, X(mm.sx + mm.s * .08), 'cubic-bezier(.3,0,.2,1)'], [LR, X(mm.sx)], [ER, X(mm.sx)]]),
-          fy: kfs([[0, Y(by0), 'cubic-bezier(.3,0,.2,1)'], [70, Y(by0 + .04 * s0 * D), 'cubic-bezier(.2,.6,.4,1)'], [210, Y(ay), 'cubic-bezier(.4,0,.6,1)'],
-            [290, Y(ay - mm.vh * .01), 'cubic-bezier(.45,0,.55,1)'], [560, Y(py), 'cubic-bezier(.3,0,.3,1)'], [665, Y(mm.sy - mm.vh * .025), 'cubic-bezier(.4,0,.2,1)'], [LR, Y(mm.sy)], [ER, Y(mm.sy)]]),
-          fr: kfs([[0, Rt(0, s0, 1), 'cubic-bezier(.3,0,.2,1)'], [70, Rt(4, s0, 1), 'cubic-bezier(.2,.6,.3,1)'], [210, Rt(-18, sApex, 1), 'cubic-bezier(.5,0,.5,1)'],
-            [290, Rt(-6, sApex * 1.02, -1), 'cubic-bezier(.3,0,.4,1)'], [560, Rt(-10, k * 1.08, -1), 'cubic-bezier(.5,0,.5,1)'], [665, Rt(-4, k * 1.06, 1), 'cubic-bezier(.3,1.5,.5,1)'],
-            [LR + 50, Rt(0, k, 1)], [ER, Rt(0, k, 1)]])
-        };
-      }
-      var SQ = function (a, b) { return { transform: 'scale(' + a + ',' + b + ')' }; };
-      var SQUASH = kfs([[0, SQ(1, 1), 'cubic-bezier(.3,0,.2,1)'], [80, SQ(1.08, .86), 'cubic-bezier(.3,0,.3,1)'], [150, SQ(.92, 1.1), 'cubic-bezier(.4,0,.2,1)'], [270, SQ(1, 1)],
-        [LR - 50, SQ(1, 1), 'cubic-bezier(.5,0,1,.5)'], [LR, SQ(1.13, .84), 'cubic-bezier(.3,0,.3,1)'], [LR + 100, SQ(.96, 1.05), 'cubic-bezier(.4,0,.2,1)'], [LR + 220, SQ(1, 1)], [ER, SQ(1, 1)]]);
-      var Wg = function (r, o) { return { transform: 'rotate(' + r + 'deg)', opacity: o }; };
-      var FLAPS = kfs([[0, Wg(-6, 0)], [40, Wg(-6, 0), IO], [75, Wg(24, 1), IO], [115, Wg(58, 1), IO], [165, Wg(-20, 1), IO], [215, Wg(58, 1), IO], [262, Wg(-20, 1), IO], [300, Wg(40, 1), IO],
-        [340, Wg(50, 1), IO], [400, Wg(-20, 1), IO], [460, Wg(50, 1), IO], [520, Wg(-16, 1), IO], [585, Wg(44, 1), IO], [LR - 20, Wg(24, 1), IO], [LR + 30, Wg(-4, 1), IO], [LR + 90, Wg(-6, 0)], [ER, Wg(-6, 0)]]);
-      var fl = flight(m), birdTracks = [];
-      ['fx', 'fy', 'fr'].forEach(function (key) {
-        $$('.k3-' + key).forEach(function (el) { birdTracks.push([key, A(el, fl[key], T0, ER, 'linear')]); });
-      });
-      $$('.k3-sq').forEach(function (el) { A(el, SQUASH, T0, ER, 'linear'); });
-      $$('.k3-wing').forEach(function (el) { A(el, FLAPS, T0, ER, 'linear'); });
-
-      /* the three-yellow sweep follows it across: pale, deep, then Kenari Yellow (which carries the ink canary and the lockup) */
-      var POLY0 = 'polygon(-50% 0%,-1% 0%,-26% 100%,-50% 100%)', POLY1 = 'polygon(-50% 0%,126% 0%,101% 100%,-50% 100%)';
-      A($('.k3-s1'), [{ clipPath: POLY0 }, { clipPath: POLY1 }], T0 + 30, 540, SWEEP);
-      A($('.k3-s2'), [{ clipPath: POLY0 }, { clipPath: POLY1 }], T0 + 75, 540, SWEEP);
-      A($('.k3-yel'), [{ clipPath: POLY0 }, { clipPath: POLY1 }], T0 + 120, 540, SWEEP);
-      /* once the yellow covers everything, the layers under it go, so the curtain opens straight onto the app */
-      $$('.k2-bg,.k2-stage,.k1-chat,.k1-fly,.k3-s1,.k3-s2,.k3-night').forEach(function (el) { A(el, [{ opacity: 1 }, { opacity: 0 }], T0 + 680, 1, 'linear', 'forwards'); });
-      $$('.k3-grid').forEach(function (el) { A(el, [{ transform: 'translate(0,0)' }, { transform: 'translate(-24px,-10px)' }], T0, ER, 'linear'); });
-
-      /* ================= the lockup: chirp, "Kicau", "Kenari Excel Lab" ================= */
-      $$('.k3-arc').forEach(function (el, k) {
-        A(el, [{ strokeDashoffset: 1, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: .45 }, { strokeDashoffset: 0, opacity: 0 }], LAND - 30 + (k % 3) * 55, 420, 'cubic-bezier(.3,.6,.4,1)');
-      });
-      var sp = springKD(420, 24);
-      $$('.k3-ch').forEach(function (el, k) {
-        A(el, [{ transform: 'translateY(108%) rotate(9deg)' }, { transform: 'translateY(0) rotate(0deg)' }], LAND - 50 + (k % 5) * 40, sp.d, sp.e);
-      });
-      var sc = $$('.k3-sc'), nsc = 'Kenari Excel Lab'.length, mid = (nsc - 1) / 2;
-      sc.forEach(function (el, k) {
-        A(el, [{ transform: 'translateX(' + ((k % nsc - mid) * .62).toFixed(2) + 'em)', opacity: 0 }, { opacity: 1, offset: .5 }, { transform: 'translateX(0)', opacity: 1 }], LAND + 60, 480, EXPO);
-      });
-      $$('.k3-rule').forEach(function (el) { A(el, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], LAND + 110, 420, SOFT); });
-      $$('.k3-bird-b .k3-eye').forEach(function (el) { A(el, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.12)', offset: 0.45 }, { transform: 'scaleY(1)' }], LAND + 430, 170, 'ease-in-out', 'none'); });
-      /* the finished lockup never sits dead: a slow camera push while it holds */
-      $$('.k3-top').forEach(function (el) { A(el, [{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }], LAND + 60, END - LAND - 60, 'cubic-bezier(.3,0,.4,1)'); });
-
-      /* ================= exit: the curtain tears open on the diagonal and carries the two halves of the logo off ================= */
-      /* on the frame the curtain starts (it has not moved yet) the whole lockup hands over to the two clipped copies */
-      A(sk, [{ opacity: 1 }, { opacity: 0 }], CURT - 60, 160, 'ease-in', 'forwards');
-      $$('.k3-split').forEach(function (el) { A(el, [{ opacity: 0 }, { opacity: 1 }], CURT, 1, 'linear'); });
-      A($('.k3-solo'), [{ opacity: 1 }, { opacity: 0 }], CURT, 1, 'linear', 'forwards');
-      A($('.k3-half.k3-cl'), [{ transform: 'translateX(0)' }, { transform: 'translateX(-64%)' }], CURT, 380, CURTAIN, 'forwards');
-      A($('.k3-half.k3-cr'), [{ transform: 'translateX(0)' }, { transform: 'translateX(64%)' }], CURT, 380, CURTAIN, 'forwards');
-      A($('.k3-lin-l'), [{ transform: 'translateX(0)' }, { transform: 'translateX(-64%)' }], CURT + 20, 380, CURTAIN, 'forwards');
-      var last = A($('.k3-lin-r'), [{ transform: 'translateX(0)' }, { transform: 'translateX(64%)' }], CURT + 20, 380, CURTAIN, 'forwards');
-      last.finished.then(function () { end(); }, function () {});
-      /* hard cap, so a slow first frame can never keep the overlay up */
-      timer = setTimeout(function () { end(); }, END + 200);
-
-      /* if the web font arrives late, the slot moves: re-aim the landing and the cut */
-      remeasure = function () {
-        if (over) return;
-        var t = birdTracks.length ? birdTracks[0][1].currentTime : 0;
-        if (t < CURT - 10) aimCut();
-        if (t > LAND - 120) return;
-        var mm = measure();
-        if (Math.abs(mm.sx - m.sx) < .5 && Math.abs(mm.sy - m.sy) < .5 && Math.abs(mm.vw - m.vw) < .5) return;
-        m = mm; var f2 = flight(m);
-        birdTracks.forEach(function (p) { p[1].effect.setKeyframes(f2[p[0]]); });
-      };
-      if (d.fonts && d.fonts.ready) d.fonts.ready.then(remeasure);
-      W.addEventListener('resize', remeasure);
-    }
+  /* ---------- The script: when everything happens, in ms ---------- */
+  var T = {
+    on: 160,                                  // the screen lights up
+    note: 430,                                // "Tika added you to Closing Oktober"
+    tap: 1220, lean: 1150, leaned: 2040,      // the notification opens, we lean in
+    t1: 1790, t2: 2010, t3: 2270,             // a burst of three
+    m1: 2790,                                 // "I am always nice."
+    by0: 3170, by1: 3590,                     // Bayu types, gives up
+    vn: 3780,                                 // and sends a voice note
+    ph: 4170, gone: 4790, so: 5010,           // the wrong picture
+    rt: 5360, rn: 5760,                       // Bu Ratna is typing... "Numbers?"
+    seen: [5990, 6070, 6200, 6440],           // everybody has seen it
+    flip: 6530,                               // a whole minute passes
+    ty: [6860, 6930, 7020, 7110],             // everybody types at once
+    at: [7240, 7360, 7470, 7610],             // and it all turns to you
+    file: 7800, lift: 8060,
+    open: 8910                                // the workbook is flat
   };
+
+  /* ---------- Small maths ---------- */
+  var STEP = 1000 / 60;
+  function cl(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  function pr(t, a, b) { return cl((t - a) / (b - a)); }
+  function mix(a, b, p) { return a + (b - a) * p; }
+  function outCubic(p) { return 1 - Math.pow(1 - p, 3); }
+  function outQuint(p) { return 1 - Math.pow(1 - p, 5); }
+  function inOut(p) { return p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; }
+  function sine(p) { return .5 - Math.cos(Math.PI * p) / 2; }
+  /* a small, well damped spring: 0 to 1 with about 5% over */
+  function spring(p) { return p <= 0 ? 0 : p >= 1 ? 1 : 1 - Math.exp(-6.2 * p) * (Math.cos(6.4 * p) + .97 * Math.sin(6.4 * p)); }
+
+  /* ---------- Drawings ---------- */
+  var IC = {
+    back: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4 6.5 10l6 6"/></svg>',
+    play: '<svg viewBox="0 0 12 12"><path d="M3 1.4v9.2c0 .5.5.8.9.5l7-4.6c.4-.2.4-.8 0-1l-7-4.6c-.4-.3-.9 0-.9.5z" fill="currentColor"/></svg>',
+    gone: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M3.9 3.9l8.2 8.2"/></svg>',
+    send: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3 9 11M17 3l-5 14-3-6-6-3z"/></svg>',
+    chat: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M3.6 2h8.8A2.6 2.6 0 0 1 15 4.6v4.6a2.6 2.6 0 0 1-2.6 2.6H7.2L4 14.4v-2.6h-.4A2.6 2.6 0 0 1 1 9.2V4.6A2.6 2.6 0 0 1 3.6 2z"/></svg>',
+    alarm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 8.8V13l2.8 1.8M4 5.5 6.8 3M20 5.5 17.2 3"/></svg>',
+    stat: '<svg viewBox="0 0 48 13" fill="currentColor"><rect x="0" y="8" width="3" height="5" rx="1"/><rect x="4.5" y="5.5" width="3" height="7.5" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="3" height="13" rx="1" opacity=".3"/><rect x="23.5" y="1" width="20" height="11" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".5"/><rect x="25.2" y="2.7" width="9" height="7.6" rx="1.8"/><rect x="45" y="4.5" width="1.6" height="4" rx=".8" opacity=".5"/></svg>'
+  };
+  /* the lock screen picture: a morning over the hills */
+  var HILLS = '<svg viewBox="0 0 390 840" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="ko-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23464B"/><stop offset=".3" stop-color="#4C7470"/><stop offset=".55" stop-color="#B4AF8C"/><stop offset=".68" stop-color="#EBC68E"/></linearGradient></defs><rect width="390" height="840" fill="url(#ko-sky)"/><circle cx="286" cy="534" r="34" fill="#FFE9BC"/><path d="M0 588c46-22 82-58 124-60 38-2 58 40 96 44 44 4 76-32 170-20v288H0z" fill="#8FA083"/><path d="M0 640c60-30 116-34 176-14 66 22 128 20 214-26v240H0z" fill="#5E7F68"/><path d="M0 700c74-38 142-30 206-8 62 21 120 14 184-12v160H0z" fill="#3B6152"/><g fill="none" stroke="#5E8470" stroke-width="2" opacity=".7"><path d="M8 716c70-34 134-26 196-5 62 21 118 15 180-10"/><path d="M4 736c72-34 136-26 200-5 62 21 120 15 184-10"/><path d="M0 758c74-34 140-27 206-5 62 20 122 14 184-10"/></g><path d="M0 782c80-34 150-25 214-6 62 18 116 14 176-8v72H0z" fill="#25453C"/></svg>';
+
+  /* ---------- The chat on the phone ---------- */
+  function face(k, s) { return window.KicauPeople.avatar(k, s); }
+  var DOTS = '<span class="ko-b ko-tb"><span class="ko-dots"><i></i><i></i><i></i></span></span>';
+  function wave() {
+    return [6, 11, 17, 9, 14, 22, 16, 8, 12, 20, 25, 15, 9, 13, 19, 11, 6, 10, 16, 22, 14, 8, 11, 6].map(function (h) { return '<i style="height:' + h + 'px"></i>'; }).join('');
+  }
+  /* one bubble: n is the sender's name, t the text, l2 a second line, raw replaces text and time */
+  function bub(o) {
+    return '<span class="ko-bw"><span class="ko-b">' + (o.n ? '<span class="ko-n">' + o.n + '</span>' : '') + (o.raw || (o.t + '<time>07:52</time>' + (o.l2 ? '<span class="ko-l2">' + o.l2 + '</span>' : ''))) + '</span></span>';
+  }
+  /* a turn holds the typing dots and the message they become */
+  function turn(text) { return '<span class="ko-bw">' + DOTS + '<span class="ko-b ko-said"><span class="ko-at">@You</span>' + text + '<time>07:53</time></span></span>'; }
+  function cardHTML() {
+    return '<span class="ko-card"><span class="ko-xl">X</span><span class="ko-tx">penjualan_oktober.xlsx<small>20 rows, needed today</small></span></span>';
+  }
+  /* every line of the chat: id, extra class, html */
+  function lines(card) {
+    return [
+      ['sys', 'ko-sys', '<span>Tika added you</span>'],
+      ['t1', 'ko-g6', bub({ n: 'Tika', t: 'eh everyone' })],
+      ['t2', 'ko-g3 ko-cont', bub({ t: 'our new analyst, first day' })],
+      ['t3', 'ko-g3 ko-cont', bub({ t: 'be nice wkwk' })],
+      ['m1', 'ko-g6', bub({ n: 'Maria', t: 'I am always nice.' })],
+      ['by', 'ko-g6', '<span class="ko-bw" style="height:36px">' + DOTS + '</span>'],
+      ['vn', 'ko-g6', bub({ n: 'Bayu', raw: '<span class="ko-vn"><span class="ko-pl">' + IC.play + '</span><span class="ko-wv">' + wave() + '</span><em>0:14</em></span>' })],
+      ['ph', 'ko-g6', '<span class="ko-ph"><span class="ko-n">Pak Anton</span><img src="' + DIR + 'durian.webp" alt="" width="200" height="138"></span>' + bub({ n: 'Pak Anton', raw: '<span class="ko-gone">' + IC.gone + 'This message was deleted</span>' })],
+      ['so', 'ko-g3 ko-cont', bub({ t: 'Sorry wrong group...', l2: 'Thx, Anton' })],
+      ['rn', 'ko-g6', bub({ n: 'Bu Ratna', t: 'Numbers?' })],
+      ['seen', 'ko-seen', '<em>Seen by</em>' + ['tika', 'maria', 'bayu', 'anton'].map(function (k) { return '<span class="ko-sf">' + face(k, 18) + '</span>'; }).join('')],
+      ['y0', 'ko-g6', turn(' hehe')],
+      ['y1', 'ko-g6', turn(' bos')],
+      ['y2', 'ko-g6', turn('<span class="ko-pt">.</span>')],
+      ['y3', 'ko-g6', turn('... Thx, Anton')],
+      ['file', 'ko-g6', '<span class="ko-bw"><span class="ko-b ko-fb"><span class="ko-slot" style="width:' + card.w + 'px;height:' + card.h + 'px"><span class="ko-fcard">' + cardHTML() + '</span></span></span></span>']
+    ];
+  }
+  /* whose face stands beside which messages (it slides down as they send more) */
+  var FACES = [['tika', ['t1', 't2', 't3']], ['maria', ['m1']], ['bayu', ['by']], ['bayu', ['vn']], ['anton', ['ph', 'so']], ['ratna', ['rn']], ['tika', ['y0']], ['bayu', ['y1']], ['maria', ['y2']], ['anton', ['y3']], ['tika', ['file']]];
+  function chatHTML(card) {
+    return '<div class="ko-hd"><span class="ko-back">' + IC.back + '</span>' + face('g_closing', 40) + '<span class="ko-nm"><b>Closing Oktober</b><span class="ko-sub"><i class="ko-su">Tika, Maria, Bu Ratna and 3 others</i><i class="ko-ty ko-by">Bayu is typing...</i><i class="ko-ty ko-rn">Bu Ratna is typing...</i><i class="ko-ty ko-al">4 people are typing...</i></span></span></div>' +
+      '<div class="ko-wall">' + lines(card).map(function (l) { return '<div class="ko-it ' + l[1] + '" data-i="' + l[0] + '">' + l[2] + '</div>'; }).join('') +
+      FACES.map(function (f) { return '<div class="ko-f">' + face(f[0], 28) + '</div>'; }).join('') + '</div>' +
+      '<div class="ko-foot"><span class="ko-in"><i class="ko-car"></i>Message</span><span class="ko-go">' + IC.send + '</span></div>';
+  }
+
+  /* ---------- The workbook for screens that have no sheet of their own ---------- */
+  var ROWS = [['03 Oct', 'UD Jalak Sentosa', 'Kopi Sekejap Hitam', 21, '2,922,400'], ['03 Oct', 'UD Murai Niaga', 'Mi Lekas Kari', 20, '2,134,000'], ['04 Oct', 'CV Kepodang Niaga', 'Sambal Nyala Terasi', 20, '4,351,200'], ['05 Oct', 'CV Nuri Makmur', 'Mi Lekas Kari', 13, '1,387,100'], ['05 Oct', 'CV Kutilang Abadi', 'Kopi Sekejap Gula Aren', 24, '4,752,000'], ['05 Oct', 'CV Kutilang Abadi', 'Sambal Nyala Terasi', 26, '5,772,000'], ['06 Oct', 'CV Kepodang Niaga', 'Sambal Nyala Ijo', 17, '3,798,500'], ['06 Oct', 'CV Kepodang Niaga', 'Mi Lekas Soto', 25, '2,646,000'], ['07 Oct', 'CV Kepodang Niaga', 'Sambal Nyala Bawang', 21, '4,445,300'], ['09 Oct', 'CV Kutilang Abadi', 'Sambal Nyala Bawang', 33, '7,128,000'], ['10 Oct', 'UD Jalak Sentosa', 'Kopi Sekejap Gula Aren', 13, '2,522,500'], ['10 Oct', 'UD Jalak Sentosa', 'Kopi Sekejap Gula Aren', 27, '5,239,100'], ['12 Oct', 'CV Kutilang Abadi', 'Mi Lekas Kari', 38, '4,180,000'], ['12 Oct', 'UD Murai Niaga', 'Sabun Rimba Wangi Kayu', 19, '4,865,500'], ['13 Oct', 'CV Kutilang Abadi', 'Sambal Nyala Terasi', 14, '3,108,000'], ['14 Oct', 'CV Kepodang Niaga', 'Kopi Sekejap Susu', 17, '3,098,800'], ['14 Oct', 'CV Kepodang Niaga', 'Sambal Nyala Ijo', 19, '4,245,400'], ['15 Oct', 'UD Jalak Sentosa', 'Sambal Nyala Terasi', 20, '4,351,200'], ['17 Oct', 'UD Jalak Sentosa', 'Sabun Rimba Wangi Kayu', 23, '5,950,600'], ['19 Oct', 'UD Murai Niaga', 'Kopi Sekejap Hitam', 16, '2,226,600']];
+  function sheetEl(S, small) {
+    var el = document.createElement('div'), n = 0, body = '', many = Math.ceil((S.h - 140) / 24);
+    function row(cells, cls) {                // cells: [text, class]
+      n++; body += '<tr' + (cls === 'h' ? ' class="ko-h"' : '') + '><th' + (cls === 'k' ? ' class="ko-k"' : '') + '>' + n + '</th>';
+      for (var i = 0; i < 5; i++) { var c = cells[i] || ['']; body += '<td' + (c[1] ? ' class="' + c[1] + '"' : '') + '>' + c[0] + '</td>'; }
+      body += '</tr>';
+    }
+    row([['Distributor'], ['CV Kepodang Niaga']]); row([['Total net (Rp)'], ['', 'ko-sel']], 'k'); row([]);
+    row([['Date'], ['Distributor'], ['Product'], ['Cartons', 'ko-num'], ['Net (Rp)', 'ko-num']], 'h');
+    ROWS.forEach(function (r) { if (n < many) row([[r[0]], [r[1]], [r[2]], [r[3], 'ko-num'], [r[4], 'ko-num']]); });
+    while (n < many) row([]);
+    el.className = 'ko-sheet' + (small ? ' ko-small' : ' ko-round');
+    el.innerHTML = '<div class="ko-bar"><i>X</i>penjualan_oktober.xlsx <small>from Closing Oktober</small></div><div class="ko-fx"><b>B2</b><i>fx</i></div><div class="ko-gr"><table><colgroup>' +
+      (small ? [40, 112, 160, 190, 84] : [40, 104, 152, 176, 72]).map(function (w) { return '<col style="width:' + w + 'px">'; }).join('') + '<col></colgroup><tr><th></th><th>A</th><th class="ko-k">B</th><th>C</th><th>D</th><th>E</th></tr>' + body + '</table></div><div class="ko-tabs"><span>Sheet1</span></div>';
+    return el;
+  }
+
+  /* ---------- Where things are ---------- */
+  /* w and h are the picture's size, a the angle the phone lies at in it, pw the width of the phone's place in it */
+  var DESKS = {
+    wide: { src: 'desk-wide.webp', w: 2800, h: 1400, a: 7.05, pw: 372.5 },
+    tall: { src: 'desk-tall.webp', w: 1240, h: 2480, a: 7, pw: 590 }
+  };
+  function upright() { return window.innerWidth / window.innerHeight < .82; }
+  function rectOf(sel) {
+    var e = document.querySelector('#app ' + sel), r = e && e.getBoundingClientRect();
+    return r && r.width > 40 && r.height > 40 ? { el: e, x: r.left, y: r.top, w: r.width, h: r.height } : null;
+  }
+  function geometry() {
+    var vw = window.innerWidth, vh = window.innerHeight, g = { vw: vw, vh: vh };
+    var port = upright(), short = !port && vh < 560, small = port && vw <= 640;
+    var col = rectOf('.chatcol'), dock = rectOf('.dock');
+    var beside = dock && col && col.w <= 480;                      // a chat column with the sheet next to it
+    g.chat = beside ? col : small ? { x: 0, y: 0, w: vw, h: vh } : null;
+    g.first = beside;                                              // the desk goes first, the workbook stays and lands
+    var d = g.desk = port ? DESKS.tall : DESKS.wide;
+    g.sw = g.chat ? Math.max(300, Math.min(420, Math.round(g.chat.w))) : 372;      // the phone's screen is laid out at its landing width
+    g.bz = Math.round(g.sw * .026);
+    g.pw = g.sw + 2 * g.bz; g.ph = Math.round(g.pw * 2.093); g.sh = g.ph - 2 * g.bz;
+    g.k = (g.pw - 2) / d.pw; g.stat = 38; g.hd = 58; g.ft = 58;
+    function cover(p) {                                            // the desk always fills the window
+      var a = -(p.r - d.a) * Math.PI / 180, hw = g.k * d.w / 2 - 4, hh = g.k * d.h / 2 - 4, m = 0;
+      [[0, 0], [vw, 0], [0, vh], [vw, vh]].forEach(function (c) {
+        var x = c[0] - p.x, y = c[1] - p.y;
+        m = Math.max(m, Math.abs(x * Math.cos(a) - y * Math.sin(a)) / hw, Math.abs(x * Math.sin(a) + y * Math.cos(a)) / hh);
+      });
+      p.s = Math.max(p.s, m); return p;
+    }
+    /* four poses of the camera, given as the phone's centre, turn and size: O first, A drifting in, B reading, C landing */
+    var s;
+    if (port) {
+      s = Math.min(.95 * vw / g.pw, (vh - 66) / g.ph);
+      g.O = cover({ x: vw * .555, y: vh * .515, r: d.a, s: s * .60 });
+      g.A = cover({ x: vw * .5, y: vh * .52, r: d.a, s: s * .78 });
+      g.B = cover({ x: vw * .5, y: Math.max(54 + g.ph * s / 2, (vh + 34) / 2), r: 0, s: s });
+    } else if (short) {
+      s = Math.min(1.08, vw * .42 / g.pw);
+      g.O = cover({ x: vw * .6, y: g.ph * s * .74 / 2 - vh * .02, r: d.a, s: s * .74 });
+      g.A = cover({ x: vw * .56, y: g.ph * s * .92 / 2 - vh * .10, r: d.a, s: s * .92 });
+      g.B = cover({ x: vw * .5, y: g.ph * s / 2 + 12, r: 0, s: s });
+    } else {
+      s = .92 * vh / g.ph;
+      g.O = cover({ x: vw * .668, y: vh * .5, r: d.a, s: s * .675 });
+      g.A = cover({ x: vw * .678, y: vh * .5, r: d.a, s: s * .735 });
+      g.B = cover({ x: vw * .5, y: vh * .5, r: 0, s: s });
+    }
+    var B = g.B;
+    if (g.chat) {                                                  // the phone's chat covers the chat column
+      s = g.chat.w / g.sw;
+      g.C = { s: s, r: 0, x: g.chat.x + g.chat.w / 2, y: g.chat.y - (g.stat + g.bz) * s + g.ph * s / 2 };
+    } else g.C = { s: B.s, r: 0, x: dock || port ? B.x : vw * .275, y: B.y };      // or the phone just makes room
+
+    /* where the workbook opens: S.x, S.y, S.w, S.h. Over a sheet docked low it opens taller and slides down by g.tuck after. */
+    g.tuck = 0; g.low = dock && !beside;
+    if (dock) {
+      var h = dock.h < vh * .38 ? Math.round(vh * .47) : dock.h;
+      g.tuck = h - dock.h;
+      g.sheet = { el: dock.el, x: dock.x, y: dock.y - g.tuck, w: dock.w, h: h };
+    } else if (small) g.sheet = { x: 0, y: Math.round(vh * .53), w: vw, h: vh - Math.round(vh * .53) };
+    else if (port) g.sheet = { x: Math.round(vw * .05), y: Math.round(vh * .5), w: Math.round(vw * .9), h: Math.round(vh * .465) };
+    else {
+      var x0 = Math.round(g.C.x + g.pw * B.s / 2 + vw * .035), m = Math.round(short ? 14 : vh * .055);
+      g.sheet = { x: x0, y: m, w: Math.round(vw * .97) - x0, h: vh - 2 * m };
+    }
+    g.small = small; g.loose = !dock && !small;                    // loose: a workbook lying on the desk, not docked to an edge
+    var S = g.sheet;
+
+    /* sliding to the landing can uncover the edge of the desk picture on big windows: then the wood goes on, mirrored */
+    g.more = { x: 0, y: 0 };
+    [0, .5, 1].forEach(function (q) {
+      var s = mix(B.s, g.C.s, q), px = mix(B.x, g.C.x, q), py = mix(B.y, g.C.y, q), a = d.a * Math.PI / 180;
+      [[vw, 0], [0, vh], [vw, vh]].forEach(function (c) {
+        var x = (c[0] - px) / s, y = (c[1] - py) / s, u = x * Math.cos(a) - y * Math.sin(a), v = x * Math.sin(a) + y * Math.cos(a);
+        if (u > g.k * d.w / 2 - 6) g.more.x = 1; if (v > g.k * d.h / 2 - 6) g.more.y = 1;
+      });
+    });
+    /* how much of the chat shows in pose B: down to the message box, or to the edge of the window */
+    var vis = (vh - B.y) / B.s + g.ph / 2 - g.bz;
+    g.view = Math.min(g.sh - g.stat - g.hd - g.ft - 8, vis - g.stat - g.hd - 10);
+    /* when the workbook covers the lower part of the chat, the chat moves up to keep the newest messages in sight */
+    var top = g.C.y - g.ph * g.C.s / 2 + (g.bz + g.stat) * g.C.s, half = g.pw * g.C.s / 2;
+    var over = S.x < g.C.x + half - 20 && S.x + S.w > g.C.x - half + 20 && S.y > top + 120;
+    g.landView = over ? Math.min(g.view, (S.y - top) / g.C.s - g.hd - 12) : g.view;
+
+    /* the workbook folds into an odd number of strips, each about as flat as the file card */
+    var q = S.h / (S.w * .245), n = Math.round(q);
+    n = Math.max(3, Math.min(7, n % 2 ? n : q > n ? n + 1 : n - 1));
+    var sh = Math.floor(S.h / n); g.strips = [];
+    for (var i = 0; i < n; i++) g.strips.push({ y: i * sh, h: i === n - 1 ? S.h - sh * (n - 1) : sh });
+    g.mid = (n - 1) / 2;
+    var cw = Math.min(258, g.sw - 82); g.card = { w: cw, h: Math.round(cw * g.strips[g.mid].h / S.w) };
+
+    /* the end: the last dissolve starts at g.out, the opening is over at g.dur */
+    g.out = g.first ? T.open : g.low ? T.open + 120 : T.open + 60;
+    g.dur = g.out + (g.first ? 220 : 340);
+    g.n = Math.ceil(g.dur / STEP);
+    return g;
+  }
+
+  /* ---------- Turning a function of time into sparse keyframes ---------- */
+  function baker(dur, N) {
+    var list = [];
+    /* f(t) gives an array of numbers, the last one is opacity. A keyframe is kept where something starts to move, and where
+       a straight line would drift further than tol from the curve. */
+    function put(el, f, fmt, tol) {
+      var step = dur / N, a = f(0), ch = a.length, keep = [[0, a]], ai = 0, lo = new Array(ch).fill(-Infinity), hi = new Array(ch).fill(Infinity), prev = a, moved = false, still = true;
+      for (var i = 1; i <= N; i++) {
+        var v = f(i * step), nlo = [], nhi = [], bad = false, same = true, c;
+        for (c = 0; c < ch; c++) {
+          var dt = i - ai, base = keep[keep.length - 1][1][c];
+          nlo[c] = Math.max(lo[c], (v[c] - tol[c] - base) / dt); nhi[c] = Math.min(hi[c], (v[c] + tol[c] - base) / dt);
+          if (nlo[c] > nhi[c]) bad = true;
+          if (v[c] !== prev[c]) same = false;
+        }
+        if (still && !same && i - 1 > ai) bad = true;
+        if (bad) {
+          keep.push([i - 1, prev]); ai = i - 1; moved = true;
+          for (c = 0; c < ch; c++) { nlo[c] = v[c] - tol[c] - prev[c]; nhi[c] = v[c] + tol[c] - prev[c]; }
+          still = same;
+        } else if (!same) still = false;
+        lo = nlo; hi = nhi; prev = v;
+      }
+      keep.push([N, prev]);
+      var o0 = a[ch - 1], hasO = keep.some(function (k) { return Math.abs(k[1][ch - 1] - o0) > .004; }) || o0 < .996;
+      var kf = keep.map(function (k) { var o = { offset: k[0] / N }; var tr = fmt(k[1]); if (tr) o.transform = tr; if (hasO) o.opacity = +k[1][ch - 1].toFixed(3); return o; });
+      if (!moved) { if (kf[0].transform) el.style.transform = kf[0].transform; if (hasO) el.style.opacity = kf[0].opacity; return; }
+      var an = el.animate(kf, { duration: dur, easing: 'linear', fill: 'both' }); an.pause(); list.push(an);
+    }
+    function r2(x) { return Math.round(x * 100) / 100; }
+    function r4(x) { return Math.round(x * 1e4) / 1e4; }
+    return {
+      list: list,
+      move: function (el, f) { put(el, f, function (v) { return 'translate3d(' + r2(v[0]) + 'px,' + r2(v[1]) + 'px,0) scale(' + r4(v[2]) + ')'; }, [.12, .12, .0012, .006]); },
+      /* the folded sheet carries its own perspective, so it opens evenly wherever it is on the screen */
+      book: function (el, f, per) { put(el, f, function (v) { return 'translate3d(' + r2(v[0]) + 'px,' + r2(v[1]) + 'px,0) scale(' + r4(v[2]) + ') perspective(' + per + 'px)'; }, [.12, .12, .0008, .006]); },
+      cam: function (el, f) { put(el, f, function (v) { return 'translate3d(' + r2(v[0]) + 'px,' + r2(v[1]) + 'px,0) rotate(' + r4(v[2]) + 'deg) scale(' + r4(v[3]) + ')'; }, [.1, .1, .006, .0003, .006]); },
+      fold: function (el, f) { put(el, f, function (v) { return 'rotateX(' + r2(v[0]) + 'deg)'; }, [.15, .006]); },
+      fade: function (el, f) { put(el, function (t) { return [f(t)]; }, function () { return ''; }, [.006]); }
+    };
+  }
+
+  /* ---------- Building it ---------- */
+  function build(root) {
+    var g = geometry(), d = g.desk, iw = d.w * g.k, ih = d.h * g.k, R = Math.round(g.pw * .163), S = g.sheet;
+    function wood(i, j) { return '<img class="ko-desk" alt="" src="' + DIR + d.src + '" style="width:' + iw + 'px;height:' + ih + 'px;left:' + (-iw / 2 + i * (iw - 1)) + 'px;top:' + (-ih / 2 + j * (ih - 1)) + 'px;transform:scale(' + (i ? -1 : 1) + ',' + (j ? -1 : 1) + ')">'; }
+    var place = 'left:' + S.x + 'px;top:' + S.y + 'px;width:' + S.w + 'px;height:' + S.h + 'px';
+    root.querySelector('.ko-scene').innerHTML = '<div class="ko-cam">' +
+        '<div class="ko-wood" style="transform:rotate(' + (-d.a) + 'deg)">' + wood(0, 0) + (g.more.x ? wood(1, 0) : '') + (g.more.y ? wood(0, 1) : '') + (g.more.x && g.more.y ? wood(1, 1) : '') + '</div>' +
+        '<div class="ko-hush"></div>' +
+        '<div class="ko-glow" style="width:' + g.ph * 1.5 + 'px;height:' + g.ph * 1.5 + 'px;left:' + (-g.ph * .75) + 'px;top:' + (-g.ph * .75) + 'px"></div>' +
+        '<div class="ko-phone" style="left:' + (-g.pw / 2) + 'px;top:' + (-g.ph / 2) + 'px;width:' + g.pw + 'px;height:' + g.ph + 'px;border-radius:' + R + 'px">' +
+          '<div class="ko-screen" style="inset:' + g.bz + 'px;border-radius:' + (R - g.bz) + 'px"><div class="ko-lit">' +
+            '<div class="ko-lock">' + HILLS + '<div class="ko-date">Monday 2 November</div><div class="ko-time">07:52</div>' +
+              '<div class="ko-note ko-n2"><span>First day. Do not be late.<small>Alarm, snoozed 3 times</small></span>' + IC.alarm + '</div>' +
+              '<div class="ko-note ko-n1"><span class="ko-who">' + face('tika', 50) + '<span class="ko-app">' + IC.chat + '</span></span><span class="ko-nt"><span class="ko-from"><span>Kicau</span><span>now</span></span><span class="ko-what">Tika added you to<br>Closing Oktober</span></span></div>' +
+            '</div>' +
+            '<div class="ko-talk"><div class="ko-stat" style="height:' + g.stat + 'px"><span class="ko-clk"><i class="ko-c0">07:52</i><i class="ko-c1">07:53</i></span>' + IC.stat + '</div>' +
+              '<div class="ko-kc" style="top:' + g.stat + 'px">' + chatHTML(g.card) + '</div></div>' +
+          '</div></div>' +
+          '<div class="ko-glass" style="border-radius:' + R + 'px"></div>' +
+        '</div>' +
+      '</div>';
+    var lift = root.querySelector('.ko-lift');
+    lift.innerHTML = g.loose ? '<div class="ko-rest" style="' + place + '"></div>' : '';
+    /* blank sheet below the workbook, seen only when it has to slide up instead of down */
+    if (g.low) lift.innerHTML = '<div class="ko-tail" style="left:' + S.x + 'px;top:' + (S.y + S.h - 1) + 'px;width:' + S.w + 'px;height:' + S.h + 'px;background:' + getComputedStyle(S.el).backgroundColor + '"></div>';
+    /* behind the workbook while the desk fades, so the app's own sheet does not show through the open folds */
+    if (g.first) root.querySelector('.ko-under').style.cssText = place + ';background:' + getComputedStyle(S.el).backgroundColor;
+    /* a face or picture that is not there leaves its tint, not a broken image */
+    root.querySelectorAll('img').forEach(function (i) { i.addEventListener('error', function () { if (i.src !== BLANK) i.src = BLANK; }); });
+    return g;
+  }
+
+  /* The workbook, cut into strips: a copy of the app's sheet, or the one drawn above. */
+  function buildBook(root, g) {
+    var S = g.sheet, whole;
+    if (S.el) {
+      whole = S.el.cloneNode(true);
+      /* the copy must not answer to the app: no ids, no form names, nothing to focus */
+      [whole].concat([].slice.call(whole.querySelectorAll('[id],[name],[autofocus],[for]'))).forEach(function (e) { ['id', 'name', 'autofocus', 'for'].forEach(function (a) { e.removeAttribute(a); }); });
+      whole.setAttribute('inert', '');
+      if (g.tuck) {                           // docked low, the app hides the grid: the copy shows it instead of the keys
+        whole.classList.remove('min'); whole.classList.add('open');
+        whole.querySelectorAll('.keys,.chips,.comp,.engmsg').forEach(function (e) { e.style.display = 'none'; });
+      }
+    } else whole = sheetEl(S, g.small);
+    whole.classList.add('ko-cut'); whole.style.width = S.w + 'px'; whole.style.height = S.h + 'px';
+
+    var book = document.createElement('div'), m = g.strips[g.mid], folds = [];
+    book.className = 'ko-book';
+    book.style.cssText = 'left:' + S.x + 'px;top:' + (S.y + m.y) + 'px;width:' + S.w + 'px;height:' + m.h + 'px';
+    function div(cls, host) { var e = document.createElement('div'); e.className = cls; if (host) host.appendChild(e); return e; }
+    function slice(i) {
+      var fc = div('ko-fc' + (i === g.strips.length - 1 ? ' ko-last' : '')), c = whole.cloneNode(true);
+      c.style.setProperty('top', -g.strips[i].y + 'px', 'important'); fc.appendChild(c);
+      return fc;
+    }
+    var shw = div('ko-shw', book);
+    /* The sheet is folded like a letter: every strip is folded over the front, the file card is printed on the back of
+       the strip above the middle, so it is the cover. Opening the cover turns it into the top of the sheet. */
+    function chain(dir) {
+      for (var i = g.mid + dir, host = book, n = 1; i >= 0 && i < g.strips.length; i += dir, n++) {
+        var f = div('ko-fl ' + (dir < 0 ? 'ko-up' : 'ko-dn'), host), bk = div('ko-bk', f), fc = slice(i);
+        f.style.height = g.strips[i].h + 'px'; f.style[dir < 0 ? 'bottom' : 'top'] = '100%';
+        if (dir < 0 && n === 1) {
+          bk.innerHTML = cardHTML(); var cd = bk.firstChild;
+          cd.style.width = g.card.w + 'px'; cd.style.height = g.card.h + 'px'; cd.style.transform = 'scale(' + S.w / g.card.w + ',' + g.strips[i].h / g.card.h + ')';
+        }
+        f.appendChild(fc);
+        folds.push({ el: f, fc: fc, bk: bk, sd: div('ko-sd', fc), sb: div('ko-sd', bk), dir: dir, n: n }); host = f;
+      }
+    }
+    var base = slice(g.mid); book.appendChild(base);
+    chain(1); chain(-1);
+    root.querySelector('.ko-lift').appendChild(book);
+    return { el: book, base: base, folds: folds, shw: shw, mid: m };
+  }
+
+  /* A workbook that opened above a low sheet slides onto it just before the dissolve. The app may have opened its sheet
+     further in the meantime, so the distance is measured again right before the move (see aim, below). */
+  function slideTo(g, d) {
+    var from = { transform: 'translateY(0px)' }, to = { transform: 'translateY(' + d + 'px)' };
+    return [Object.assign({ offset: 0 }, from), Object.assign({ offset: (T.open - 60) / g.dur, easing: 'cubic-bezier(.65,0,.35,1)' }, from), Object.assign({ offset: (g.out + 200) / g.dur }, to), Object.assign({ offset: 1 }, to)];
+  }
+  function aim(g) {
+    var dock = rectOf('.dock');
+    if (g.slide && dock && Math.abs(dock.y - g.sheet.y - g.tuck) > 1) g.slide.effect.setKeyframes(slideTo(g, dock.y - g.sheet.y));
+  }
+
+  /* ---------- Who moves when ---------- */
+  function choreograph(root, g) {
+    var N = g.n, step = g.dur / N, B = baker(g.dur, N), $ = function (s) { return root.querySelector(s); };
+    var its = {}, order = [], L = T.lift;
+    root.querySelectorAll('.ko-it').forEach(function (e) { var i = e.getAttribute('data-i'); its[i] = { el: e, H: e.offsetHeight }; order.push(i); });
+    /* where the file card sits on the phone's screen, measured now, while nothing has moved yet */
+    var sr = $('.ko-slot').getBoundingClientRect(), hr = $('.ko-screen').getBoundingClientRect();
+    var lx = sr.left - hr.left + sr.width / 2, ly = sr.top - hr.top + sr.height / 2;
+    var ph = its.ph, photo = $('.ko-ph'), PH = photo.offsetHeight + 8;
+
+    function grow(t, a) { return outCubic(pr(t, a, a + 230)); }
+    var starts = { t1: T.t1, t2: T.t2, t3: T.t3, m1: T.m1, vn: T.vn, so: T.so, rn: T.rn, y0: T.ty[0], y1: T.ty[1], y2: T.ty[2], y3: T.ty[3], file: T.file };
+    function height(i, t) {
+      if (i === 'sys') return its.sys.H;
+      if (i === 'seen') return its.seen.H * grow(t, T.seen[0] - 60);
+      if (i === 'by') return its.by.H * (grow(t, T.by0) - grow(t, T.by1 + 60));
+      if (i === 'ph') return mix(PH, ph.H, inOut(pr(t, T.gone, T.gone + 300))) * grow(t, T.ph);
+      return its[i].H * grow(t, starts[i]);
+    }
+    /* the chat's layout at every sample: messages stack from the top, then push the older ones up */
+    var Y = {}, HH = {};
+    order.forEach(function (i) { Y[i] = new Float32Array(N + 1); HH[i] = new Float32Array(N + 1); });
+    for (var k = 0; k <= N; k++) {
+      var t = k * step, y = 6, tot = 6;
+      order.forEach(function (i) { tot += HH[i][k] = height(i, t); });
+      var off = Math.min(0, mix(g.view, g.landView, inOut(pr(t, L + 60, L + 560))) - tot);
+      order.forEach(function (i) { Y[i][k] = y + off; y += HH[i][k]; });
+    }
+    function idx(t) { return Math.min(N, Math.max(0, Math.round(t / step))); }
+    function at(i, t) { return Y[i][idx(t)]; }
+    function foot(i, t) { return Y[i][idx(t)] + HH[i][idx(t)]; }
+
+    /* the camera */
+    function cam(t) {
+      var o = sine(pr(t, 0, T.lean + 160)), a = inOut(pr(t, T.lean, T.leaned)), O = g.O, A = g.A, P = g.B, C = g.C;
+      var s = Math.exp(mix(mix(Math.log(O.s), Math.log(A.s), o), Math.log(P.s), a)), x = mix(mix(O.x, A.x, o), P.x, a), y = mix(mix(O.y, A.y, o), P.y, a), r = mix(A.r, P.r, a);
+      var cr = sine(pr(t, T.rn, T.at[3])) * .035, fy = g.vh * .56;                 // the slow push in while nobody answers
+      s *= 1 + cr; y = fy + (y - fy) * (1 + cr);
+      var c = inOut(pr(t, L + 20, L + 620));
+      if (c) { s = Math.exp(mix(Math.log(s), Math.log(C.s), c)); x = mix(x, C.x, c); y = mix(y, C.y, c); }
+      return [x, y, r, s, sine(pr(t, 0, 240))];
+    }
+    B.cam($('.ko-cam'), cam);
+    B.fade($('.ko-hush'), function (t) { return .34 * (1 - pr(t, 40, 700)) * (t < 700 ? 1 : 0) + .5 * sine(pr(t, T.rn + 40, T.rn + 620)) * (1 - sine(pr(t, T.ty[0], T.at[1]))); });
+    B.fade($('.ko-glow'), function (t) { return outCubic(pr(t, T.on, T.on + 260)); });
+    /* the buzz when the message lands: the phone shivers on the wood, and once more for every @You */
+    B.move($('.ko-phone'), function (t) {
+      var p = t - T.note, a = p > 0 && p < 340 ? 1.6 * Math.sin(p / 340 * Math.PI) : 0;
+      T.at.forEach(function (q) { var u = t - q; if (u > 0 && u < 110) { a = .9 * Math.sin(u / 110 * Math.PI); p = u; } });
+      return [a * Math.sin(p * .21), 0, 1, 1];
+    });
+    B.fade($('.ko-car'), function (t) { return (t - T.tap) % 1060 < 530 ? 1 : 0; });
+
+    /* the lock screen */
+    B.fade($('.ko-lit'), function (t) { return outCubic(pr(t, T.on, T.on + 220)); });
+    B.move($('.ko-n1'), function (t) {
+      var p = spring(pr(t, T.note, T.note + 620)), press = pr(t, T.tap - 90, T.tap) * (1 - pr(t, T.tap + 10, T.tap + 160));
+      return [0, mix(-64, 0, p), mix(.94, 1, p) - .03 * press, pr(t, T.note, T.note + 130)];
+    });
+    B.move($('.ko-n2'), function (t) { return [0, mix(0, 102, spring(pr(t, T.note, T.note + 640))), 1, 1]; });
+    B.move($('.ko-talk'), function (t) { return [0, 0, mix(.9, 1, outQuint(pr(t, T.tap + 40, T.tap + 460))), pr(t, T.tap + 40, T.tap + 200)]; });
+    B.move($('.ko-c0'), function (t) { var p = inOut(pr(t, T.flip, T.flip + 260)); return [0, -18 * p, 1, 1 - p]; });
+    B.move($('.ko-c1'), function (t) { var p = inOut(pr(t, T.flip, T.flip + 260)); return [0, 18 * (1 - p), 1, p]; });
+
+    /* the line under the group's name */
+    function win(t, a, b) { return pr(t, a, a + 90) * (1 - pr(t, b, b + 90)); }
+    var tyBy = function (t) { return win(t, T.by0, T.by1); }, tyRn = function (t) { return win(t, T.rt, T.rn - 40); }, tyAl = function (t) { return win(t, T.ty[1], T.at[2]); };
+    B.fade($('.ko-by'), tyBy); B.fade($('.ko-rn'), tyRn); B.fade($('.ko-al'), tyAl);
+    B.fade($('.ko-su'), function (t) { return 1 - Math.max(tyBy(t), tyRn(t), tyAl(t)); });
+
+    /* messages */
+    function pop(t, a) { return spring(pr(t, a, a + 420)); }
+    order.forEach(function (i) {
+      var e = its[i].el;
+      if (i === 'sys' || i === 'seen' || i === 'ph') { B.move(e, function (t) { return [0, at(i, t), 1, i === 'seen' ? pr(t, T.seen[0] - 60, T.seen[0] + 40) : 1]; }); return; }
+      if (i === 'by') { B.move(e, function (t) { var o = pr(t, T.by0, T.by0 + 90) * (1 - pr(t, T.by1, T.by1 + 110)); return [0, at(i, t), mix(.8, 1, pop(t, T.by0)) - .12 * pr(t, T.by1, T.by1 + 130), o]; }); return; }
+      var s0 = starts[i];
+      B.move(e, function (t) { return [0, at(i, t), mix(.84, 1, pop(t, s0)), pr(t, s0, s0 + 90)]; });
+    });
+    B.move(photo, function (t) { return [0, 0, mix(.84, 1, pop(t, T.ph)) - .06 * pr(t, T.gone, T.gone + 150), pr(t, T.ph, T.ph + 90) * (1 - pr(t, T.gone, T.gone + 150))]; });
+    B.fade(ph.el.querySelector('.ko-bw'), function (t) { return pr(t, T.gone + 90, T.gone + 230); });
+
+    function dots(el, a, b) {
+      el.querySelectorAll('.ko-dots i').forEach(function (d, n) { B.move(d, function (t) { var u = t > a && t < b ? Math.max(0, Math.sin((t - a - n * 110) / 430 * Math.PI * 1.2)) : 0; return [0, -4 * u, 1, .55 + .45 * u]; }); });
+    }
+    dots(its.by.el, T.by0, T.by1 + 110);
+    ['y0', 'y1', 'y2', 'y3'].forEach(function (i, n) {
+      var e = its[i].el, a = T.at[n], said = e.querySelector('.ko-said'); dots(e, T.ty[n], a + 90);
+      said.style.transformOrigin = '0 100%';
+      B.fade(e.querySelector('.ko-tb'), function (t) { return 1 - pr(t, a, a + 80); });
+      B.move(said, function (t) { return [0, 0, mix(.72, 1, pop(t, a)), pr(t, a, a + 80)]; });
+    });
+
+    /* faces: beside the newest of someone's messages */
+    root.querySelectorAll('.ko-f').forEach(function (e, n) {
+      var who = FACES[n][1], st = who.map(function (i) { return i === 'by' ? T.by0 : i === 'ph' ? T.ph : starts[i]; });
+      B.move(e, function (t) {
+        var yy = foot(who[0], t);
+        for (var j = 1; j < who.length; j++) yy = mix(yy, foot(who[j], t), outCubic(pr(t, st[j], st[j] + 260)));
+        var o = pr(t, st[0], st[0] + 90);
+        if (who[0] === 'by') o *= 1 - pr(t, T.by1, T.by1 + 120);
+        return [0, yy - 28, mix(.5, 1, pop(t, st[0])), o];
+      });
+    });
+    root.querySelectorAll('.ko-sf').forEach(function (e, n) { B.move(e, function (t) { return [0, 0, mix(.3, 1, pop(t, T.seen[n])), pr(t, T.seen[n], T.seen[n] + 90)]; }); });
+
+    /* the file leaves the phone and unfolds */
+    var bk = buildBook(root, g), S = g.sheet, c0 = cam(L);
+    var cx = c0[0] + c0[3] * (lx - g.sw / 2), cy = c0[1] + c0[3] * (ly + at('file', L) - g.sh / 2), s0 = g.card.w * c0[3] / S.w;
+    var tx = S.x + S.w / 2, ty = S.y + bk.mid.y + bk.mid.h / 2;
+    bk.el.style.visibility = 'visible';
+    B.book(bk.el, function (t) {
+      var up = outCubic(pr(t, L, L + 200)), e = inOut(pr(t, L + 90, L + 770));
+      return [mix(cx - tx, 0, e), mix(cy - ty, 0, e) - 18 * up * (1 - e), Math.exp(mix(Math.log(s0), 0, e)) * (1 + .07 * up * (1 - e)), 1];
+    }, Math.round(Math.max(900, S.w * 1.9)));
+    B.fade(its.file.el.querySelector('.ko-fcard'), function (t) { return t < L ? 1 : pr(t, L + 430, L + 580); });
+    B.fade(bk.shw, function (t) { return pr(t, L, L + 180) * (1 - pr(t, L + 660, L + 860)); });
+    B.fade(bk.base, function (t) { return t < L + 150 ? 0 : 1; });
+    var last = 0;
+    bk.folds.forEach(function (f) { f.a = L + 120 + (f.n - 1) * 230 + (f.dir > 0 ? 110 : 0); f.b = f.a + 370; last = Math.max(last, f.b); });
+    var sq = Math.min(1, (T.open - L - 120) / (last - L - 120));   // more folds, quicker folds
+    bk.folds.forEach(function (f) {
+      var a = L + 120 + (f.a - L - 120) * sq, b = L + 120 + (f.b - L - 120) * sq;
+      var ang = function (t) { return 180 * (1 - sine(Math.pow(pr(t, a, b), .86))); };
+      /* a strip folded behind another stays out of the picture until the one before it stands up */
+      var show = f.dir < 0 && f.n === 1 ? L - 1 : f.n === 1 ? L + 150 : null;
+      if (show === null) { var pv = bk.folds.filter(function (q) { return q.dir === f.dir && q.n === f.n - 1; })[0]; for (show = L; show < g.dur && pv.ang(show) > 88; show += STEP); }
+      f.ang = ang;
+      B.fold(f.el, function (t) { return [f.dir * ang(t), 1]; });
+      B.fade(f.fc, function (t) { return t < show ? 0 : 1; }); B.fade(f.bk, function (t) { return t < show ? 0 : 1; });
+      B.fade(f.sd, function (t) { return .40 * Math.pow(Math.sin(Math.min(90, ang(t)) * Math.PI / 180), 1.2); });
+      B.fade(f.sb, function (t) { return .20 * Math.sin(Math.min(180, ang(t)) * Math.PI / 180); });
+    });
+    if (g.loose) B.fade($('.ko-rest'), function (t) { return sine(pr(t, L + 600, L + 860)); });
+    B.fade($('.ko-skip'), function (t) { return .86 * (1 - pr(t, L + 60, L + 240)); });
+
+    /* The end. Opacity goes on .ko-lift or on the whole opening, never on the workbook itself: there it would flatten the folds. */
+    var out = function (t) { return 1 - sine(pr(t, g.out, g.dur)); };
+    if (g.first) {
+      B.fade($('.ko-scene'), function (t) { return 1 - sine(pr(t, L + 600, L + 850)); });
+      B.fade($('.ko-lift'), function (t) { return t < L ? 0 : out(t); });
+      B.fade($('.ko-under'), function (t) { return t < T.open ? 1 : 0; });
+    } else {
+      B.fade($('.ko-lift'), function (t) { return t < L ? 0 : 1; });
+      B.fade(root, out);
+    }
+    if (g.low) { g.slide = $('.ko-lift').animate(slideTo(g, g.tuck), { duration: g.dur, fill: 'both' }); g.slide.pause(); B.list.push(g.slide); }
+    return B.list;
+  }
+
+  /* ---------- Pictures, faces and fonts ---------- */
+  var FONTS = ['500 15px', '600 15px', '700 15px', '800 15px', 'italic 500 15px'];
+  function quiet() { /* late or missing: play without it */ }
+  /* The font files are only known once their stylesheet is in, and the page may load that on the side. */
+  function fonts() {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var css = [].map.call(document.querySelectorAll('link[href*="fonts.googleapis.com/css"]'), function (l) {
+      return l.sheet ? null : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+    });
+    return Promise.all(css).then(function () { return Promise.all(FONTS.map(function (f) { return document.fonts.load(f + ' "Plus Jakarta Sans"').catch(quiet); })); });
+  }
+  /* Asked for as early as possible, so they are usually in by the time the app has drawn itself. */
+  var warm = null;
+  function warmUp() {
+    if (warm) return;
+    var P = window.KicauPeople, urls = [DIR + (upright() ? DESKS.tall : DESKS.wide).src, DIR + 'durian.webp'];
+    if (P && P.picture) ['tika', 'maria', 'bayu', 'anton', 'ratna'].forEach(function (k) { urls.push(P.picture(k, 'small')); });
+    warm = urls.map(function (u) { var i = new Image(); i.src = u; return i; });
+    fonts();
+  }
+  function ready(root, since) {
+    var w = [].map.call(root.querySelectorAll('img'), function (i) { return i.decode ? i.decode().catch(quiet) : null; });
+    w.push(fonts());
+    return Promise.race([Promise.all(w), new Promise(function (r) { setTimeout(r, Math.max(0, PATIENCE - (performance.now() - since))); })]);
+  }
+  /* a desk that comes late fades in instead of popping */
+  function late(root) {
+    root.querySelectorAll('.ko-desk').forEach(function (i) {
+      if (i.complete && i.naturalWidth) return;
+      i.style.opacity = 0;
+      i.addEventListener('load', function () { i.style.opacity = 1; i.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); }, { once: true });
+    });
+  }
+
+  /* ---------- Playing ---------- */
+  var live = null;
+  function reduced() { return /[?&]reduce=1/.test(location.search) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+
+  function start(onDone, mode) {
+    var root = document.createElement('div'), since = performance.now(), me = { root: root, anims: [], over: false, down: false }; live = me;
+    root.id = 'kc-intro'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Opening');
+    root.innerHTML = '<p class="ko-sr">First day, 07:52. Tika added you to the team chat Closing Oktober. Bu Ratna asks for the numbers, and everybody points at you.</p>' +
+      '<div class="ko-under"></div><div class="ko-scene" aria-hidden="true"></div><div class="ko-lift" aria-hidden="true"></div><button class="ko-skip" type="button">Skip</button>';
+    document.body.appendChild(root);
+    warmUp();
+
+    function finish() {
+      if (me.over) return; me.over = true; clearTimeout(me.guard);
+      removeEventListener('keydown', key, true); removeEventListener('resize', turned);
+      me.anims.forEach(function (a) { a.cancel(); }); root.remove(); if (live === me) live = null;
+      if (me.down) swallow();
+      if (onDone) onDone();
+    }
+    /* a short fade from wherever it is now */
+    function leave(ms) {
+      if (me.over || me.leaving) return; me.leaving = true;
+      var o = +getComputedStyle(root).opacity;
+      me.anims.forEach(function (a) { a.pause(); });
+      var a = root.animate([{ opacity: o }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'both' });
+      me.anims.push(a); a.onfinish = finish; clearTimeout(me.guard); me.guard = setTimeout(finish, ms + 250);
+    }
+    function key(e) {
+      if (e.metaKey || e.ctrlKey || e.altKey || /^F\d+$/.test(e.key || '')) return;   // the browser's own shortcuts still work
+      e.preventDefault(); e.stopPropagation(); if (!e.repeat) leave(220);
+    }
+    /* A tap ends it on click, when the finger is already up, so that click is spent here and never reaches the app. A second
+       tap can still be half way when the opening goes: its click is caught after. */
+    function press(e) { me.down = e.type === 'pointerdown'; }
+    function swallow() {
+      function stop(e) { e.preventDefault(); e.stopPropagation(); }
+      function up() { setTimeout(function () { removeEventListener('click', stop, true); }, 60); }
+      addEventListener('click', stop, true); addEventListener('pointerup', up, { capture: true, once: true }); addEventListener('pointercancel', up, { capture: true, once: true });
+    }
+    function turned() { if (me.g && window.innerWidth !== me.g.vw) leave(160); }
+
+    root.addEventListener('click', function () { leave(220); });
+    ['pointerdown', 'pointerup', 'pointercancel'].forEach(function (n) { root.addEventListener(n, press); });
+    addEventListener('keydown', key, true); addEventListener('resize', turned);
+    me.guard = setTimeout(finish, 13000);     // a tab in the background may never play it
+
+    /* The app draws its screen right after calling this, so where to land is measured a moment later. */
+    me.ready = Promise.resolve().then(function () {
+      if (me.over || me.leaving) return;
+      me.g = build(root);
+      return ready(root, since);
+    }).then(function () {
+      if (me.over || me.leaving) return;
+      late(root);
+      me.anims = choreograph(root, me.g); root.classList.add('ko-set');
+      if (me.held !== undefined) return;
+      if (mode === 'still') {
+        me.anims.forEach(function (a) { a.currentTime = T.lift - 40; });
+        me.anims.push(root.querySelector('.ko-cam').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease-out', fill: 'backwards' }));
+        clearTimeout(me.guard); me.guard = setTimeout(function () { leave(450); }, 3200); return;
+      }
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        if (me.over || me.leaving || me.held !== undefined) return;
+        var now = document.timeline.currentTime;
+        me.anims.forEach(function (a) { a.play(); a.startTime = now; });
+        var clock = root.animate([{ visibility: 'visible' }, { visibility: 'visible' }], { duration: me.g.dur }); clock.startTime = now; clock.onfinish = finish; me.anims.push(clock);
+        if (me.g.slide) { var mark = root.animate([{ visibility: 'visible' }, { visibility: 'visible' }], { duration: T.open - 80 }); mark.startTime = now; mark.onfinish = function () { aim(me.g); }; me.anims.push(mark); }
+        clearTimeout(me.guard); me.guard = setTimeout(finish, me.g.dur + 1200);
+      }); });
+    }).catch(function (e) { console.warn('The opening could not play', e); finish(); });
+    return me;
+  }
+
+  window.kcIntro = function (onDone) { start(onDone, reduced() ? 'still' : 'play'); };
+  window.kcSeek = function (ms) {
+    var me = live || start(null, 'play'); me.held = ms; clearTimeout(me.guard);
+    return me.ready.then(function () {
+      if (me.over) return null;
+      me.root.style.display = ms >= me.g.dur ? 'none' : '';
+      aim(me.g);
+      me.anims.forEach(function (a) { a.pause(); a.currentTime = Math.min(me.held, me.g.dur); });
+      return me.g.dur;
+    });
+  };
+
+  /* The page sets kc-pre when the opening will play. */
+  if (root0.classList.contains('kc-pre')) warmUp();
 })();

@@ -6,12 +6,15 @@
  *   3. the laptop layout of the desk, a chat, notes and career
  * Screenshots go to KENARI_SHOTS (default: the system temp folder).
  *   node --no-warnings scripts/dev/kicau-e2e.mjs
- * Serves on port 8766 for the length of the run, and closes only the browser it started.
+ * Serves on port 8766 for the length of the run (or uses the server that is already there), and closes only the browser it started.
+ * KENARI_PART=battery,phone,phone2,laptop,books,opening,practice,sheet,office,real,again runs only those parts, so they can run side by side.
  */
 import { launch, BASE, OUT, sleep } from './cdp.mjs';
 import { startServer } from './serve.mjs';
 
-const stop = await startServer(8766);
+const stop = await startServer(8766).catch((e) => { if (e.code !== 'EADDRINUSE') throw e; return async () => {}; });
+const PART = (process.env.KENARI_PART || '').split(',').filter(Boolean);
+const part = (name) => !PART.length || PART.includes(name);
 const b = await launch();
 let fails = 0, passes = 0;
 const ok = (c, name, extra) => { if (c) passes++; else { fails++; console.log('FAIL', name, extra === undefined ? '' : JSON.stringify(extra).slice(0, 400)); } };
@@ -49,7 +52,7 @@ const inView = async (p, sel, name) => {
 };
 
 /* ---------- 1. The answer battery ---------- */
-{
+if (part('battery')) {
   const p = await b.page();
   await p.viewport(1366, 768, { mobile: false, dpr: 1 });
   await openK(p, '/index.html?fast&reset');
@@ -87,93 +90,49 @@ const inView = async (p, sel, name) => {
   ok(p.errors.length === 0, 'no console errors in the battery', p.errors);
 }
 
-/* ---------- 2. Week one on a phone ---------- */
-{
-  const N = 'phone';
-  const p = await b.page();
-  await p.viewport(390, 720, { mobile: true, dpr: 2 });
-  await p.android();
-  await openK(p, '/index.html?fast&reset');
-  ok(await p.ev(`!!document.querySelector('.welcome')`), 'first run opens the welcome');
-  ok(await p.ev(`document.getElementById('go').disabled`), 'the desk waits for a name');
-  ok(await p.ev(`document.documentElement.dataset.v`) === 'b' && await p.ev(`document.querySelector('[data-mood="b"]').getAttribute('aria-pressed')`) === 'true', 'Kenari Yellow is the default mood');
-  await locked(p, N + ' welcome');
-  await p.shot('kicau-phone-welcome');
-  await p.ev(`(() => { const i = document.getElementById('wname'); i.value = 'Rani'; i.dispatchEvent(new Event('input')); })()`);
-  await tap(p, '[data-mood="a"]');
-  ok(!(await p.ev(`document.getElementById('go').disabled`)), 'a name and a mood unlock the desk');
-  await tap(p, '#go');
-  await sleep(150);
-  ok(await p.ev(`location.hash`) === '#desk', 'the desk opens');
-  ok(/Rani/.test(await p.ev(`document.querySelector('.hello h1').textContent`)), 'the desk greets the learner by name');
-  ok(await p.ev(`!!document.querySelector('.toast')`), 'Tika’s first message arrives as a notification');
-  await ready(p);
-  await locked(p, N + ' desk');
-  await p.shot('kicau-phone-home');
-
-  await p.ev(`location.hash = '#chat-tika'`);
-  ok(await until(p, `!window.__kicau.ST.missions['1.1'] || !document.querySelector('.typingb') && document.querySelectorAll('.mentor.lesson').length > 0`), 'Tika’s request and Sari’s lesson play in');
-  await sleep(150);
-  await locked(p, N + ' chat');
-  await inView(p, '#send', N + ' chat');
-  await inView(p, '#fx', N + ' chat');
-  const small = await p.ev(`[...document.querySelectorAll('#keys button, #chips button, .send, .coffee, thead button, .chathd a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 38 || r.width < 38); }).map((e) => e.textContent.trim() + ':' + Math.round(e.getBoundingClientRect().height))`);
-  ok(small.length === 0, 'tap targets are large enough', small);
-  ok(await p.ev(`document.getElementById('fx').getAttribute('inputmode')`) === 'none', 'tapping the grid does not raise the phone keyboard');
-  ok(await p.ev(`[...document.querySelectorAll('#keys button:not(.wd)')].every((b) => getComputedStyle(b).fontVariantLigatures === 'none')`), 'formula chips show <= as typed, not as one sign');
-  ok(await p.ev(`document.getElementById('fx').value`) === '=SUM(', 'the formula starts with SUM(');
-  /* Build the wrong answer by tapping, as a learner would. */
-  await tap(p, 'button[data-col="E"]');
-  await tap(p, '#keys button[data-key=")"]');
-  ok(await p.ev(`document.getElementById('fx').value`) === '=SUM(E5:E24)', 'tapping a column letter inserts its range', await p.ev(`document.getElementById('fx').value`));
-  ok(await p.ev(`document.querySelector('#gw td[data-ref="E10"]').className.includes('k0')`), 'the range lights up in the grid');
-  ok(await p.ev(`!!document.querySelector('#paint .p0')`), 'the reference is colored in the formula bar');
-  await p.shot('kicau-phone-task');
-  /* Full screen sheet: the small chat floats over it. */
-  await tap(p, '#dockbig');
-  ok(await until(p, `document.getElementById('dock').classList.contains('full') && getComputedStyle(document.getElementById('mini')).display !== 'none'`), 'phone: the full screen sheet has a small chat button');
-  await tap(p, '#minipill');
-  ok(await until(p, `/Request 1\.1/.test(document.getElementById('miniask').textContent) && document.querySelectorAll('#minilog .mm').length > 0`), 'phone: the small chat shows the request and Tika’s messages');
-  await inView(p, '#miniclose', 'phone small chat');
-  await sleep(400);
-  await p.shot('kicau-phone-mini');
-  await tap(p, '#miniclose');
-  await tap(p, '#dockbig');
-  ok(await until(p, `!document.getElementById('dock').classList.contains('full')`), 'phone: the sheet goes back to its usual size');
-  await tap(p, '#send');
-  ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /Net \\(Rp\\)/.test(b.textContent) && /cartons\\?/i.test(b.textContent))`), 'Tika replies in character to the rupiah mistake');
-  ok(await until(p, `!!document.querySelector('.mentor.warn')`), 'Sari explains the mistake');
-  ok(await p.ev(`document.querySelector('#gw td[data-ref="B2"]').className`) === 'miss', 'the answer cell shows the wrong value');
-  await p.shot('kicau-phone-notyet');
-  /* A coffee. */
-  await tap(p, '#coffee');
-  ok(await until(p, `[...document.querySelectorAll('.mentor')].some((m) => /Coffee with Mbak Sari/.test(m.textContent))`), 'a coffee brings a hint');
-  ok(await p.ev(`document.querySelector('#coffee i').textContent`) === '2', 'a coffee is used');
-  /* An open bracket is caught before it is sent. */
-  await p.ev(`window.__kicau.setFormula('=SUM(D5:D24')`);
-  await tap(p, '#send');
-  ok(await until(p, `[...document.querySelectorAll('.mentor.warn')].some((m) => /before you send/.test(m.textContent))`), 'an open bracket is caught before sending');
-  await tap(p, '[data-fix]');
-  ok(await p.ev(`document.getElementById('fx').value`) === '=SUM(D5:D24)', 'the fix closes the bracket');
-  await tap(p, '#send');
-  ok(await until(p, `!!document.querySelector('.done')`), 'the right answer closes the request');
-  ok(await p.ev(`window.__kicau.ST.closed.includes('1.1')`), '1.1 is saved as closed');
-  await sleep(300);
-  ok(await p.ev(doneWhole), 'phone: the Request closed card is shown whole');
-  await p.shot('kicau-phone-pass');
-  ok(await until(p, `!!document.querySelector('.dock.review .fxro')`), 'phone: the finished sheet stays up after 1.1 closes');
-  ok(/SUM\(D5:D24\)/.test(await p.ev(`document.querySelector('.dock.review .fxro').textContent`)), 'phone: the review shows the formula that solved it');
-  await p.shot('kicau-phone-review');
-  await pressContinue(p, 'phone 1.1', true);
-
-  /* The rest of the week. */
-  for (let guard = 0; guard < 200; guard++) {
-    const m = await p.ev(`(() => { const c = window.__kicau.current(); return c ? { id: c.id, from: c.from, kind: c.kind, solution: c.solution, want: c.want, steps: c.solutionSteps, line: c.solutionLine, choices: c.choices, valuesOnly: !!c.valuesOnly, pivotCheck: !!c.pivotCheck, pairs: !!c.pairs, gpd: !!c.gpd, altInputs: !!c.altInputs, inputs: c.inputs } : null; })()`);
-    if (!m) break;
-    await pressContinue(p, 'phone ' + m.id, false);
+/* Close request after request, each the way a learner would, up to and including the one named. Without a name: to the
+   end of the main story, the graduation, and then every side request from its list. */
+async function walk(p, N, upTo) {
+  let graduated = false;
+  for (let guard = 0, last = ''; guard < 200; guard++) {
+    if (upTo && last === upTo) { await pressContinue(p, 'phone ' + last, false); return; }
+    const m = await p.ev(`(() => { const c = window.__kicau.current(); return c ? { id: c.id, from: c.from, side: !!c.side, kind: c.kind, solution: c.solution, want: c.want, steps: c.solutionSteps, line: c.solutionLine, choices: c.choices, valuesOnly: !!c.valuesOnly, pivotCheck: !!c.pivotCheck, pairs: !!c.pairs, gpd: !!c.gpd, altInputs: !!c.altInputs, inputs: c.inputs } : null; })()`);
+    if (!m) {
+      /* The main story is over: the graduation, once. Then the side requests from the list, not in their order. */
+      if (!graduated) {
+        ok(!(await p.ev(`!!document.querySelector('.promo')`)), 'the graduation waits for Continue');
+        await pressContinue(p, 'phone last request of the main story', false);
+        ok(await until(p, `!!document.querySelector('.promo')`), 'the graduation screen appears');
+        ok(/12 requests for you/.test(await p.ev(`document.querySelector('.promo').textContent`)), 'and says the rest of the office is still waiting');
+        await sleep(500); await p.shot('kicau-phone-finale');
+        await tap(p, '#promook');
+        graduated = true;
+      }
+      const next = await p.ev(`(() => { const K = window.__kicau, left = K.LIST.filter((x) => x.side && !K.ST.closed.includes(x.id)); return left.length ? left[(left.length * 7) % left.length || left.length >> 1].id : ''; })()`);
+      if (!next) break;
+      await pressContinue(p, 'phone side request', false);
+      await p.ev(`location.hash = '#office'`);
+      ok(await until(p, `!!document.querySelector('[data-side="${next}"]')`), `${next} is in the list`);
+      await tap(p, `[data-side="${next}"]`);
+      ok(await until(p, `(window.__kicau.current() || {}).id === '${next}'`), `${next} opens from the list, out of order`);
+      continue;
+    }
+    last = m.id;
+    if (!m.side) await pressContinue(p, 'phone ' + m.id, false);
     if ((await p.ev(`location.hash`)) !== '#chat-' + m.from) await p.ev(`location.hash = '#chat-${m.from}'`);
     ok(await until(p, `!document.querySelector('.typingb') && [...document.querySelectorAll('.mentor.lesson')].length > 0 && !!document.querySelector('#dock')`), `${m.id}: the request plays in`);
     await sleep(120);
+    /* What people wrote is on the wall as they wrote it: names and faces in a team chat, voice notes written out. */
+    const said = await p.ev(`(() => { const K = window.__kicau, c = K.current(), P = KicauPeople.PEOPLE, w = document.getElementById('wall'), kids = [...w.children], at = kids.map((x) => x.className).lastIndexOf(kids.filter((x) => /divider/.test(x.className)).pop().className), now = kids.slice(kids.indexOf(kids.filter((x) => /divider/.test(x.className)).pop()));
+      const items = c.intro.filter((l) => l !== '@file'), lead = c.lead || P[c.from].lead || c.from;
+      const runs = []; for (const l of c.intro) { if (typeof l === 'object' && l.sys) { runs.push(''); continue; } const who = typeof l === 'object' && l.who || lead; if (runs[runs.length - 1] !== who) runs.push(who); }
+      return { group: !!P[c.from].group, names: now.map((x) => x.querySelector('.snd')).filter(Boolean).map((x) => x.textContent), want: runs.filter(Boolean).map((k) => P[k].short), vn: now.reduce((n, x) => n + x.querySelectorAll('.vn').length, 0), wantVn: items.filter((l) => l.vn).length, sys: now.filter((x) => /sysl/.test(x.className)).length, wantSys: items.filter((l) => l.sys).length, bad: /\\[object|undefined|\\{\\w+\\}/.test(now.map((x) => x.textContent).join(' ')), pv: (document.querySelector('.row.on .pv') || {}).textContent || '' }; })()`);
+    ok(said.group ? JSON.stringify(said.names) === JSON.stringify(said.want) : said.names.length === 0, `${m.id}: ${said.group ? 'every change of writer shows a name' : 'a direct chat shows no names'}`, [said.names, said.want]);
+    ok(said.vn === said.wantVn && said.sys === said.wantSys && !said.bad, `${m.id}: voice notes and grey lines are drawn, and no blanks are left`, said);
+    /* The chat stops where the lesson starts: its first line is in view, and so is the end of the last message. */
+    const at = await p.ev(`(() => { const w = document.getElementById('wall'), c = [...w.querySelectorAll('.lesson')].pop(); if (!c) return null; const a = w.getBoundingClientRect(), r = c.getBoundingClientRect(); return { top: Math.round(r.top - a.top), wall: w.clientHeight, end: w.scrollHeight - w.scrollTop - w.clientHeight }; })()`);
+    if (at) ok(at.top >= 0 && (at.top <= at.wall * 0.5 || at.end < 2), `${m.id}: the chat stops where the lesson starts`, at);
+    if (m.id === '1.5' || m.id === '6.4' || m.id === '10.1') await p.shot('kicau-phone-chat-' + m.id.replace('.', '-'));
     if (m.kind === 'vbafix') {
       const wrong = m.choices.find((c) => c !== m.line);
       /* 9.1 to 9.10 share one chat, so an earlier nudge is still on screen: this send must add one. */
@@ -350,7 +309,7 @@ const inView = async (p, sel, name) => {
       })()`);
       if (m.valuesOnly) { ok(await upload(false) === true, 'a macro\'s results pass as plain values'); continue; }
       ok(await upload(false) === false, 'typed grades in the upload are refused');
-      ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /typed in, not formulas/.test(b.textContent))`), 'the colleague says the answers are typed');
+      ok(await until(p, `(() => { const d = document.createElement('div'); d.innerHTML = window.__kicau.current().replies.typed; return [...document.querySelectorAll('.b.them')].some((b) => b.textContent.includes(d.textContent)); })()`), `${m.id}: the colleague says the answers are typed`);
       await until(p, `!document.querySelector('.typingb') && [...document.querySelectorAll('.mentor')].some((x) => /upload again/.test(x.textContent))`);
       await sleep(100);
       ok(await upload(true) === true, 'a file with formulas passes');
@@ -428,11 +387,108 @@ const inView = async (p, sel, name) => {
       ok(await p.ev(`[...document.querySelectorAll('.row b')].filter((b) => /^Citra/.test(b.textContent)).length <= 1`), 'Citra is listed once');
     }
   }
-  ok(!(await p.ev(`!!document.querySelector('.promo')`)), 'the graduation waits for Continue');
-  await pressContinue(p, 'phone last request', false);
-  ok(await until(p, `!!document.querySelector('.promo')`), 'the graduation screen appears');
-  await sleep(500); await p.shot('kicau-phone-finale');
-  await p.ev(`document.querySelector('.promo') && document.querySelector('.promo').remove()`);
+}
+
+/* ---------- 2. Week one on a phone ---------- */
+if (part('phone')) {
+  const N = 'phone';
+  const p = await b.page();
+  await p.viewport(390, 720, { mobile: true, dpr: 2 });
+  await p.android();
+  await openK(p, '/index.html?fast&reset');
+  ok(await p.ev(`!!document.querySelector('.welcome')`), 'first run opens the welcome');
+  ok(await p.ev(`document.getElementById('go').disabled`), 'the desk waits for a name');
+  ok(await p.ev(`document.documentElement.dataset.v`) === 'b' && await p.ev(`document.querySelector('[data-mood="b"]').getAttribute('aria-pressed')`) === 'true', 'Kenari Yellow is the default mood');
+  await locked(p, N + ' welcome');
+  await p.shot('kicau-phone-welcome');
+  await p.ev(`(() => { const i = document.getElementById('wname'); i.value = 'Rani'; i.dispatchEvent(new Event('input')); })()`);
+  await tap(p, '[data-mood="a"]');
+  ok(!(await p.ev(`document.getElementById('go').disabled`)), 'a name and a mood unlock the desk');
+  await tap(p, '#go');
+  await sleep(150);
+  ok(await p.ev(`location.hash`) === '#desk', 'the desk opens');
+  ok(/Rani/.test(await p.ev(`document.querySelector('.hello h1').textContent`)), 'the desk greets the learner by name');
+  ok(await p.ev(`!!document.querySelector('.toast')`), 'Tika’s first message arrives as a notification');
+  await ready(p);
+  await locked(p, N + ' desk');
+  await p.shot('kicau-phone-home');
+
+  await p.ev(`location.hash = '#chat-tika'`);
+  ok(await until(p, `!window.__kicau.ST.missions['1.1'] || !document.querySelector('.typingb') && document.querySelectorAll('.mentor.lesson').length > 0`), 'Tika’s request and Sari’s lesson play in');
+  await sleep(150);
+  await locked(p, N + ' chat');
+  await inView(p, '#send', N + ' chat');
+  await inView(p, '#fx', N + ' chat');
+  const small = await p.ev(`[...document.querySelectorAll('#keys button, #chips button, .send, .coffee, thead button, .chathd a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 38 || r.width < 38); }).map((e) => e.textContent.trim() + ':' + Math.round(e.getBoundingClientRect().height))`);
+  ok(small.length === 0, 'tap targets are large enough', small);
+  ok(await p.ev(`document.getElementById('fx').getAttribute('inputmode')`) === 'none', 'tapping the grid does not raise the phone keyboard');
+  ok(await p.ev(`[...document.querySelectorAll('#keys button:not(.wd)')].every((b) => getComputedStyle(b).fontVariantLigatures === 'none')`), 'formula chips show <= as typed, not as one sign');
+  ok(await p.ev(`document.getElementById('fx').value`) === '=SUM(', 'the formula starts with SUM(');
+  /* Build the wrong answer by tapping, as a learner would. */
+  await tap(p, 'button[data-col="E"]');
+  await tap(p, '#keys button[data-key=")"]');
+  ok(await p.ev(`document.getElementById('fx').value`) === '=SUM(E5:E24)', 'tapping a column letter inserts its range', await p.ev(`document.getElementById('fx').value`));
+  ok(await p.ev(`document.querySelector('#gw td[data-ref="E10"]').className.includes('k0')`), 'the range lights up in the grid');
+  ok(await p.ev(`!!document.querySelector('#paint .p0')`), 'the reference is colored in the formula bar');
+  await p.shot('kicau-phone-task');
+  /* Full screen sheet: the small chat floats over it. */
+  await tap(p, '#dockbig');
+  ok(await until(p, `document.getElementById('dock').classList.contains('full') && getComputedStyle(document.getElementById('mini')).display !== 'none'`), 'phone: the full screen sheet has a small chat button');
+  await tap(p, '#minipill');
+  ok(await until(p, `/Request 1\.1/.test(document.getElementById('miniask').textContent) && document.querySelectorAll('#minilog .mm').length > 0`), 'phone: the small chat shows the request and Tika’s messages');
+  await inView(p, '#miniclose', 'phone small chat');
+  await sleep(400);
+  await p.shot('kicau-phone-mini');
+  await tap(p, '#miniclose');
+  await tap(p, '#dockbig');
+  ok(await until(p, `!document.getElementById('dock').classList.contains('full')`), 'phone: the sheet goes back to its usual size');
+  await tap(p, '#send');
+  ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /Net \\(Rp\\)/.test(b.textContent) && /cartons\\?/i.test(b.textContent))`), 'Tika replies in character to the rupiah mistake');
+  ok(await until(p, `!!document.querySelector('.mentor.warn')`), 'Sari explains the mistake');
+  ok(await p.ev(`document.querySelector('#gw td[data-ref="B2"]').className`) === 'miss', 'the answer cell shows the wrong value');
+  await p.shot('kicau-phone-notyet');
+  /* A coffee. */
+  await tap(p, '#coffee');
+  ok(await until(p, `[...document.querySelectorAll('.mentor')].some((m) => /Coffee with Mbak Sari/.test(m.textContent))`), 'a coffee brings a hint');
+  ok(await p.ev(`document.querySelector('#coffee i').textContent`) === '2', 'a coffee is used');
+  /* An open bracket is caught before it is sent. */
+  await p.ev(`window.__kicau.setFormula('=SUM(D5:D24')`);
+  await tap(p, '#send');
+  ok(await until(p, `[...document.querySelectorAll('.mentor.warn')].some((m) => /before you send/.test(m.textContent))`), 'an open bracket is caught before sending');
+  await tap(p, '[data-fix]');
+  ok(await p.ev(`document.getElementById('fx').value`) === '=SUM(D5:D24)', 'the fix closes the bracket');
+  await tap(p, '#send');
+  ok(await until(p, `!!document.querySelector('.done')`), 'the right answer closes the request');
+  ok(await p.ev(`window.__kicau.ST.closed.includes('1.1')`), '1.1 is saved as closed');
+  await sleep(300);
+  ok(await p.ev(doneWhole), 'phone: the Request closed card is shown whole');
+  await p.shot('kicau-phone-pass');
+  ok(await until(p, `!!document.querySelector('.dock.review .fxro')`), 'phone: the finished sheet stays up after 1.1 closes');
+  ok(/SUM\(D5:D24\)/.test(await p.ev(`document.querySelector('.dock.review .fxro').textContent`)), 'phone: the review shows the formula that solved it');
+  await p.shot('kicau-phone-review');
+  await pressContinue(p, 'phone 1.1', true);
+
+  await walk(p, N, '6.1');
+  ok(p.errors.length === 0, 'no console errors on the first half of the phone run', p.errors);
+}
+
+/* ---------- 2b. The second half on a phone, from 6.1 to the end ---------- */
+if (part('phone2')) {
+  const N = 'phone';
+  const p = await b.page();
+  await p.viewport(390, 844, { mobile: true, dpr: 2 });
+  await openK(p, '/index.html?fast&reset');
+  await until(p, `!!window.__kicau`);
+  await p.ev(`(() => { const L = window.__kicau.LIST.map((m) => m.id); localStorage.setItem('kicau.v1', JSON.stringify({ v: 1, name: 'Rani', mood: 'a', started: '2026-12-01', logs: {}, missions: {}, closed: L.slice(0, L.indexOf('6.1')), coffee: { day: '', used: 0 }, days: [], opened: { citra: true }, promoted: true })); })()`);
+  await openK(p, '/index.html?fast&half');
+  await ready(p);
+  /* The first half loads the Excel writer on the way, at 2.11. */
+  await p.ev(`window.__kicau.buildXlsx(window.__kicau.LIST[0]).then(() => true)`);
+  await walk(p, N);
+  await pressContinue(p, 'phone last side request', false);
+  ok(await until(p, `location.hash === '#office' && document.querySelectorAll('.job.closed').length === 12`), 'the list shows all twelve done');
+  ok(!(await p.ev(`!!document.querySelector('.promo')`)), 'the graduation comes only once');
+  await p.shot('kicau-phone-office-done');
   ok(await p.ev(`window.__kicau.ST.closed.length === window.__kicau.LIST.length`), 'every request closed', await p.ev(`window.__kicau.ST.closed`));
   ok(await p.ev(`window.__kicau.ST.promoted`) === true, 'promoted to Analyst');
   await p.ev(`location.hash = '#notes'`); await sleep(200);
@@ -459,7 +515,7 @@ const inView = async (p, sel, name) => {
 }
 
 /* ---------- 3. The laptop ---------- */
-{
+if (part('laptop')) {
   const N = 'laptop';
   const p = await b.page();
   await p.viewport(1366, 768, { mobile: false, dpr: 1 });
@@ -482,7 +538,7 @@ const inView = async (p, sel, name) => {
     ok(await until(p, `window.__kicau.ST.closed.includes('${id}')`), `${N} ${id} closes`);
   }
   await p.ev(`window.__kicau.ST.hold && window.__kicau.cont()`);
-  await p.ev(`location.hash = '#chat-tika'`);
+  await p.ev(`location.hash = '#chat-' + window.__kicau.current().from`);
   await until(p, `!document.querySelector('.typingb') && !!document.querySelector('#fx')`);
   /* Drag across cells to make a range, as with a mouse in Excel. */
   await p.ev(`window.__kicau.setFormula('=SUMIFS(')`);
@@ -521,7 +577,7 @@ const inView = async (p, sel, name) => {
 }
 
 /* ---------- 3b. Chapter 11 on a laptop: several workbooks, review before Continue, the maximized sheet ---------- */
-{
+if (part('books')) {
   const N = 'workbooks';
   const p = await b.page();
   await p.viewport(1366, 768, { mobile: false, dpr: 1 });
@@ -571,7 +627,7 @@ const inView = async (p, sel, name) => {
   ok(w1 > w0 + 400, `${N}: the maximized sheet is much wider`, [w0, w1]);
   await p.ev(`window.__kicau.setFormula('=VLOOKUP(C5,[master_produk.xlsx]Produk!$A$5:$D$16,4,FALSE)')`);
   await p.ev(`document.getElementById('send').click()`);
-  ok(await until(p, `document.getElementById('mini').classList.contains('unread') && /^(Bayu|Mbak Sari): /.test(document.getElementById('minitext').textContent)`), `${N}: while maximized, the newest reply shows on the small chat button`, await p.ev(`document.getElementById('minitext').textContent`));
+  ok(await until(p, `document.getElementById('mini').classList.contains('unread') && /^(Bayu|Pak Joko|Nadia|Mbak Sari): /.test(document.getElementById('minitext').textContent)`), `${N}: while maximized, the newest reply shows on the small chat button`, await p.ev(`document.getElementById('minitext').textContent`));
   await p.shot('workbooks-max');
   await tap(p, '#minipill');
   ok(await until(p, `document.getElementById('mini').classList.contains('open')`), `${N}: the small chat opens over the sheet`);
@@ -593,7 +649,7 @@ const inView = async (p, sel, name) => {
 }
 
 /* ---------- 3c. The opening: once per visit, skippable, calm with reduced motion ---------- */
-for (const [N, w, h, mobile] of [['opening phone', 390, 844, true], ['opening laptop', 1366, 768, false]]) {
+if (part('opening')) for (const [N, w, h, mobile] of [['opening phone', 390, 844, true], ['opening laptop', 1366, 768, false]]) {
   const p = await b.page();
   await p.viewport(w, h, { mobile, dpr: 1 });
   if (mobile) await p.android();
@@ -602,9 +658,9 @@ for (const [N, w, h, mobile] of [['opening phone', 390, 844, true], ['opening la
   ok(await until(p, `!!document.getElementById('kc-intro')`, 3000), `${N}: the opening plays when the app opens`);
   await sleep(1200);
   await p.shot(N.replace(' ', '-') + '-mid');
-  ok(await until(p, `!document.getElementById('kc-intro')`, 7000), `${N}: the opening ends by itself`);
+  ok(await until(p, `!document.getElementById('kc-intro')`, 16000), `${N}: the opening ends by itself`);
   const took = Date.now() - t0;
-  ok(took < 6500, `${N}: the opening is short`, took);
+  ok(took < 13000, `${N}: the opening takes about nine seconds`, took);
   ok(await until(p, `!!document.querySelector('.welcome')`), `${N}: it hands over to the welcome screen`);
   await locked(p, N + ' after');
   await p.go(BASE + '/index.html', 600);
@@ -617,13 +673,30 @@ for (const [N, w, h, mobile] of [['opening phone', 390, 844, true], ['opening la
   await p.s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   const r0 = Date.now();
   await p.go(BASE + '/index.html?intro', 0);
-  ok(await until(p, `!!document.getElementById('kc-intro')`, 3000), `${N}: reduced motion still shows the logo`);
-  ok(await until(p, `!document.getElementById('kc-intro')`, 4000) && Date.now() - r0 < 3500, `${N}: reduced motion is a short fade`, Date.now() - r0);
+  ok(await until(p, `!!document.getElementById('kc-intro')`, 3000), `${N}: reduced motion shows a still`);
+  ok(await until(p, `!document.getElementById('kc-intro')`, 7000) && Date.now() - r0 < 6500, `${N}: reduced motion is one short still`, Date.now() - r0);
   ok(p.errors.length === 0, `${N}: no console errors`, p.errors);
 }
 
+/* ---------- 3c2. The opening over an open chat: it lands on the chat and the sheet, and the colleague waits for it ---------- */
+if (part('opening')) for (const [N, w, h, mobile] of [['opening over a chat, laptop', 1366, 768, false], ['opening over a chat, phone', 390, 844, true]]) {
+  const own = await launch(), p = await own.page();
+  await p.viewport(w, h, { mobile, dpr: 1 });
+  await openK(p, '/index.html?fast&nointro&reset');
+  await p.ev(`localStorage.setItem('kicau.v1', JSON.stringify({ v: 1, name: 'Rani', mood: 'b', started: '2026-12-01', logs: {}, missions: {}, closed: ['1.1'], coffee: { day: '', used: 0 }, days: [], opened: {}, promoted: false }))`);
+  await p.go(BASE + '/index.html?intro#chat-bayu', 0);
+  ok(await until(p, `!!document.getElementById('kc-intro') && !!window.__kicau`, 6000), `${N}: it plays`);
+  await sleep(4000);
+  ok(await p.ev(`(window.__kicau.ST.logs.bayu || []).filter((e) => e.k === 'text').length`) === 0, `${N}: Bayu does not write behind it`);
+  ok(await until(p, `!document.getElementById('kc-intro')`, 12000), `${N}: it ends`);
+  await p.shot(N.replace(/[ ,]+/g, '-'));
+  ok(await until(p, `(window.__kicau.ST.logs.bayu || []).some((e) => e.k === 'text')`, 4000), `${N}: then he does`);
+  ok(p.errors.length === 0, `${N}: no console errors`, p.errors);
+  await own.close();
+}
+
 /* ---------- 3d. Practice: 500 problems, easy to hard, judged on a hidden test too ---------- */
-for (const [N, w, h, mobile] of [['practice laptop', 1366, 768, false], ['practice phone', 390, 844, true]]) {
+if (part('practice')) for (const [N, w, h, mobile] of [['practice laptop', 1366, 768, false], ['practice phone', 390, 844, true]]) {
   const p = await b.page();
   await p.viewport(w, h, { mobile, dpr: mobile ? 2 : 1 });
   if (mobile) await p.android();
@@ -665,7 +738,7 @@ for (const [N, w, h, mobile] of [['practice laptop', 1366, 768, false], ['practi
 }
 
 /* ---------- 3e. The sheet fills its panel like Excel, cards fold out visibly, practice across workbooks ---------- */
-{
+if (part('sheet')) {
   const N = 'fill';
   const p = await b.page();
   await p.viewport(1366, 768, { mobile: false, dpr: 1 });
@@ -708,8 +781,180 @@ for (const [N, w, h, mobile] of [['practice laptop', 1366, 768, false], ['practi
   ok(p.errors.length === 0, `${N}: no console errors`, p.errors);
 }
 
+/* ---------- 3f. The rest of the office: a list in any order beside the main story, and the card behind a face ---------- */
+if (part('office')) for (const [N, w, h, mobile] of [['office laptop', 1366, 768, false], ['office phone', 390, 844, true]]) {
+  const p = await b.page();
+  await p.viewport(w, h, { mobile, dpr: 1 });
+  /* Progress is put in place, then the page is loaded afresh so the app reads it. */
+  const start = async (closed, hash) => {
+    await p.go(BASE + '/index.html?fast&nointro&reset', 200);
+    await p.ev(`localStorage.setItem('kicau.v1', JSON.stringify({ v: 1, name: 'Rani', mood: 'b', started: '2026-12-01', logs: {}, missions: {}, closed: ${JSON.stringify(closed)}, coffee: { day: '', used: 0 }, days: [], opened: {}, promoted: ${closed.length >= 8} }))`);
+    await openK(p, '/index.html?fast&nointro&n=' + closed.length + hash);
+  };
+  const id = () => p.ev(`(window.__kicau.current() || {}).id`);
+  const ran = `!document.querySelector('.typingb') && !!document.querySelector('.lesson') && !!document.querySelector('#fx')`;
+  const week = ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8'];
+  await start(['1.1'], '#office');
+  ok(await p.ev(`document.querySelectorAll('.job').length === 12 && [...document.querySelectorAll('.job')].every((x) => x.disabled)`), `${N}: the list stays closed in week one`);
+  await p.ev(`window.__kicau.openSide('12.9')`);
+  ok(await id() === '1.2', `${N}: and nothing in it can be opened early`, await id());
+  await p.ev(`location.hash = '#desk'`); await sleep(150); await p.shot(N.replace(' ', '-') + '-locked');
+  await start(week, '#desk');
+  ok(await p.ev(`!!document.querySelector('a.card[href="#office"]')`), `${N}: the desk links to the list after week one`);
+  await p.shot(N.replace(' ', '-') + '-desk');
+  await tap(p, 'a.card[href="#office"]');
+  ok(await until(p, `document.querySelectorAll('.job:not([disabled])').length === 12`), `${N}: twelve requests, all open`);
+  await locked(p, N + ' list');
+  await p.shot(N.replace(' ', '-') + '-list');
+  await tap(p, '[data-side="12.9"]');
+  ok(await until(p, `location.hash === '#chat-yoga' && ${ran}`) && await id() === '12.9', `${N}: the ninth opens first`, await id());
+  await p.ev(`window.__kicau.setFormula('=XLOOKUP(')`);
+  await tap(p, '#aside');
+  ok(await until(p, `location.hash === '#office' && /For later/.test(document.querySelector('[data-side="12.9"]').textContent)`) && await id() === '2.1', `${N}: Later puts it aside and the main story is current again`, await id());
+  await tap(p, '[data-side="12.9"]');
+  ok(await until(p, `(document.querySelector('#fx') || {}).value === '=XLOOKUP('`), `${N}: what was typed is still there`);
+  /* Both open at once, in two chats. */
+  await p.ev(`location.hash = '#chat-' + window.__kicau.LIST.find((m) => m.id === '2.1').from`);
+  ok(await until(p, ran) && await id() === '2.1', `${N}: the main story opens beside it`, await id());
+  ok(await ready(p) === 'ready', `${N}: the engine loads`);
+  for (const [k, from] of [['2.1', ''], ['12.9', 'yoga']]) {
+    if (from) { await p.ev(`location.hash = '#chat-${from}'`); await until(p, ran); }
+    await p.ev(`window.__kicau.setFormula(window.__kicau.current().solution)`);
+    await tap(p, '#send');
+    ok(await until(p, `window.__kicau.ST.closed.includes('${k}') && !!document.querySelector('.dock.review [data-continue]')`), `${N}: ${k} closes`);
+  }
+  ok(/Back to the list/.test(await p.ev(`document.querySelector('.dock.review [data-continue]').textContent`)), `${N}: a side request leads back to the list`);
+  await tap(p, '.dock.review [data-continue]');
+  ok(await until(p, `location.hash === '#office' && document.querySelectorAll('.job.closed').length === 1`), `${N}: and is ticked off there`);
+  /* A side request and the main story from the same person: the side request first, the other waits its turn. */
+  const both = await p.ev(`(() => { const K = window.__kicau, s = K.LIST.find((m) => m.side && K.LIST.some((x) => !x.side && x.from === m.from)), x = K.LIST.find((m) => !m.side && m.from === s.from); return { side: s.id, main: x.id, from: s.from }; })()`);
+  await start(await p.ev(`(() => { const L = window.__kicau.LIST.filter((m) => !m.side).map((m) => m.id); return L.slice(0, L.indexOf('${both.main}')); })()`), '#chat-' + both.from);
+  ok(await until(p, ran) && await id() === both.main, `${N}: ${both.main} is open with ${both.from}`, await id());
+  await p.ev(`window.__kicau.openSide('${both.side}')`);
+  ok(await until(p, `${ran} && document.querySelector('#pin').textContent.includes('Request ${both.side}')`) && await id() === both.side, `${N}: ${both.side} takes over in the same chat`, await id());
+  await tap(p, '#aside');
+  await p.ev(`location.hash = '#chat-${both.from}'`);
+  ok(await until(p, `!!document.querySelector('#pin') && document.querySelector('#pin').textContent.includes('Request ${both.main}')`), `${N}: put aside, ${both.main} is back`);
+  /* The card behind a face. */
+  await p.ev(`window.__kicau.openSide('12.1')`);
+  ok(await until(p, `location.hash === '#chat-g_lunch' && ${ran}`), `${N}: a team chat opens`);
+  await sleep(200); await p.shot(N.replace(' ', '-') + '-team');
+  await tap(p, '.whob');
+  ok(await until(p, `document.querySelectorAll('.pcard .mem [data-card]').length === 4`), `${N}: the chat's name shows who is in it`);
+  await tap(p, '.pcard [data-card="nadia"]');
+  ok(await until(p, `document.querySelectorAll('.pcard').length === 1 && document.querySelector('.pcard .pic').naturalWidth > 900`), `${N}: a face opens the large picture`);
+  await sleep(350); await p.shot(N.replace(' ', '-') + '-card');
+  await p.key('Escape', { code: 'Escape', vk: 27 });
+  ok(await until(p, `!document.querySelector('.pcard')`), `${N}: Escape closes it`);
+  await tap(p, '.b.tm > [data-card]');
+  ok(await until(p, `!!document.querySelector('.pcard .pic')`), `${N}: a face beside a message opens it too`);
+  await tap(p, '.pcard .x');
+  ok(await until(p, `!document.querySelector('.pcard')`) && await p.ev(`location.hash === '#chat-g_lunch'`), `${N}: the cross closes it and the chat stays`);
+  /* Everyone has both pictures. */
+  const missing = await p.ev(`(async () => { const P = KicauPeople, out = []; for (const k of Object.keys(P.PEOPLE)) if (!P.PEOPLE[k].group && k !== 'me') for (const size of ['small', 'big']) { const i = new Image(); i.src = P.picture(k, size); try { await i.decode(); } catch (e) { out.push(size + '-' + k); } } return out; })()`);
+  ok(missing.length === 0, `${N}: every colleague has a small and a large picture`, missing);
+  ok(p.errors.length === 0, `${N}: no console errors`, p.errors);
+}
+
+/* ---------- 3g. At real speed: closing the page, changing your mind and double clicks while people are still typing ---------- */
+if (part('real')) {
+  const upTo = (id) => `(() => { const L = window.__kicau.LIST.filter((m) => !m.side).map((m) => m.id); return L.slice(0, L.indexOf('${id}')); })()`;
+  const quiet = `!document.querySelector('.typingb')`;
+  const cases = {
+    async 'a right answer survives a reload'(p, start, slow) {
+      await start('2.1', '#chat-yoga', { side: '12.9', promoted: true }, true);
+      await until(p, `${quiet} && !!document.querySelector('.lesson') && !!document.querySelector('#fx')`, 20000);
+      await p.ev(`window.__kicau.setFormula(window.__kicau.current().solution)`); await p.ev(`document.getElementById('send').click()`);
+      await until(p, `(window.__kicau.ST.missions['12.9'] || {}).right`);
+      await sleep(300); await slow('#chat-yoga');
+      ok(await p.ev(`window.__kicau.ST.closed.includes('12.9')`), 'real speed: a right answer still counts when the page closes during the thank-you');
+      ok(await p.ev(`!!document.querySelector('.dock.review [data-continue]') && document.querySelectorAll('.done:not(.divider)').length === 1`), 'real speed: and its card and Continue are there');
+    },
+    async 'the macro answer survives a reload'(p, start, slow) {
+      await start('1.8', '#chat-lestari', {}, true);
+      await until(p, `${quiet} && !!document.querySelector('#mend')`, 25000);
+      await p.ev(`document.getElementById('mend').click()`); await until(p, `!document.getElementById('mmsg').hidden`); await p.ev(`document.getElementById('mok').click()`);
+      await until(p, `!!document.querySelector('[data-pick]') && !window.__kicau.UI.busy.lestari`);
+      await p.ev(`[...document.querySelectorAll('[data-pick]')].find((b) => +b.dataset.pick === window.__kicau.LIST.find((x) => x.id === '1.8').answer).click()`);
+      await sleep(700); await slow('#chat-lestari');
+      ok(await p.ev(`window.__kicau.ST.closed.includes('1.8') && window.__kicau.ST.promoted`), 'real speed: week one ends, and the promotion with it, even after a reload');
+    },
+    async 'a cut-off request is written again'(p, start, slow) {
+      await start('2.1', '#office', { promoted: true });
+      await p.ev(`window.__kicau.openSide('12.9')`); await sleep(2300); await slow('#chat-yoga');
+      ok(await until(p, `${quiet} && document.querySelectorAll('.lesson').length === 1 && document.querySelectorAll('.b .file').length === 1`, 25000), 'real speed: a request cut off by a reload comes again, whole');
+      ok(await p.ev(`document.querySelectorAll('#wall .divider').length`) === 1, 'real speed: and only once');
+    },
+    async 'another request while they reply'(p, start) {
+      await start('3.3', '#chat-yoga', { promoted: true }, true);
+      await until(p, `${quiet} && !!document.querySelector('#fx') && !!document.querySelector('.lesson')`, 25000);
+      await p.ev(`window.__kicau.setFormula('=1+1')`); await p.ev(`document.getElementById('send').click()`); await sleep(250);
+      await p.ev(`window.__kicau.openSide('12.9')`);
+      ok(await until(p, `${quiet} && [...document.querySelectorAll('.lesson')].length === 2 && window.__kicau.ST.missions['12.9'].started`, 30000), 'real speed: a request opened during a reply arrives when the reply is done');
+    },
+    async 'starting again stops old messages'(p, start) {
+      await start('2.1', '#chat-g_lunch', { side: '12.1', promoted: true });
+      await sleep(1500); await p.ev(`location.hash = '#you'`); await sleep(100);
+      await p.ev(`document.getElementById('wipe').click()`); await p.ev(`document.getElementById('wipe').click()`); await sleep(5000);
+      ok(await p.ev(`window.__kicau.ST.closed.length === 0 && !(window.__kicau.ST.logs.g_lunch || []).length`), 'real speed: a fresh week one stays empty', await p.ev(`Object.keys(window.__kicau.ST.logs)`));
+    },
+    async 'the list before the graduation'(p, start) {
+      await start('', '#office', { promoted: true, hold: '11.10', finaleDue: true });
+      ok(await until(p, `!!document.querySelector('.promo')`), 'the graduation comes before the list when the learner skips Continue');
+      await p.ev(`document.getElementById('promook').click()`);
+      ok(await until(p, `!document.querySelector('.promo') && location.hash === '#office' && document.querySelectorAll('.job').length === 12`), 'and then the list opens');
+    },
+    async 'put aside, then carry on'(p, start) {
+      await start('2.1', '#office', { promoted: true });
+      await p.ev(`window.__kicau.openSide('12.9')`); await until(p, `${quiet} && !!document.querySelector('.lesson')`, 25000);
+      await p.ev(`document.getElementById('aside').click()`); await sleep(300);
+      ok(await p.ev(`document.activeElement.dataset.side`) === '12.9', 'Later leaves the list at that request');
+      await p.ev(`location.hash = '#chat-yoga'`);
+      ok(await until(p, `!!document.querySelector('[data-carry="12.9"]')`), 'the colleague\'s chat offers to carry on');
+      await p.ev(`document.querySelector('[data-carry]').click()`);
+      ok(await until(p, `!!document.querySelector('#fx') && window.__kicau.current().id === '12.9'`), 'and does');
+    },
+    async 'the desk card means the main story'(p, start) {
+      await start('3.3', '#desk', { promoted: true, side: '12.9' });
+      await tap(p, 'a.card[data-main]');
+      ok(await until(p, `location.hash === '#chat-yoga' && window.__kicau.current().id === '3.3'`), 'the desk card opens the main request, also when the same colleague has a side request open', await p.ev(`window.__kicau.current().id`));
+    },
+    async 'a double click stays on its screen'(p, start) {
+      await start('2.1', '#chat-yoga', { promoted: true, closedToo: ['12.9'], hold: '12.9' });
+      await until(p, `!!document.querySelector('.dock.review [data-continue]')`);
+      const at = await p.ev(`(() => { const r = document.querySelector('.dock.review [data-continue]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+      for (const n of [1, 2]) { for (const type of ['mousePressed', 'mouseReleased']) await p.s('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: n }); await sleep(90); }
+      await sleep(500);
+      ok(await p.ev(`location.hash === '#office' && !window.__kicau.ST.side`), 'a double click on Back to the list opens nothing in the list', await p.ev(`[location.hash, window.__kicau.ST.side]`));
+      await tap(p, '[data-side="12.9"]');
+      ok(await until(p, `/XLOOKUP|INDEX|LET|TAKE/.test((document.querySelector('.dock.review .fxro') || {}).textContent || '')`), 'a finished request opens its own sheet again');
+      await tap(p, '.dock.review [data-continue]');
+      ok(await until(p, `location.hash === '#office'`), 'and leads back to the list');
+    }
+  };
+  const run = async ([name, fn]) => {
+    const own = await launch();
+    try {
+      const p = await own.page();
+      await p.viewport(1366, 768, { mobile: false, dpr: 1 });
+      const slow = async (hash) => { await openK(p, '/index.html?nointro&t=' + Math.round(performance.now()) + hash); await until(p, `!!window.__kicau`); };
+      const start = async (id, hash, more, engine) => {
+        await openK(p, '/index.html?fast&nointro&reset'); await until(p, `!!window.__kicau`);
+        const list = id ? await p.ev(upTo(id)) : await p.ev(`window.__kicau.LIST.filter((m) => !m.side).map((m) => m.id)`);
+        await p.ev(`localStorage.setItem('kicau.v1', ${JSON.stringify('')} + JSON.stringify(Object.assign({ v: 1, name: 'Rani', mood: 'b', started: '2026-12-01', logs: {}, missions: {}, coffee: { day: '', used: 0 }, days: [], opened: { citra: true } }, ${JSON.stringify(Object.assign({}, more, { closed: list.concat(more.closedToo || []) }))})))`);
+        await slow(hash);
+        if (engine) await ready(p);
+      };
+      await fn(p, start, slow);
+      ok(p.errors.length === 0, 'no console errors: ' + name, p.errors);
+    } catch (e) { ok(false, name + ' ran to the end', String(e.message).slice(0, 200)); } finally { await own.close(); }
+  };
+  const todo = Object.entries(cases);
+  await Promise.all([0, 1, 2].map(async () => { while (todo.length) await run(todo.shift()); }));
+}
+
 /* ---------- 4. First request, the You page and starting again ---------- */
-{
+if (part('again')) {
   const p = await b.page();
   await p.viewport(390, 720, { mobile: true, dpr: 2 });
   await p.android();

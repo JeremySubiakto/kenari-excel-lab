@@ -20,7 +20,10 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const Q = new URLSearchParams(location.search);
 const FAST = Q.has('fast');
-const wait = (ms) => new Promise((r) => setTimeout(r, FAST ? 0 : ms));
+/* A pause between messages. It belongs to one run through the course: after "Start week one again" the old pauses never
+   end, so nothing that was still being typed lands in the new week. */
+let RUN = 0;
+const wait = (ms) => { const run = RUN; return new Promise((r) => setTimeout(() => { if (run === RUN) r(); }, FAST ? 0 : ms)); };
 const LAP = matchMedia('(min-width:1000px)');
 const coarse = matchMedia('(pointer:coarse)').matches;
 const I = (id, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -30,6 +33,9 @@ const clock = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad
 const localDay = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** A clock time, stored as Excel does: 08:30 is 8.5 of 24 hours. */
+const timeText = (v) => { const min = Math.round((((v % 1) + 1) % 1) * 1440) % 1440; return pad(Math.floor(min / 60)) + ':' + pad(min % 60); };
+const pctText = (v) => +(v * 100).toFixed(2) + '%';
 const dateText = (serial) => { const d = new Date(Date.UTC(1899, 11, 30) + serial * 864e5); return pad(d.getUTCDate()) + ' ' + MON[d.getUTCMonth()]; };
 /** HTML to plain text. A tag needs a tag name, so "< −10% AND days late >" in a request is kept. The result is
     plain text: escape it again with esc() before it goes into innerHTML. */
@@ -37,7 +43,7 @@ const strip = (h) => String(h).replace(/<\/?[a-z][^>]*>/gi, '').replace(/&lt;/g,
 
 /* ---------- Saved progress ---------- */
 const KEY = 'kicau.v1';
-const fresh = () => ({ v: 1, name: '', mood: '', started: '', logs: {}, missions: {}, closed: [], coffee: { day: '', used: 0 }, days: [], opened: {}, promoted: false, practice: { solved: {}, tried: {} } });
+const fresh = () => ({ v: 1, name: '', mood: '', started: '', logs: {}, missions: {}, closed: [], coffee: { day: '', used: 0 }, days: [], opened: {}, promoted: false, side: null, finale: false, practice: { solved: {}, tried: {} } });
 let ST;
 try { ST = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { ST = fresh(); }
 if (Q.has('reset')) { ST = fresh(); try { localStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
@@ -49,10 +55,21 @@ const PR = () => (ST.practice = ST.practice && ST.practice.solved ? ST.practice 
 const activeM = () => UI.prac || current();
 
 /* ---------- Progress helpers ---------- */
+/* The main story opens one request after another. Side requests open together after the first week and wait in a list;
+   the one the learner took from it is ST.side, until it is closed or put aside. */
+const MAIN = LIST.filter((m) => !m.side), SIDE = LIST.filter((m) => m.side);
 const isClosed = (m) => ST.closed.includes(m.id);
-const unlocked = (m) => { const i = LIST.indexOf(m); return i === 0 || isClosed(LIST[i - 1]); };
-const current = () => LIST.find((m) => unlocked(m) && !isClosed(m));
-const activeFor = (p) => { const c = current(); return c && c.from === p ? c : null; };
+const wasStarted = (m) => !!(ST.missions[m.id] && ST.missions[m.id].started);
+const unlocked = (m) => { if (m.side) return ST.promoted; const i = MAIN.indexOf(m); return i === 0 || isClosed(MAIN[i - 1]); };
+const nextMain = () => MAIN.find((m) => unlocked(m) && !isClosed(m));
+const sideNow = () => SIDE.find((m) => m.id === ST.side && unlocked(m) && !isClosed(m)) || null;
+const activeFor = (p) => [sideNow(), nextMain()].find((m) => m && m.from === p) || null;
+/** The finished sheet on screen in this chat: one the learner looks back at from the list, or one waiting for Continue. */
+const heldFor = (p) => [byId[UI.look], byId[ST.hold]].find((m) => m && m.from === p) || null;
+/** Whether a request's messages still have to be sent. */
+const unplayed = (m) => !wasStarted(m) || !logOf(m.from).some((e) => e.k === 'divider' && e.mission === m.id);
+/** The request the learner is looking at: the one open in this chat, otherwise the one they are on. */
+const current = () => (UI.person && activeFor(UI.person)) || sideNow() || nextMain();
 const rankOf = (n) => MS.RANKS.reduce((r, k) => (n >= k.at ? k : r), MS.RANKS[0]);
 const nextRank = (n) => MS.RANKS.find((k) => k.at > n);
 function coffeesLeft() { if (ST.coffee.day !== localDay()) ST.coffee = { day: localDay(), used: 0 }; return Math.max(0, 3 - ST.coffee.used); }
@@ -66,6 +83,37 @@ function streak() {
   return n;
 }
 const dayNumber = () => { if (!ST.started) return 1; return Math.max(1, Math.round((Date.parse(localDay()) - Date.parse(ST.started)) / 864e5) + 1); };
+/* ---------- Chat lines ----------
+   A request's intro and pass replies hold plain strings from its sender, '@file', or an object:
+   { who, t } someone else in a team chat, { vn: '0:14', t } a voice note with what was said, { re: 'Tika: earlier', t }
+   a reply that quotes, { fwd, t } forwarded, { gone } deleted, { sys } a grey line. */
+/** Who a request's own lines come from: in a team chat, the person who asks. */
+const leadOf = (m) => m.lead || PEOPLE[m.from].lead || m.from;
+/** The line under a chat's name. */
+const roleLine = (P) => (P.group ? P.role : P.role + ', ' + P.org);
+function lineEntry(m, l, extra) {
+  if (l === '@file') return { k: 'file', who: leadOf(m), mission: m.id };
+  const o = typeof l === 'string' ? { t: l } : l;
+  if (o.sys) return { k: 'sys', html: fill(o.sys, extra) };
+  const e = { k: 'text', who: o.who || leadOf(m), html: o.gone ? 'This message was deleted' : fill(o.t, extra) };
+  if (o.vn) e.vn = o.vn;
+  if (o.re) e.re = fill(o.re, extra);
+  if (o.fwd) e.fwd = true;
+  if (o.gone) e.gone = true;
+  return e;
+}
+const passLines = (m, extra) => m.replies.pass.map((l, i, a) => Object.assign(lineEntry(m, l, extra), i === a.length - 1 ? { react: 'like' } : {}));
+/** One line as plain text, for a preview: who wrote it in a team chat, and what a voice note said. */
+function linePlain(m, l) {
+  const o = typeof l === 'string' ? { t: l } : l;
+  const who = PEOPLE[m.from].group ? PEOPLE[o.who || leadOf(m)].short + ': ' : '';
+  return who + (o.vn ? 'Voice note. ' : '') + strip(fill(o.t || ''));
+}
+/** The nth message people actually wrote (no file card, grey line or deleted message). */
+function introLine(m, n) {
+  const L = m.intro.filter((l) => l !== '@file' && !(typeof l === 'object' && (l.sys || l.gone)));
+  return linePlain(m, L[Math.min(n || 0, L.length - 1)]);
+}
 function fill(s, extra) {
   const vals = Object.assign({ name: esc(ST.name || 'kamu'), target: esc(MS.target), other: esc(MS.other), altD5: MS.ALT_D5 }, extra || {});
   return String(s).replace(/\{(\w+)\}/g, (_, k) => (vals[k] === undefined ? '' : vals[k]));
@@ -76,15 +124,18 @@ function greeting() { const h = new Date().getHours(); return h < 11 ? 'Selamat 
 const ENG = { api: null, failed: false, ex: {} };
 /* The engine (10 MB) waits until the opening ends or is skipped, so it never competes with the animation for the
    CPU. Nobody needs it before the welcome screen, and it loads while they type their name. */
-let engineGo;
+let engineGo, introOver;
 const engineGate = new Promise((r) => { engineGo = r; });
+/* Colleagues also wait, so nobody writes a whole request behind the opening. */
+const introGate = new Promise((r) => { introOver = r; });
 const enginePromise = engineGate.then(load).then((api) => {
   ENG.api = api;
   document.documentElement.dataset.engine = 'ready';
   document.documentElement.dataset.engineMs = api.loadMs;
   document.querySelectorAll('[data-exres]').forEach(paintExample);
   const e = $('#engmsg'); if (e) e.hidden = true;
-  if (UI.pendingSend) { UI.pendingSend = false; send(); }
+  /* An answer sent while the sheet was loading goes now, if that request is still the one on screen. */
+  if (UI.pendingSend) { const id = UI.pendingSend, m = UI.person && activeFor(UI.person); UI.pendingSend = ''; if (m && m.id === id) send(); }
   return api;
 }).catch((err) => {
   ENG.failed = true;
@@ -103,7 +154,7 @@ function paintExample(el) {
 }
 
 /* ---------- Screen state ---------- */
-const UI = { route: '', person: null, busy: {}, dock: 'open', pendingSend: false, promo: false, filter: '' };
+const UI = { route: '', person: null, busy: {}, dock: 'open', pendingSend: '', typer: {}, look: '', lastSide: '', promo: false, filter: '' };
 const app = $('#app');
 const live = document.createElement('div');
 live.className = 'sr';
@@ -114,11 +165,9 @@ const say = (t) => { live.textContent = strip(t); };
 /* ---------- Shell pieces ---------- */
 function threadList() {
   const out = [];
-  const cur = current();
   const seenP = new Set();
-  const people = [];
-  if (cur) people.push(cur.from);
-  for (const m of LIST.slice().reverse()) if (unlocked(m) && !people.includes(m.from)) people.push(m.from);
+  const people = [sideNow(), nextMain()].filter(Boolean).map((m) => m.from);
+  for (const m of MAIN.slice().reverse().filter(unlocked).concat(SIDE.filter(wasStarted))) if (!people.includes(m.from)) people.push(m.from);
   people.push('sari');
   for (const p of people) {
     if (seenP.has(p)) continue;
@@ -127,8 +176,8 @@ function threadList() {
     const act = activeFor(p);
     const unread = act && !MST(act.id).started;
     let pv = '', t = '';
-    if (unread) { pv = fill(act.intro[0]); t = act.due; }
-    else if (log.length) { const last = [...log].reverse().find((e) => e.k === 'text' || e.k === 'answer' || e.k === 'closed'); if (last) { pv = last.k === 'answer' ? 'You: ' + last.formula : last.k === 'closed' ? '✓ Request ' + last.mission + ' closed' : (last.who === 'me' ? 'You: ' : '') + last.html; t = last.t || ''; } }
+    if (unread) { pv = introLine(act); t = act.due; }
+    else if (log.length) { const last = [...log].reverse().find((e) => e.k === 'text' || e.k === 'answer' || e.k === 'closed'); if (last) { pv = last.k === 'answer' ? 'You: ' + last.formula : last.k === 'closed' ? '✓ Request ' + last.mission + ' closed' : (last.who === 'me' ? 'You: ' : PEOPLE[p].group && PEOPLE[last.who] ? PEOPLE[last.who].short + ': ' : '') + (last.vn ? 'Voice note. ' : '') + last.html; t = last.t || ''; } }
     out.push({ p, pv: strip(pv), t, unread, typing: !!UI.busy[p] });
   }
   if (ST.promoted) for (const p of ['citra', 'dimas']) if (!seenP.has(p)) out.push({ p, pv: strip(fill((logOf(p).slice(-1)[0] || {}).html || '')), t: (logOf(p).slice(-1)[0] || {}).t || '', unread: !ST.opened[p], typing: false });
@@ -136,7 +185,7 @@ function threadList() {
 }
 function rowHTML(r) {
   const P = PEOPLE[r.p];
-  return `<a class="row${UI.person === r.p ? ' on' : ''}${r.unread ? ' unread' : ''}" href="#chat-${r.p}">${avatar(r.p, 42, { on: true })}<div class="body"><b>${esc(P.name)}${P.bank ? ` <span class="ext">${I('bank')}Bank</span>` : ''}<small>${esc(r.t)}</small></b><span class="pv">${r.typing ? `<span class="typing">typing<span class="dots"><i></i><i></i><i></i></span></span>` : esc(r.pv || P.role)}</span></div>${r.unread ? '<span class="ub">1</span>' : ''}</a>`;
+  return `<a class="row${UI.person === r.p ? ' on' : ''}${r.unread ? ' unread' : ''}" href="#chat-${r.p}">${avatar(r.p, 42, { on: true, quiet: true })}<div class="body"><b>${esc(P.name)}${P.bank ? ` <span class="ext">${I('bank')}Bank</span>` : ''}<small>${esc(r.t)}</small></b><span class="pv">${r.typing ? `<span class="typing">typing<span class="dots"><i></i><i></i><i></i></span></span>` : esc(r.pv || P.role)}</span></div>${r.unread ? '<span class="ub">1</span>' : ''}</a>`;
 }
 function bankLockRow() {
   if (ST.promoted) return '';
@@ -153,13 +202,21 @@ function tabs(on) {
   const a = (href, id, label, key) => `<a href="${href}" class="${on === key ? 'on' : ''}">${I(id)}${label}${key === 'chats' && n ? `<i class="n">${n}</i>` : ''}</a>`;
   return `<nav class="tabs" aria-label="Kicau">${a('#desk', 'chat', 'Chats', 'chats')}${a('#practice', 'target', 'Practice', 'practice')}${a('#notes', 'note', 'Notes', 'notes')}${a('#career', 'brief', 'Career', 'career')}${a('#you', 'user', 'You', 'me')}</nav>`;
 }
+/** The chat list, team chats apart from people, whichever holds the open request first. */
+function threadGroups(rows) {
+  const part = (title, list) => (list.length ? `<h2 class="sec">${title}</h2>${list.map(rowHTML).join('')}` : '');
+  const team = part('Team chats', rows.filter((r) => PEOPLE[r.p].group)), direct = part('Direct messages', rows.filter((r) => !PEOPLE[r.p].group));
+  return rows.length && PEOPLE[rows[0].p].group ? team + direct : direct + team;
+}
 function side() {
   const n = ST.closed.length, nx = nextRank(n), rk = rankOf(n);
   const pct = nx ? Math.round(((n - rk.at) / (nx.at - rk.at)) * 100) : 100;
+  const done = SIDE.filter(isClosed).length;
+  const office = ST.promoted ? `<a class="minicar${/^#\/?office$/.test(location.hash) ? ' on' : ''}" href="#office"><div class="r"><span>The rest of the office</span><b>${done} of ${SIDE.length}</b></div><div class="bar"><i style="width:${(done / SIDE.length) * 100}%"></i></div></a>` : '';
   return `<aside class="side"><div class="hd"><h2>Chats</h2><span class="sp"></span><span class="org">Rasa Kenari</span></div>
-    <label class="search">${I('search')}<input id="tsearch" placeholder="Search people" value="${esc(UI.filter)}" aria-label="Search people"></label>
-    <a class="minicar" href="#career"><div class="r"><span>${esc(rk.title)}</span><b>${nx ? `${n} of ${nx.at}` : n}</b></div><div class="bar"><i style="width:${pct}%"></i></div></a>
-    <div class="list"><h2 class="sec">Direct messages</h2>${threadList().filter((r) => !UI.filter || PEOPLE[r.p].name.toLowerCase().includes(UI.filter.toLowerCase())).map(rowHTML).join('')}
+    <label class="search">${I('search')}<input id="tsearch" placeholder="Search chats" value="${esc(UI.filter)}" aria-label="Search chats"></label>
+    <a class="minicar" href="#career"><div class="r"><span>${esc(rk.title)}</span><b>${nx ? `${n} of ${nx.at}` : n}</b></div><div class="bar"><i style="width:${pct}%"></i></div></a>${office}
+    <div class="list">${threadGroups(threadList().filter((r) => !UI.filter || (PEOPLE[r.p].name + ' ' + PEOPLE[r.p].role).toLowerCase().includes(UI.filter.toLowerCase())))}
     ${ST.promoted ? '' : `<h2 class="sec">Bank Kenari</h2>${bankLockRow()}`}</div></aside>`;
 }
 function shell(on, inner) {
@@ -177,14 +234,15 @@ function hero() {
   const notes = ST.closed.length;
   return `<a class="hero" href="#career"><div class="top"><div style="flex:1;min-width:0"><small>Your role at Rasa Kenari</small><span class="title">${esc(rk.title)}</span><span class="team">Sales Finance team</span></div>${ring(n, nx ? nx.at : 0)}</div>
     <p class="next">${nx ? `${nx.at - n} more ${nx.at - n === 1 ? 'request' : 'requests'} to <b>${esc(nx.title)}</b>${nx.title === 'Analyst' ? ', when Bank Kenari starts writing to you.' : '.'}` : 'Top of the ladder.'}</p>
-    <div class="stats"><span>${I('coffee')}<span><b>${coffeesLeft()}</b> coffees</span></span><span>${I('note')}<span><b>${notes}</b> notes</span></span><span>${I('flame')}<span>${streak() ? `<b>${streak()}</b>-day streak` : 'Streak starts today'}</span></span></div></a>`;
+    <div class="stats"><span>${I('coffee')}<span><b>${coffeesLeft()}</b> coffees</span></span><span>${I('note')}<span><b>${notes}</b> notes</span></span><span>${I('flame')}<span>${streak() ? `<b>${streak()}</b>-day streak` : 'No streak yet'}</span></span></div></a>`;
 }
 function replyCard() {
-  const m = current();
-  if (!m) return `<div class="empty">All caught up. ${ST.promoted ? 'Bank Kenari sends Chapter 2 soon.' : ''}</div>`;
+  const m = nextMain();
+  const left = SIDE.filter((x) => !isClosed(x)).length;
+  if (!m) return `<div class="empty">All caught up. ${left ? 'The rest of the office still has ' + left + (left === 1 ? ' request' : ' requests') + ' for you.' : 'Nobody is waiting for you.'}</div>`;
   const P = PEOPLE[m.from];
   const started = MST(m.id).started;
-  return `<a class="card" href="#chat-${m.from}">${avatar(m.from, 46, { on: true })}<div class="body"><div class="top"><b>${esc(P.name)}</b><small>${esc(m.due)}</small></div><div class="role">${esc(P.role)}</div><p class="pv${started ? '' : ' unread'}">${esc(strip(fill(m.intro[started ? 1 : 0])))}</p><div class="tags"><span class="tag due">Due ${esc(m.due)}</span><span class="tag"><span class="xl${m.kind === 'macro' ? ' m' : ''}">X</span>${esc(m.file)}</span>${started ? '<span class="tag">In progress</span>' : ''}</div></div></a>`;
+  return `<a class="card" href="#chat-${m.from}" data-main>${avatar(m.from, 46, { on: true, quiet: true })}<div class="body"><div class="top"><b>${esc(P.name)}</b><small>${esc(m.due)}</small></div><div class="role">${esc(P.role)}</div><p class="pv${started ? '' : ' unread'}">${esc(introLine(m, started ? 1 : 0))}</p><div class="tags"><span class="tag due">Due ${esc(m.due)}</span><span class="tag"><span class="xl${m.kind === 'macro' ? ' m' : ''}">X</span>${esc(m.file)}</span>${started ? '<span class="tag">In progress</span>' : ''}</div></div></a>`;
 }
 function laterCard() {
   if (ST.promoted) return `<a class="card" href="#chat-citra">${avatar('citra', 46, { on: true })}<div class="body"><div class="top"><b>Citra</b></div><div class="role">Head of Collection, <span class="ext">${I('bank')}Bank Kenari</span></div><p class="pv${ST.opened.citra ? '' : ' unread'}">${esc(strip(fill(logOf('citra')[0] ? logOf('citra')[0].html : '')))}</p></div></a>`;
@@ -192,19 +250,101 @@ function laterCard() {
   return `<div class="lock">${avatar('citra', 46, { dim: true })}<div class="body"><b>Bank Kenari wants to meet you</b>Citra, Head of Collection. Opens when you reach Analyst, ${left} ${left === 1 ? 'request' : 'requests'} from now.<div class="bar"><i style="width:${(ST.closed.length / 8) * 100}%"></i></div></div>${I('lock')}</div>`;
 }
 
+/* ---------- The rest of the office: side requests, in any order ---------- */
+const jobTitle = (m) => m.job[0];
+function officeCard() {
+  const open = SIDE.filter((m) => !isClosed(m));
+  if (!ST.promoted) return `<div class="lock">${pair('hendra', 'wulan', 46)}<div class="body"><b>The rest of the office</b>${SIDE.length} small requests from all over the building. They open after your first week, in any order.</div>${I('lock')}</div>`;
+  const now = sideNow(), first = open.slice(0, 2).map(jobTitle).join(', ');
+  const line = now ? 'In progress: ' + jobTitle(now) : open.length ? first + (open.length > 2 ? ` and ${open.length - 2} more` : '') : 'All done. The whole building knows your name.';
+  const [a, b] = [...new Set((open.length > 1 ? open : SIDE).map((m) => m.lead || m.from))];
+  return `<a class="card" href="#office">${pair(b || 'hendra', a, 46)}<div class="body"><div class="top"><b>${SIDE.length} small requests</b><small>${SIDE.length - open.length} of ${SIDE.length} done</small></div>${open.length ? '<div class="role">Take them in any order</div>' : ''}<p class="pv">${esc(line)}</p></div></a>`;
+}
+/** Two faces, one behind the other, as for a team chat. */
+const pair = (a, b, size) => `<span class="av grp${ST.promoted ? '' : ' dim'}" style="--s:${size}px" aria-hidden="true"><i class="g1">${window.KicauPeople.face(a)}</i><i class="g2">${window.KicauPeople.face(b)}</i></span>`;
+function renderOffice() {
+  UI.person = null;
+  if (celebrate('#office')) return;
+  const now = sideNow(), left = 8 - ST.closed.length, main = nextMain(), all = SIDE.every(isClosed);
+  const job = (m) => {
+    const closed = isClosed(m), who = m.lead || m.from, P = PEOPLE[m.from];
+    const tag = closed ? `<span class="tag ok">${I('check')}Done</span>` : m === now ? '<span class="tag due">In progress</span>' : wasStarted(m) ? '<span class="tag">For later</span>' : '';
+    return `<li><button type="button" class="card job${closed ? ' closed' : ''}" data-side="${esc(m.id)}"${ST.promoted ? '' : ' disabled'}>${avatar(who, 46, { quiet: true })}<span class="body"><span class="top"><b>${esc(m.job[0])}</b><small>${ST.promoted ? 'Due ' + esc(m.due) : I('lock')}</small></span><span class="role">${esc(PEOPLE[who].short)}${P.group ? ', in ' + esc(P.name) : ''}</span><span class="pv">${esc(m.job[1])}</span>${tag ? `<span class="tags">${tag}</span>` : ''}</span></button></li>`;
+  };
+  const waits = main ? ` ${esc(PEOPLE[main.from].short)} is still waiting for your answer.` : '';
+  const lead = all ? `All ${SIDE.length} done. Pak Hendra has printed your name for the door.${waits}` : ST.promoted ? `One ordinary Tuesday, ${SIDE.length} small requests. Take them in any order.${waits}` : `${SIDE.length} small requests from all over the building. They open after your first week, ${left} ${left === 1 ? 'request' : 'requests'} from now.`;
+  app.innerHTML = shell('chats', `<div class="page office">${LAP.matches ? '' : `<a class="backto" href="#desk">${I('back')}Chats</a>`}<h1>The rest of the office</h1><p class="lead">${lead}</p><ul class="jobs">${SIDE.map(job).join('')}</ul></div>`);
+  wireSide();
+  document.querySelectorAll('[data-side]').forEach((b) => { b.onclick = () => openSide(b.dataset.side); });
+  /* Back from a request: the list stands where that one is. */
+  const at = UI.lastSide && $(`[data-side="${UI.lastSide}"]`);
+  UI.lastSide = '';
+  if (at) { at.scrollIntoView({ block: 'center' }); at.focus({ preventScroll: true }); }
+}
+function openSide(id) {
+  const m = byId[id];
+  if (!m || !m.side || !unlocked(m)) return;
+  if (isClosed(m)) UI.look = id; else { UI.look = ''; ST.side = id; ST.hold = null; save(); }
+  if (location.hash === '#chat-' + m.from) renderChat(m.from); else location.hash = '#chat-' + m.from;
+}
+/** Back to the list, with what was typed kept for later. */
+function putAside() { UI.lastSide = ST.side; ST.side = null; save(); location.hash = '#office'; }
+/** The request this colleague is still waiting for after the learner put it aside. */
+const asideFor = (p) => SIDE.find((m) => m.from === p && wasStarted(m) && !isClosed(m) && m.id !== ST.side) || null;
+
+/* ---------- The card behind a face ---------- */
+function openCard(key, team) {
+  const P = PEOPLE[key];
+  if (!P || key === 'me') return;
+  const old = $('.pcard'), from = old ? old.__from : document.activeElement;
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'pcard';
+  el.__key = key;
+  el.__from = from;
+  const closed = LIST.filter((m) => isClosed(m) && (P.group ? m.from === key : (m.lead || PEOPLE[m.from].lead || m.from) === key)).length;
+  const chat = UI.person !== key && threadList().some((r) => r.p === key);
+  const body = P.group
+    ? `<div class="tx"><h2>${esc(P.name)}</h2><p>${P.members.length + 1} people, ${esc(P.org)}</p></div><div class="mem">${P.members.map((k) => `<button type="button" class="row" data-card="${k}">${avatar(k, 42, { quiet: true })}<span class="body"><b>${esc(PEOPLE[k].name)}</b><span class="pv">${esc(roleLine(PEOPLE[k]))}</span></span></button>`).join('')}<div class="row">${avatar('me', 42, { quiet: true })}<span class="body"><b>You</b><span class="pv">${esc(rankOf(ST.closed.length).title)}</span></span></div></div>`
+    : `<img class="pic" src="${window.KicauPeople.picture(key, 'big')}" alt="${esc(P.name + (P.pic ? ' ' + P.pic : ''))}" width="1200" height="800" style="background:${P.bg}"><div class="tx"><h2>${esc(P.name)}</h2><p>${esc(roleLine(P))}</p>${P.about ? `<p class="about">${esc(P.about)}</p>` : ''}${closed ? `<p class="n">${I('check')}${closed} ${closed === 1 ? 'request' : 'requests'} closed for ${esc(P.short)}</p>` : ''}${chat ? `<a class="btn" href="#chat-${key}">${I('chat')}Open the chat</a>` : ''}${team ? `<button type="button" class="btn ghost" data-card="${team}">${I('back')}Everyone in ${esc(PEOPLE[team].name)}</button>` : ''}</div>`;
+  el.innerHTML = `<div class="in${P.group ? '' : ' one'}" role="dialog" aria-modal="true" aria-label="${esc(P.name)}"><div class="rollable">${body}</div><button type="button" class="icb x" aria-label="Close">${I('x')}</button></div>`;
+  const close = () => {
+    el.remove();
+    document.removeEventListener('keydown', key_, true);
+    /* The face that was tapped may be gone: the chat is drawn again for every new message. */
+    const to = from && from.isConnected ? from : $('.whob');
+    if (to) to.focus({ preventScroll: true });
+  };
+  const key_ = (e) => {
+    if (!el.isConnected) { document.removeEventListener('keydown', key_, true); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...el.querySelectorAll('button,a[href]')], i = f.indexOf(document.activeElement), to = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i + 1) % f.length;
+    e.preventDefault(); f[to].focus();
+  };
+  el.onclick = (e) => { if (e.target === el || e.target.closest('.x') || e.target.closest('a')) close(); };
+  document.addEventListener('keydown', key_, true);
+  document.body.append(el);
+  $('.pcard .x').focus({ preventScroll: true });
+}
+
 /* ---------- Home: the desk ---------- */
 function renderHome() {
   UI.person = null;
-  const hello = `<div class="hello"><small>${DAYS[new Date().getDay()]}, ${new Date().getDate()} ${MON[new Date().getMonth()]} · Day ${dayNumber()} at Rasa Kenari</small><h1>${greeting()}, ${esc(ST.name)}.</h1><p>${current() ? `${esc(PEOPLE[current().from].short)} needs you.` : 'Your inbox is clear.'}</p></div>`;
+  /* What opens later, and once it is open, where to find it. Citra stays here until the learner has read her. */
+  const later = ST.promoted
+    ? `${ST.opened.citra ? '' : `<h2 class="sec">New</h2>${laterCard()}`}<h2 class="sec">The rest of the office</h2>${officeCard()}`
+    : `<h2 class="sec">Opens later</h2><div class="stack">${laterCard()}${officeCard()}</div>`;
+  const hello = `<div class="hello"><small>${DAYS[new Date().getDay()]}, ${new Date().getDate()} ${MON[new Date().getMonth()]} · Day ${dayNumber()} at Rasa Kenari</small><h1>${greeting()}, ${esc(ST.name)}.</h1><p>${nextMain() ? `${esc(PEOPLE[nextMain().from].short)} needs you.` : 'Your inbox is clear.'}</p></div>`;
   const notes = ST.closed.map((id) => byId[id].note.fn).join(', ').split(', ').filter(Boolean);
   if (LAP.matches) {
-    app.innerHTML = shell('chats', `<div class="desk">${hello}<div class="grid2"><div>${hero()}<h2 class="sec">Opens later</h2>${laterCard()}</div>
-      <div><h2 class="sec">Needs your reply ${current() ? '<em>1</em>' : ''}</h2>${replyCard()}<h2 class="sec">Your notes</h2>${notes.length ? `<div class="notechips">${notes.map((n) => `<a class="chip" href="#notes">${esc(n)}</a>`).join('')}</div>` : '<div class="empty">Each request you close adds a note here.</div>'}</div></div></div>`);
+    app.innerHTML = shell('chats', `<div class="desk">${hello}<div class="grid2"><div>${hero()}${later}</div>
+      <div><h2 class="sec">Needs your reply ${nextMain() ? '<em>1</em>' : ''}</h2>${replyCard()}<h2 class="sec">Your notes</h2>${notes.length ? `<div class="notechips">${notes.map((n) => `<a class="chip" href="#notes">${esc(n)}</a>`).join('')}</div>` : '<div class="empty">Each request you close adds a note here.</div>'}</div></div></div>`);
   } else {
     app.innerHTML = shell('chats', `<header class="apphd"><span class="logo">${I('bird')}Kicau</span><span class="org">Rasa Kenari</span><span class="sp"></span><a class="icb" href="#you" aria-label="You">${avatar('me', 34)}</a></header>
-      <div class="scroll">${hello}${hero()}<h2 class="sec">Needs your reply ${current() ? '<em>1</em>' : ''}</h2>${replyCard()}
-      <h2 class="sec">All chats</h2><div class="card" style="display:block;padding:4px 0">${threadList().map(rowHTML).join('')}${bankLockRow()}</div>
-      <h2 class="sec">Opens later</h2>${laterCard()}</div>`);
+      <div class="scroll">${hello}${hero()}<h2 class="sec">Needs your reply ${nextMain() ? '<em>1</em>' : ''}</h2>${replyCard()}
+      ${ST.promoted ? later : ''}<h2 class="sec">All chats</h2><div class="card" style="display:block;padding:4px 0">${threadList().map(rowHTML).join('')}${bankLockRow()}</div>
+      ${ST.promoted ? '' : later}</div>`);
   }
   wireSide();
 }
@@ -223,23 +363,31 @@ function renderChat(p) {
   save();
   document.querySelectorAll('.toast').forEach((t) => { if (t.getAttribute('href') === '#chat-' + p) t.remove(); });
   /* After a request closes, its sheet stays up for review until the learner presses Continue. */
-  const held = ST.hold ? LIST.find((x) => x.id === ST.hold && x.from === p) : null;
-  const act = held ? null : activeFor(p);
-  if (act && !MST(act.id).started) UI.dock = 'min';
+  const held = heldFor(p);
+  const act = held ? null : activeFor(p), aside = !held && !act && asideFor(p);
+  const fresh = act && unplayed(act);
+  if (fresh) UI.dock = 'min';
   else if (UI.dock === 'min') UI.dock = 'open';
-  const head =`<header class="chathd">${LAP.matches ? '' : `<a class="icb" href="#desk" aria-label="Back to chats">${I('back')}</a>`}${avatar(p, 40, { on: true })}<div class="who"><b>${esc(P.name)}</b><small class="${UI.busy[p] ? 'live' : ''}" id="whostate">${UI.busy[p] ? 'typing…' : esc(P.role + ', ' + P.org)}</small></div></header>`;
+  const head =`<header class="chathd">${LAP.matches ? '' : `<a class="icb" href="#desk" aria-label="Back to chats">${I('back')}</a>`}<button type="button" class="whob" data-card="${p}" title="${P.group ? 'Who is in this chat?' : 'Who is this?'}">${avatar(p, 40, { on: true, quiet: true })}<span class="who"><b>${esc(P.name)}</b><small class="${UI.busy[p] ? 'live' : ''}" id="whostate">${UI.busy[p] ? 'typing…' : esc(roleLine(P))}</small></span></button>${act && act.side ? '<button type="button" class="btn sm ghost" id="aside" title="Put this one aside and go back to the list">Later</button>' : ''}</header>`;
   const pin = act ? `<button class="pin" id="pin">${I('spark')}<span class="txt"><b>Request ${esc(act.id)}</b> ${esc(strip(act.ask))}</span><span class="tag due">Due ${esc(act.due)}</span></button>` : '';
-  const inner = `<div class="chatwrap"><section class="chatcol">${head}${pin}<div class="wall" id="wall" role="log" aria-label="Messages"></div>${!act && !held && LIST.some((m) => m.from === p) && !LAP.matches ? `<div class="foot" style="padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)"><a class="btn wide" href="${current() ? '#chat-' + current().from : '#desk'}">${current() ? `Next: ${esc(PEOPLE[current().from].short)}` : 'Back to chats'}</a></div>` : ''}</section>${act ? dockHTML(act) : held ? reviewHTML(held) : LAP.matches ? idlePanel(p) : ''}</div>`;
+  const inner = `<div class="chatwrap"><section class="chatcol">${head}${pin}<div class="wall" id="wall" role="log" aria-live="off" aria-label="Messages"></div>${!act && !held && LIST.some((m) => m.from === p) && !LAP.matches ? `<div class="foot" style="padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)">${aside ? `<button type="button" class="btn wide" data-carry="${esc(aside.id)}">Carry on with ${esc(aside.job[0])}</button>` : `<a class="btn wide" href="${nextMain() ? '#chat-' + nextMain().from : '#desk'}">${nextMain() ? `Next: ${esc(PEOPLE[nextMain().from].short)}` : 'Back to chats'}</a>`}</div>` : ''}</section>${act ? dockHTML(act) : held ? reviewHTML(held) : LAP.matches ? idlePanel(p) : ''}</div>`;
   app.innerHTML = shell('chat', inner);
   wireSide();
+  if ($('#aside')) $('#aside').onclick = putAside;
   if ($('#pin')) $('#pin').onclick = (e) => e.currentTarget.classList.toggle('open');
+  document.querySelectorAll('[data-carry]').forEach((b) => { b.onclick = () => openSide(b.dataset.carry); });
   renderWall();
-  if (act) { wireDock(act); if (!LAP.matches) setDock(UI.dock); if (!MST(act.id).started) startMission(act); }
+  /* With several requests in one chat, the wall opens where the one on the sheet begins, not where the newest does. */
+  const on = act || held, cuts = logOf(p).filter((e) => e.k === 'divider');
+  if (on && !fresh && cuts.length && cuts[cuts.length - 1].mission !== on.id) { const d = $(`#wall [data-req="${on.id}"]`); if (d) d.scrollIntoView({ block: 'start' }); }
+  if (act) { wireDock(act); if (!LAP.matches) setDock(UI.dock); if (fresh && !UI.busy[p]) startMission(act); }
   if (held) wireReview(held);
   wireMax();
   mountMini(p);
   fitGrids();
 }
+/** A file name that breaks after an underscore when it has to, never inside ".xlsx". */
+const fileName = (f) => esc(f).replace(/_/g, '_<wbr>');
 /** The line under a file card: how many rows, and the other workbooks it comes with. */
 function fileNote(m) {
   const rows = m.first && m.last ? m.last - m.first + 1 : m.sheetRows ? m.sheetRows - 1 : MS.rows.length;
@@ -248,19 +396,28 @@ function fileNote(m) {
 }
 /** Whether a Continue press is waiting, and where it leads. */
 function continueLabel() {
-  const n = current();
-  if (!n) return LIST.every(isClosed) ? 'Continue' : 'Back to chats';
-  if (ST.promoDue) return 'Continue';
-  const h = ST.hold && LIST.find((x) => x.id === ST.hold);
+  const n = nextMain(), h = ST.hold && byId[ST.hold];
+  if (UI.look) return 'Back to the list';
+  if (ST.promoDue || ST.finaleDue) return 'Continue';
+  if (h && h.side) return 'Back to the list';
+  if (!n) return 'Back to chats';
   return h && n.from === h.from ? 'Continue: next request' : 'Continue to ' + PEOPLE[n.from].short;
+}
+/** The promotion or the graduation, when one is due: on Continue, or when the learner goes to the list instead. */
+function celebrate(then) {
+  if (ST.promoDue) { ST.promoDue = false; ST.hold = null; save(); showPromo(then); return true; }
+  if (ST.finaleDue) { ST.finaleDue = false; ST.finale = true; ST.hold = null; save(); showFinale(then); return true; }
+  return false;
 }
 /** The learner pressed Continue: only now does Kicau move on. */
 function cont() {
+  if (UI.look) { UI.lastSide = UI.look; UI.look = ''; location.hash = '#office'; return; }
+  const was = ST.hold && byId[ST.hold], n = nextMain();
+  if (celebrate()) return;
   ST.hold = null;
   save();
-  const n = current();
-  if (ST.promoDue) { ST.promoDue = false; save(); showPromo(); return; }
-  if (!n) { if (LIST.every(isClosed)) showFinale(); else location.hash = '#desk'; return; }
+  if (was && was.side) { UI.lastSide = was.id; location.hash = '#office'; return; }
+  if (!n) { location.hash = '#desk'; return; }
   if (location.hash === '#chat-' + n.from) renderChat(n.from); else location.hash = '#chat-' + n.from;
 }
 /** The closed request's sheet, read-only, with the formula that solved it and a Continue button. */
@@ -326,14 +483,14 @@ function miniLine(e) {
   else if (e.k === 'pick') t = esc(fmt(e.value) + ' distributors need review');
   else if (e.k === 'nudge') t = `<i>${esc(e.title)}.</i> ${esc(e.plain || '')}`;
   else if (e.k === 'lesson') { const m = LIST.find((x) => x.id === e.mission); t = m && m.lesson ? '<i>Lesson:</i> ' + esc(strip(m.lesson.idea)) : ''; }
-  else if (e.k === 'text' || e.k === 'hint' || e.k === 'sari') t = esc(strip(fill(e.html || '')));
+  else if (e.k === 'text' || e.k === 'hint' || e.k === 'sari') t = (e.vn ? '<i>Voice note.</i> ' : '') + esc(strip(fill(e.html || '')));
   else return '';
   return t ? `<p class="mm${me ? ' me' : ''}"><b>${esc(who)}</b> ${t}</p>` : '';
 }
 function renderMini() {
   const box = $('#minilog');
   if (!box || !UI.person) return;
-  const m = activeFor(UI.person) || (ST.hold ? LIST.find((x) => x.id === ST.hold) : null);
+  const m = heldFor(UI.person) || activeFor(UI.person);
   $('#miniask').innerHTML = m ? `<b>Request ${esc(m.id)}</b> ${esc(strip(m.ask))}` : '';
   box.innerHTML = logOf(UI.person).slice(-12).map(miniLine).join('') + (UI.busy[UI.person] ? `<p class="mm"><span class="typing"><span class="dots"><i></i><i></i><i></i></span></span></p>` : '');
   box.scrollTop = box.scrollHeight;
@@ -351,29 +508,41 @@ function miniNew(e) {
   if (b) b.classList.add('unread');
 }
 function idlePanel(p) {
+  const aside = asideFor(p);
+  if (aside) return `<section class="dock open"><div class="shd"><span class="xl">X</span><span class="nm">${esc(aside.file)}</span></div><div class="page"><div class="empty">You kept "${esc(aside.job[0])}" for later. What you typed is still there.</div><p style="margin-top:12px"><button type="button" class="btn" data-carry="${esc(aside.id)}">Carry on</button></p></div></section>`;
   const last = [...LIST].reverse().find((m) => m.from === p && isClosed(m));
-  if (!last || last.kind !== 'formula') return `<section class="dock open"><div class="shd">${I('bird')}<span class="nm">Nothing open with ${esc(PEOPLE[p].short)}</span></div><div class="page"><div class="empty">${current() ? `${esc(PEOPLE[current().from].name)} has the next request.` : 'All caught up.'}</div>${current() ? `<p style="margin-top:12px"><a class="btn" href="#chat-${current().from}">Open ${esc(PEOPLE[current().from].short)}'s chat</a></p>` : ''}</div></section>`;
+  if (!last || last.kind !== 'formula') return `<section class="dock open"><div class="shd">${I('bird')}<span class="nm">Nothing open with ${esc(PEOPLE[p].short)}</span></div><div class="page"><div class="empty">${nextMain() ? `${esc(PEOPLE[nextMain().from].name)} has the next request.` : 'All caught up.'}</div>${nextMain() ? `<p style="margin-top:12px"><a class="btn" href="#chat-${nextMain().from}">Open ${esc(PEOPLE[nextMain().from].short)}'s chat</a></p>` : ''}</div></section>`;
   return `<section class="dock open"><div class="shd"><span class="xl">X</span><span class="nm">${esc(last.file)}</span><small>· your last answer for ${esc(PEOPLE[p].short)}</small></div><div class="gw">${gridHTML(last, true)}</div>${SHEET_TABS}<div class="fxlabel" style="padding-top:10px">Formula in ${esc(last.answerCell)} <b>${esc(MST(last.id).solved || '')}</b></div></section>`;
 }
 
 /** Messages from someone, one at a time, with a typing bubble between them. */
 async function play(p, entries, gap) {
   UI.busy[p] = true;
+  await introGate;
   for (const e of entries) {
-    if (UI.person === p) { const w = $('#whostate'); if (w) { w.textContent = 'typing…'; w.className = 'live'; } }
-    renderWall(true);
-    await wait(e.who === 'sari' || e.k === 'lesson' || e.k === 'nudge' || e.k === 'hint' ? 500 : Math.min(1500, 450 + strip(e.html || '').length * 12));
+    const by = UI.typer[p] = e.k === 'sys' ? '' : e.who;
+    if (UI.person === p) { const w = $('#whostate'); if (w) { w.textContent = PEOPLE[p].group && by && by !== 'sari' ? PEOPLE[by].short + ' is typing…' : 'typing…'; w.className = 'live'; } renderWall(true); }
+    await wait(e.k === 'sys' ? 250 : e.who === 'sari' || e.k === 'lesson' || e.k === 'nudge' || e.k === 'hint' ? 500 : Math.min(1500, 450 + strip(e.html || '').length * 12));
     e.t = e.t || clock();
     logOf(p).push(e);
     save();
-    if (UI.person === p) miniNew(e);
-    say((e.who && e.who !== 'me' ? PEOPLE[e.who].short + ': ' : '') + (e.html || e.title || ''));
-    renderWall();
+    if (UI.person === p) {
+      miniNew(e);
+      const who = e.who && e.who !== 'me' ? PEOPLE[e.who].short : '';
+      say(e.k === 'file' ? who + ' sent ' + byId[e.mission].file : e.k === 'lesson' ? who + ': ' + byId[e.mission].lesson.idea : (who ? who + ': ' : '') + (e.html || (e.title ? e.title + '. ' + (e.plain || '') : '')));
+      renderWall();
+    }
     await wait(gap || 160);
   }
   UI.busy[p] = false;
-  if (UI.person === p) { const w = $('#whostate'); if (w) { w.textContent = PEOPLE[p].role + ', ' + PEOPLE[p].org; w.className = ''; } }
-  renderWall();
+  if (UI.person === p) { const w = $('#whostate'); if (w) { w.textContent = roleLine(PEOPLE[p]); w.className = ''; } renderWall(); }
+  setTimeout(() => wake(p), 0);
+}
+/** The chat went quiet: a request opened here in the meantime can start now. */
+function wake(p) {
+  if (UI.person !== p || UI.busy[p] || UI.prac || heldFor(p)) return;
+  const m = activeFor(p);
+  if (m && unplayed(m)) renderChat(p);
 }
 async function startMission(m) {
   if (ST.hold) { ST.hold = null; save(); }
@@ -384,30 +553,52 @@ async function startMission(m) {
   markDay();
   logOf(m.from).push({ k: 'divider', mission: m.id });
   save();
-  const lines = m.intro.map((l) => (l === '@file' ? { k: 'file', who: m.from, mission: m.id } : { k: 'text', who: m.from, html: fill(l) }));
-  await play(m.from, lines);
+  /* The chat is open, so its unread mark goes, here and in the count beside Chats. */
+  document.querySelectorAll('.side .row.on').forEach((r) => { r.classList.remove('unread'); const u = r.querySelector('.ub'); if (u) u.remove(); });
+  document.querySelectorAll('.rail .n').forEach((n) => { const k = unreadCount(); if (k) n.textContent = k; else n.remove(); });
+  await play(m.from, m.intro.map((l) => lineEntry(m, l)));
   await play(m.from, [{ k: 'lesson', who: 'sari', mission: m.id, open: true }]);
-  if (!LAP.matches) setDock(m.kind === 'macro' ? 'full' : 'open');
+  if (!LAP.matches && UI.person === m.from && activeFor(m.from) === m) { setDock(m.kind === 'macro' ? 'full' : 'open'); renderWall(); }
+}
+
+/** In a team chat every run of messages carries its writer's face and name. */
+function senderHTML(e, cont) {
+  const chat = UI.person && PEOPLE[UI.person];
+  if (!chat || !chat.group || !e.who || e.who === 'me' || !PEOPLE[e.who]) return { cls: '', html: '' };
+  return { cls: ' tm', html: cont ? '' : `${avatar(e.who, 28, { card: true })}<b class="snd">${esc(PEOPLE[e.who].short)}</b>` };
+}
+/** A voice note: its length, a drawn wave (the same one every time), and what was said, written out. */
+function voiceHTML(e) {
+  let h = 7;
+  for (const c of String(e.html)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const bars = Array.from({ length: 34 }, (_, i) => { h = (h * 1103515245 + 12345) >>> 0; const edge = Math.min(1, Math.min(i + 2, 35 - i) / 6); const v = Math.max(3, Math.round((4 + (h >>> 16) % 15) * edge)); return `<rect x="${i * 4}" y="${(20 - v) / 2}" width="2.2" height="${v}" rx="1.1"/>`; }).join('');
+  return `<span class="vn" role="img" aria-label="Voice note, ${esc(e.vn)}"><span class="mic">${I('mic')}</span><svg viewBox="0 0 136 20" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${bars}</svg><span class="vd">${esc(e.vn)}</span></span><span class="vt">${e.html}</span>`;
 }
 
 function entryHTML(e, i, log) {
   const prev = log[i - 1];
   const m = e.mission ? byId[e.mission] : null;
   switch (e.k) {
-    case 'divider': return `<div class="divider${isClosed(m) ? ' done' : ''}">${I(isClosed(m) ? 'check' : 'spark')}Request ${esc(m.id)} · ${esc(m.title)}</div>`;
+    case 'divider': return `<div class="divider${isClosed(m) ? ' done' : ''}" data-req="${esc(m.id)}">${I(isClosed(m) ? 'check' : 'spark')}Request ${esc(m.id)} · ${esc(m.title)}</div>`;
     case 'text': {
       const me = e.who === 'me';
       const cont = prev && (prev.k === 'text' || prev.k === 'file') && prev.who === e.who;
-      return `<div class="b ${me ? 'me' : 'them'}${cont ? ' cont' : ''}${e.react ? ' has-react' : ''}">${e.html}<div class="t">${esc(e.t)}${me ? I('check2') : ''}</div>${e.react ? `<span class="react">${e.react}<b>1</b></span>` : ''}</div>`;
+      const q = e.re ? /^([^:]{1,24}):\s*([\s\S]*)$/.exec(e.re) : null;
+      const quote = e.re ? `<span class="qt">${q ? `<b>${esc(strip(q[1]))}</b>${esc(strip(q[2]))}` : esc(strip(e.re))}</span>` : '';
+      const text = e.vn ? voiceHTML(e) : e.gone ? `<span class="gone">${esc(e.html)}</span>` : String(e.html).replace('{name}', esc(ST.name));
+      return `<div class="b ${me ? 'me' : 'them'}${cont ? ' cont' : ''}${e.react ? ' has-react' : ''}${senderHTML(e, cont).cls}">${senderHTML(e, cont).html}${e.fwd ? `<small class="fw">${I('fwd')}Forwarded</small>` : ''}${quote}${text}<div class="t">${esc(e.t)}${me ? I('check2') : ''}</div>${e.react ? `<span class="react">${I('thumb')}<b>1</b></span>` : ''}</div>`;
     }
+    case 'sys': return `<span class="sysl">${e.html}</span>`;
     case 'file': {
       const macro = m.kind === 'macro';
-      return `<div class="b them cont"><button class="file" data-opendock>${`<span class="xl${macro ? ' m' : ''}">X</span>`}<span><b>${esc(m.file)}</b><small>${macro ? '6 distributors, 1 macro' : fileNote(m)}</small></span><span class="open">Open</span></button><div class="t">${esc(e.t)}</div></div>`;
+      const cont = prev && (prev.k === 'text' || prev.k === 'file') && prev.who === e.who;
+      const snd = senderHTML(e, cont);
+      return `<div class="b them${cont || !snd.html ? ' cont' : ''}${snd.cls}">${snd.html}<button class="file" data-opendock>${`<span class="xl${macro ? ' m' : ''}">X</span>`}<span><b>${fileName(m.file)}</b><small>${macro ? '6 distributors, 1 macro' : fileNote(m)}</small></span><span class="open">Open</span></button><div class="t">${esc(e.t)}</div></div>`;
     }
     case 'lesson': {
       const L = m.lesson;
       const ex = L.ex ? `<ol>${L.ex.map(([c, n]) => `<li><code>${esc(c)}</code><span>${esc(n)}</span></li>`).join('')}</ol><p class="exres" data-exres="${m.id}">Working out its result…</p>` : '';
-      return `<div class="mentor lesson">${avatar('sari', 34)}<div class="body"><small>Mbak Sari · ${isClosed(m) ? 'what you used' : 'before you start'}</small><p class="idea">${esc(L.idea)}</p>${L.teach}<details${e.open && !isClosed(m) ? ' open' : ''} class="more"><summary>${L.ex ? 'The example, line by line' : 'Where you have seen this'}</summary>${ex}${L.bridge ? `<p class="bridge"><b>From your ledger days:</b> ${esc(L.bridge)}</p>` : ''}</details></div></div>`;
+      return `<div class="mentor lesson">${avatar('sari', 34, { card: true })}<div class="body"><small>Mbak Sari · ${isClosed(m) ? 'what you used' : 'before you start'}</small><p class="idea">${esc(L.idea)}</p>${L.teach}<details${e.open && !isClosed(m) ? ' open' : ''} class="more"><summary>${L.ex ? 'The example, line by line' : 'Where you have seen this'}</summary>${ex}${L.bridge ? `<p class="bridge"><b>In real life:</b> ${esc(L.bridge)}</p>` : ''}</details></div></div>`;
     }
     case 'answer': {
       let rows = '';
@@ -417,15 +608,14 @@ function entryHTML(e, i, log) {
       }
       return `<div class="b me"><span class="code">${esc(e.formula)}</span><div class="ans"><div class="rh${m.spill ? ' col' : ''}"><span>${m.spill ? 'Spills from ' + esc(m.spill.anchor) : m.fill ? esc(m.fill.col + m.fill.first + ':' + m.fill.col + m.fill.last) + ', ' + (e.rows || '') + ' rows' : esc(m.answerCell || 'Answer')}${e.ok && m.id === '1.6' ? ', ' + esc(MS.target) : ''}</span><b${m.spill ? ' class="sum"' : ''}>${esc(fmt(e.value))}</b></div>${rows}</div><div class="t">${esc(e.t)}${I('check2')}</div></div>`;
     }
-    case 'upload': return `<div class="b me"><div class="file" style="margin:0"><span class="xl">X</span><span><b>${esc(e.name)}</b><small>${esc(e.summary)}</small></span></div><div class="t">${esc(e.t)}${I('check2')}</div></div>`;
+    case 'upload': return `<div class="b me"><div class="file" style="margin:0"><span class="xl">X</span><span><b>${fileName(e.name)}</b><small>${esc(e.summary)}</small></span></div><div class="t">${esc(e.t)}${I('check2')}</div></div>`;
     case 'built': return `<div class="b me"><span class="code">${esc(e.text)}</span>${e.html ? `<div class="ans bans">${e.html}</div>` : ''}<div class="t">${esc(e.t)}${I('check2')}</div></div>`;
     case 'pick': return `<div class="b me"><b>${esc(fmt(e.value))}</b> distributors need review.<div class="t">${esc(e.t)}${I('check2')}</div></div>`;
-    case 'nudge': return `<div class="mentor warn">${avatar('sari', 34)}<div class="body"><small>Mbak Sari${e.pre ? ' · before you send' : ''}</small><p><b>${esc(e.title)}</b></p><p>${esc(e.plain)}</p>${e.fix ? `<div class="acts"><button class="btn sm" data-fix="${esc(e.fix.formula)}">${esc(e.fix.label)}</button></div>` : ''}</div></div>`;
-    case 'hint': return `<div class="mentor">${avatar('sari', 34)}<div class="body"><small>${I('coffee')} Coffee with Mbak Sari${e.n ? ' · number ' + e.n + ' today' : ''}</small><p>${e.html}</p></div></div>`;
-    case 'sari': return `<div class="mentor">${avatar('sari', 34)}<div class="body"><small>Mbak Sari</small><p>${e.html}</p></div></div>`;
+    case 'nudge': return `<div class="mentor warn">${avatar('sari', 34, { card: true })}<div class="body"><small>Mbak Sari${e.pre ? ' · before you send' : ''}</small><p><b>${esc(e.title)}</b></p><p>${esc(e.plain)}</p>${e.fix && (!e.mission || (activeFor(UI.person) || {}).id === e.mission) ? `<div class="acts"><button class="btn sm" data-fix="${esc(e.fix.formula)}">${esc(e.fix.label)}</button></div>` : ''}</div></div>`;
+    case 'hint': return `<div class="mentor">${avatar('sari', 34, { card: true })}<div class="body"><small>${I('coffee')} Coffee with Mbak Sari${e.n ? ' · number ' + e.n + ' today' : ''}</small><p>${e.html}</p></div></div>`;
+    case 'sari': return `<div class="mentor">${avatar('sari', 34, { card: true })}<div class="body"><small>Mbak Sari</small><p>${e.html}</p></div></div>`;
     case 'choices': {
-      const done = log.some((x) => x.k === 'pick' && x.mission === e.mission && x.ok);
-      if (done) return '';
+      if (isClosed(m) || MST(m.id).right) return '';
       return `<div class="choices">${m.choices.map((n) => `<button class="btn sm" data-pick="${n}">${n} need review</button>`).join('')}</div>`;
     }
     case 'closed': return closedHTML(e, m);
@@ -463,9 +653,14 @@ function renderWall(typing) {
   if (!w || !UI.person) return;
   const log = logOf(UI.person);
   const head = !log.length && !UI.busy[UI.person] ? `<span class="day">${esc(PEOPLE[UI.person].short)} has not written yet</span>` : `<span class="day">${DAYS[new Date().getDay()]}</span>`;
-  w.innerHTML = head + log.map((e, i) => entryHTML(e, i, log)).join('') + ((typing || UI.busy[UI.person]) ? `<div class="b them typingb" aria-label="typing"><span class="typing"><span class="dots"><i></i><i></i><i></i></span></span></div>` : '');
+  /* Only a new message moves in. The ones already there stay still when the wall is drawn again. */
+  const from = UI.drawn && UI.drawn.p === UI.person && UI.drawn.n <= log.length ? UI.drawn.n : log.length;
+  UI.drawn = { p: UI.person, n: log.length };
+  w.innerHTML = head + log.map((e, i) => (i >= from ? entryHTML(e, i, log).replace('class="b ', 'class="b in ') : entryHTML(e, i, log))).join('') + ((typing || UI.busy[UI.person]) ? `<div class="b them typingb${PEOPLE[UI.person].group && UI.typer[UI.person] && UI.typer[UI.person] !== 'sari' ? ' tm' : ''}" aria-label="typing">${PEOPLE[UI.person].group && UI.typer[UI.person] && UI.typer[UI.person] !== 'sari' ? avatar(UI.typer[UI.person], 28) : ''}<span class="typing"><span class="dots"><i></i><i></i><i></i></span></span></div>` : '');
   w.querySelectorAll('[data-exres]').forEach(paintExample);
-  w.scrollTop = w.scrollHeight;
+  /* A new lesson is taller than the chat: stop where it starts, with the last messages still in view above it. */
+  const last = log[log.length - 1], cards = w.querySelectorAll('.lesson'), card = last && last.k === 'lesson' && cards[cards.length - 1];
+  w.scrollTop = card ? w.scrollTop + card.getBoundingClientRect().top - w.getBoundingClientRect().top - w.clientHeight * 0.45 : w.scrollHeight;
   w.querySelectorAll('[data-opendock]').forEach((b) => { b.onclick = () => { setDock(LAP.matches ? 'open' : 'open'); const g = $('#gw'); if (g) g.scrollTop = 0; }; });
   w.querySelectorAll('[data-fix]').forEach((b) => { b.onclick = () => { setFormula(b.dataset.fix); }; });
   w.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => pick(+b.dataset.pick); });
@@ -499,6 +694,9 @@ function gridHTML(m, solved) {
       let v = c[ref], cls = '';
       if (r === (m.headRow || 4)) cls = 'hd';
       else if (r < (m.headRow || 4) && col === 'A') cls = 'lb';
+      else if (typeof v === 'number' && ((r >= m.first && (m.timeCols || []).includes(col)) || (m.timeCells || []).includes(ref))) { cls = 'n'; v = timeText(v); }
+      else if (typeof v === 'number' && (m.pctCells || []).includes(ref)) { cls = 'n'; v = pctText(v); }
+      else if (v === undefined) v = '';
       else if (r >= m.first && num.includes(col)) { cls = 'n'; v = fmt(v); }
       else if (r >= m.first && dates.includes(col)) v = dateText(v);
       else if ((m.dateCells || []).includes(ref) && typeof v === 'number') v = dateText(v);
@@ -831,7 +1029,8 @@ function replyFor(m, v) {
   if (v.code === 'technique') return (m.requires[0] || {}).reply;
   if (v.code === 'frozen') return m.replies.frozen;
   if (v.code === 'typed') return m.replies.typed;
-  return 'Hmm, {value} does not match my numbers 🤔 Can you check which column and which rows you used?';
+  /* A wrong number nobody expected: each colleague says so in their own way. */
+  return PEOPLE[leadOf(m)].off || 'I get a different number than {value}. Which column and which rows did you use?';
 }
 async function send() {
   const m = current();
@@ -840,7 +1039,7 @@ async function send() {
   if (!ENG.api) {
     const e = $('#engmsg');
     if (ENG.failed) { if (e) { e.hidden = false; } return; }
-    UI.pendingSend = true;
+    UI.pendingSend = m.id;
     if (e) { e.hidden = false; e.textContent = 'Warming up the practice sheet. Your answer goes as soon as it is ready.'; }
     return;
   }
@@ -849,7 +1048,7 @@ async function send() {
   window.__lastVerdict = Object.assign({ mid: m.id }, v);
   const st = MST(m.id);
   if (v.state === 'empty' || v.state === 'error') {
-    await play(m.from, [{ k: 'nudge', who: 'sari', pre: true, title: v.title, plain: v.plain, fix: v.fix }]);
+    await play(m.from, [{ k: 'nudge', who: 'sari', pre: true, mission: m.id, title: v.title, plain: v.plain, fix: v.fix }]);
     return;
   }
   st.attempts++;
@@ -872,30 +1071,63 @@ async function send() {
   const vals = { value: esc(colVals ? fmtAns(m, colVals[0]) : fmtAns(m, shown)) };
   if (v.state === 'pass') {
     st.solved = formula;
-    const lines = m.replies.pass.map((l, i, a) => ({ k: 'text', who: m.from, html: fill(l, vals), react: i === a.length - 1 ? (m.from === 'bayu' ? '🚚👍' : '🙏🎉') : '' }));
-    await play(m.from, lines);
-    await closeMission(m);
+    await passed(m, vals);
   } else {
-    await play(m.from, [{ k: 'text', who: m.from, html: fill(replyFor(m, v), vals) }, { k: 'nudge', who: 'sari', title: v.title, plain: v.plain }]);
+    await play(m.from, [lineEntry(m, replyFor(m, v), vals), { k: 'nudge', who: 'sari', title: v.title, plain: v.plain }]);
   }
 }
-async function closeMission(m) {
+/** A right answer: it is noted first, so closing the page during the thank-you does not lose it. */
+async function passed(m, extra) {
+  MST(m.id).right = true;
+  save();
+  await play(m.from, passLines(m, extra));
+  closeRequest(m);
+  /* The finished sheet stays up with the formula. Nothing moves on until the learner presses Continue. */
+  if (UI.person === m.from) renderChat(m.from);
+  else if (!UI.person && !UI.prac && /^#?(desk|office|career)?$/.test(location.hash) && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName)) render();
+  if (m.after) {
+    UI.busy[m.from] = true;
+    if (UI.person === m.from) { UI.typer[m.from] = 'sari'; }
+    await wait(900);
+    await play(m.from, [{ k: 'sari', who: 'sari', html: esc(m.after) }]);
+  }
+}
+/** Close a request in the saved progress: the count, the card in the chat, a promotion or the graduation when it is time. */
+function closeRequest(m) {
   const st = MST(m.id);
-  if (!isClosed(m)) ST.closed.push(m.id);
+  if (isClosed(m)) return;
+  ST.closed.push(m.id);
+  if (ST.side === m.id) ST.side = null;
   markDay();
   const promotedNow = ST.closed.length >= 8 && !ST.promoted;
   if (promotedNow) {
     ST.promoted = true;
-    ST.logs.citra = [{ k: 'text', who: 'citra', html: 'Halo {name}! Citra, Head of Collection at Bank Kenari 👋', t: clock() }, { k: 'text', who: 'citra', html: 'Bu Lestari told me you read macros now. Selamat on Analyst!', t: clock() }, { k: 'text', who: 'citra', html: 'Our collection files start in Chapter 2. I will send the first one soon 😉', t: clock() }];
-    ST.logs.dimas = [{ k: 'text', who: 'dimas', html: 'Selamat, Analyst! Dimas here, Portfolio Analyst at the bank.', t: clock() }, { k: 'text', who: 'dimas', html: 'In Chapter 2 we join Rasa Kenari\'s sales with our loan book. That is the early-warning report everyone talks about.', t: clock() }];
+    ST.logs.citra = [{ k: 'text', who: 'citra', html: 'Halo ' + esc(ST.name) + ', Citra from Bank Kenari. We lend to most of the distributors you have been adding up all week.', t: clock() }, { k: 'text', who: 'citra', html: 'Bu Lestari tells me you read a macro before you ran it. I like people who do that.', t: clock() }, { k: 'text', who: 'citra', html: 'I have a collection list for you. Finish your lunch first.', t: clock() }];
+    ST.logs.dimas = [{ k: 'text', who: 'dimas', html: 'Congrats on Analyst. Dimas here, I look after the loan portfolio.', t: clock() }, { k: 'text', who: 'dimas', html: 'Your sales and our loans are about the same fourteen distributors. As far as I know, nobody has ever put the two side by side. You see where this is going.', t: clock() }];
   }
   if (promotedNow) ST.promoDue = true;
+  /* Those who had finished before the list existed graduate with the last request in it. */
+  if (!ST.finale && MAIN.every(isClosed) && (!m.side || SIDE.every(isClosed))) ST.finaleDue = true;
   ST.hold = m.id;
   logOf(m.from).push({ k: 'closed', mission: m.id, n: ST.closed.length, coffees: st.coffees, attempts: st.attempts, at: Date.now(), t: clock() });
   save();
-  /* The finished sheet stays up with the formula. Nothing moves on until the learner presses Continue. */
-  if (UI.person === m.from) renderChat(m.from); else renderWall();
-  if (m.after) { await wait(900); await play(m.from, [{ k: 'sari', who: 'sari', html: esc(m.after) }]); }
+}
+/** After a reload: a right answer whose thank-you was cut off is closed now, and a request that was still being written is written again. */
+function recover() {
+  for (const m of LIST) {
+    const log = ST.logs[m.from] || [];
+    if (!isClosed(m) && ((ST.missions[m.id] || {}).right || log.some((e) => e.mission === m.id && e.ok === true))) {
+      closeRequest(m);
+      if (m.after) log.push({ k: 'sari', who: 'sari', html: esc(m.after), t: clock() });
+    }
+  }
+  for (const log of Object.values(ST.logs)) {
+    let i = log.length - 1;
+    while (i >= 0 && log[i].k !== 'divider') i--;
+    const m = i >= 0 && byId[log[i].mission];
+    if (m && !isClosed(m) && !log.slice(i).some((e) => e.k === 'lesson')) { log.length = i; MST(m.id).started = false; }
+  }
+  save();
 }
 async function coffee() {
   const m = current();
@@ -909,7 +1141,7 @@ async function coffee() {
   save();
   const btn = $('#coffee');
   if (btn) { const l = coffeesLeft(); btn.querySelector('i').textContent = l; btn.classList.toggle('out', !l); }
-  const extra = left ? '' : 'That is coffee number ' + ST.coffee.used + ' today, I will need a nap 😴 ';
+  const extra = left ? '' : 'That is coffee number ' + ST.coffee.used + ' today, so forgive me if I yawn. ';
   await play(m.from, [{ k: 'hint', who: 'sari', html: extra + esc(m.hints[i]), n: ST.coffee.used }]);
 }
 
@@ -993,7 +1225,7 @@ function wireMacro(m) {
   const ask = async () => {
     const log = logOf(m.from);
     if (log.some((e) => e.k === 'choices' && e.mission === m.id)) return;
-    await play(m.from, [{ k: 'text', who: m.from, html: 'So? How many need review? 👀' }, { k: 'choices', mission: m.id }]);
+    await play(m.from, [{ k: 'text', who: leadOf(m), html: 'So, how many do I have to call this week?' }, { k: 'choices', mission: m.id }]);
   };
   $('#mstep').onclick = () => { MAC.step(); draw(); };
   $('#mend').onclick = () => { MAC.runToEnd(); draw(); };
@@ -1015,10 +1247,9 @@ async function pick(n) {
   save();
   renderWall();
   if (ok) {
-    await play(m.from, m.replies.pass.map((l, i, a) => ({ k: 'text', who: m.from, html: fill(l, { value: n }), react: i === a.length - 1 ? '🙏🎉' : '' })));
-    await closeMission(m);
+    await passed(m, { value: n });
   } else {
-    await play(m.from, [{ k: 'text', who: m.from, html: fill(m.replies.wrong) }, { k: 'sari', who: 'sari', html: 'Run it to the end, then look at <b>F1</b>. The macro writes its count there.' }]);
+    await play(m.from, [lineEntry(m, m.replies.wrong), { k: 'sari', who: 'sari', html: 'Run it to the end, then look at <b>F1</b>. The macro writes its count there.' }]);
   }
 }
 
@@ -1034,24 +1265,25 @@ function loadExcel() {
    One tap copies a message for Claude or any AI: the task, the cell to answer in, every open sheet as a table, the
    formula so far and Kicau's last verdict. It asks the AI to coach, not to hand over the answer. */
 const aiButton = () => `<button class="icb ai" id="cpai" type="button" aria-label="Copy for AI" title="Copy for AI: the task, the sheet and your formula">${I('spark')}<span>Copy for AI</span></button>`;
-function sheetAsTable(cells, cols, last, dateCols, first, dateCells) {
+function sheetAsTable(cells, cols, last, dateCols, first, dateCells, times) {
+  const isTime = (c, r) => !!times && ((r >= first && (times.cols || []).includes(c)) || (times.cells || []).includes(c + r));
   const lines = [['', ...cols].join('\t')];
   const asDate = (serial) => dateText(serial) + ' ' + new Date(Date.UTC(1899, 11, 30) + serial * 864e5).getUTCFullYear();
   for (let r = 1; r <= last; r++) {
-    const row = cols.map((c) => { let v = cells[c + r]; if (v === undefined) return ''; if (typeof v === 'number' && ((r >= first && (dateCols || []).includes(c)) || (dateCells || []).includes(c + r))) v = asDate(v); return String(v); });
+    const row = cols.map((c) => { let v = cells[c + r]; if (v === undefined) return ''; if (typeof v === 'number' && isTime(c, r)) v = timeText(v); else if (typeof v === 'number' && ((r >= first && (dateCols || []).includes(c)) || (dateCells || []).includes(c + r))) v = asDate(v); return String(v); });
     if (row.some((x) => x !== '')) lines.push([r, ...row].join('\t'));
   }
   return lines.join('\n');
 }
 function aiText(m) {
   const plain = (h) => String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*<p>/gi, '\n').replace(/<\/?[a-z][^>]*>/gi, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
-  const task = m.practice ? plain(m.statement) : [plain(fill((m.intro || []).filter((l) => l !== '@file').join(' '))), 'In short: ' + plain(m.ask)].join('\n');
+  const task = m.practice ? plain(m.statement) : [(m.intro || []).filter((l) => l !== '@file' && !(typeof l === 'object' && (l.sys || l.gone))).map((l) => linePlain(m, l)).join('\n'), 'In short: ' + plain(m.ask)].join('\n');
   const where = m.spill ? `Type one formula in ${m.answerCell}; it spills.` : m.fill ? `Type the formula in ${m.answerCell} and fill it down to ${m.fill.col}${m.fill.last}.` : `The answer goes in ${m.answerCell}.`;
   const parts = [`I am learning Excel on Kenari Excel Lab (Microsoft 365). Please coach me: explain the idea and point out my mistake, but do not give me the full formula unless I ask for it.`, '', `Task${m.practice ? ' (practice problem ' + m.n + ', ' + m.difficulty + ')' : ' (request ' + m.id + ')'}:`, task, where, ''];
   for (const b of booksOf(m)) for (const sh of b.sheets) {
     const cells = sh.main ? m.cells : sheetCells(m, b.file, sh.name);
     const cols = sh.main ? (m.cols || COLS) : sh.cols;
-    parts.push(`Workbook ${b.file}, sheet ${sh.name}${sh.main ? ' (the answer goes here)' : ''}:`, sheetAsTable(cells, cols, sh.main ? m.last : sh.last, sh.main ? (m.dateCols || ['A']) : sh.dateCols, sh.main ? m.first : sh.first, sh.main ? m.dateCells : sh.dateCells), '');
+    parts.push(`Workbook ${b.file}, sheet ${sh.name}${sh.main ? ' (the answer goes here)' : ''}:`, sheetAsTable(cells, cols, sh.main ? m.last : sh.last, sh.main ? (m.dateCols || ['A']) : sh.dateCols, sh.main ? m.first : sh.first, sh.main ? m.dateCells : sh.dateCells, sh.main ? { cols: m.timeCols, cells: m.timeCells } : null), '');
   }
   const f = ($('#fx') || {}).value || '';
   parts.push(`My formula so far: ${f && f !== '=' ? f : '(nothing yet)'}`);
@@ -1084,6 +1316,8 @@ function fillWorksheet(ws, cells, o) {
     const row = +ref.replace(/\D/g, ''), col = ref.replace(/\d/g, '');
     if (((row >= o.first && o.dates.includes(col)) || (o.dateCells || []).includes(ref)) && typeof v === 'number') { cell.value = new Date(Date.UTC(1899, 11, 30) + v * 864e5); cell.numFmt = 'dd mmm'; }
     else cell.value = v;
+    if (typeof v === 'number' && ((row >= o.first && (o.timeCols || []).includes(col)) || (o.timeCells || []).includes(ref))) cell.numFmt = 'hh:mm';
+    if (typeof v === 'number' && (o.pctCells || []).includes(ref)) cell.numFmt = '0%';
     if (row === (o.head || 4)) cell.font = { bold: true };
     if (row < (o.head || 4) && col === 'A') cell.font = { bold: true };
     if (typeof v === 'number' && v >= 1000) cell.numFmt = '#,##0';
@@ -1097,13 +1331,13 @@ async function buildXlsx(m) {
   const wb = new X.Workbook();
   wb.creator = 'Kicau, Kenari Excel Lab';
   const ws = wb.addWorksheet(m.sheetName || 'Sheet1');
-  fillWorksheet(ws, m.cells, { first: m.first, head: m.headRow, dates: m.dateCols || ['A'], dateCells: m.dateCells, cols: m.cols || COLS });
+  fillWorksheet(ws, m.cells, { first: m.first, head: m.headRow, dates: m.dateCols || ['A'], dateCells: m.dateCells, timeCols: m.timeCols, timeCells: m.timeCells, pctCells: m.pctCells, cols: m.cols || COLS });
   const isReport = BUILDERS.includes(m.kind) || m.pivotCheck || m.gpd;
   if (!isReport) for (const ref of fillRefs(m)) ws.getCell(ref).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF3B0' } };
   /* The other sheets of the same workbook come along. */
   for (const b of booksOf(m)) if (b.file === m.file) for (const sh of b.sheets) if (!sh.main) fillWorksheet(wb.addWorksheet(sh.name), sheetCells(m, b.file, sh.name), { first: sh.first, dates: sh.dateCols || [], cols: sh.cols });
   const req = wb.addWorksheet('Request');
-  req.getCell('A1').value = PEOPLE[m.from].name + ', ' + PEOPLE[m.from].role;
+  req.getCell('A1').value = PEOPLE[leadOf(m)].name + ', ' + PEOPLE[leadOf(m)].role;
   req.getCell('A2').value = strip(m.ask);
   req.getCell('A3').value = m.xstep ? strip(m.xstep) + '.' : isReport ? 'Build it in Excel from the data on ' + (m.sheetName || 'Sheet1') + '.' : m.spill ? 'Type one formula in ' + m.answerCell + ' and let it spill.' : m.fill ? 'Type the formula in ' + m.answerCell + ', then copy it down to ' + m.fill.col + m.fill.last + '.' : 'Type the formula in ' + m.answerCell + '.';
   if (m.books && m.books.length > 1) req.getCell('A4').value = 'Open these workbooks too, with their names unchanged: ' + m.books.slice(1).map((b) => b.file).join(', ') + '. Then click into them while you type, and Excel writes the links.';
@@ -1187,16 +1421,15 @@ async function checkUpload(m, buf, name) {
   if (ok) {
     st.solved = m.solution;
     st.shownVals = want; st.shownOk = true;
-    await play(m.from, m.replies.pass.map((l, i, a) => ({ k: 'text', who: m.from, html: fill(l), react: i === a.length - 1 ? '🙏🎉' : '' })));
-    await closeMission(m);
+    await passed(m);
     return;
   }
   const row = !m.fill && !m.spill ? 4 : m.spill ? +m.spill.anchor.slice(1) + Math.floor(Math.max(0, wrongRow) / m.spill.cols) : m.fill.first + Math.max(0, wrongRow);
-  const reply = readErr ? 'Hmm, I cannot open that file 🤔 Is it the .xlsx you downloaded, saved as Excel Workbook?'
+  const reply = readErr ? 'I cannot open that file. Is it the .xlsx you downloaded, saved as Excel Workbook?'
     : formulas < needF && wrongRow < 0 ? m.replies.typed
     : m.rowReply ? fill(m.rowReply, { row, got: esc(fmt(got[wrongRow] == null ? 'nothing' : got[wrongRow])), want: esc(fmt(want[wrongRow])), key: esc(m.cells[(m.keyCol || 'B') + row]) })
     : `Row ${row} says ${esc(fmt(got[wrongRow] === undefined || got[wrongRow] === null ? 'nothing' : got[wrongRow]))}, but ${esc(m.cells['B' + row])} is ${m.cells['F' + row]} days late, so our rule gives ${esc(fmt(want[wrongRow]))}.`;
-  await play(m.from, [{ k: 'text', who: m.from, html: reply }, { k: 'sari', who: 'sari', html: readErr ? 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' : m.valuesOnly ? 'Click the <b>' + esc(m.sheetName || 'Sheet1') + '</b> tab, then run the macro again so column ' + esc(m.fill.col) + ' is filled in. Save, and upload again.' : 'Fix it in Excel, save, and upload again. Your formula should start in <b>' + m.answerCell + '</b>' + (m.spill ? '.' : ' and be copied down with the fill handle.') }]);
+  await play(m.from, [{ k: 'text', who: leadOf(m), html: reply }, { k: 'sari', who: 'sari', html: readErr ? 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' : m.valuesOnly ? 'Click the <b>' + esc(m.sheetName || 'Sheet1') + '</b> tab, then run the macro again so column ' + esc(m.fill.col) + ' is filled in. Save, and upload again.' : 'Fix it in Excel, save, and upload again. Your formula should start in <b>' + m.answerCell + '</b>' + (m.spill ? '.' : ' and be copied down with the fill handle.') }]);
 }
 /** A real PivotTable: Excel saves its visible cells like any others, so find each distributor and the total beside it. */
 async function checkPivotUpload(m, buf, name) {
@@ -1240,12 +1473,11 @@ async function checkPivotUpload(m, buf, name) {
   renderWall();
   if (!readErr && !missing.length && !stray) {
     MST(m.id).solved = 'PivotTable';
-    await play(m.from, m.replies.pass.map((l, i, a) => ({ k: 'text', who: m.from, html: fill(l), react: i === a.length - 1 ? '🙏🎉' : '' })));
-    await closeMission(m);
+    await passed(m);
     return;
   }
-  const reply = readErr ? 'Hmm, I cannot open that file 🤔 Is it saved as Excel Workbook (.xlsx)?' : (unfiltered || stray) && m.pivotAll ? fill(m.pivotAll) : fill(m.pivotMiss || 'I cannot find the right total for <b>{miss}</b> 🤔 Is Net summed, and Distributor in Rows?', { miss: esc(missing[0]) });
-  await play(m.from, [{ k: 'text', who: m.from, html: reply }, { k: 'sari', who: 'sari', html: readErr ? 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' : fill(m.pivotHint || 'In the PivotTable field list, tick <b>Distributor</b> (it goes to Rows) and <b>Net</b> (it goes to Values as Sum). Save, then upload again.') }]);
+  const reply = readErr ? 'I cannot open that file. Is it saved as Excel Workbook (.xlsx)?' : (unfiltered || stray) && m.pivotAll ? fill(m.pivotAll) : fill(m.pivotMiss || 'I cannot find the right total for <b>{miss}</b>. Is Net summed, and Distributor in Rows?', { miss: esc(missing[0]) });
+  await play(m.from, [{ k: 'text', who: leadOf(m), html: reply }, { k: 'sari', who: 'sari', html: readErr ? 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' : fill(m.pivotHint || 'In the PivotTable field list, tick <b>Distributor</b> (it goes to Rows) and <b>Net</b> (it goes to Values as Sum). Save, then upload again.') }]);
 }
 /** GETPIVOTDATA: some cell holds a GETPIVOTDATA formula whose saved result is the number asked for. */
 async function checkGpdUpload(m, buf, name) {
@@ -1275,16 +1507,20 @@ async function checkGpdUpload(m, buf, name) {
   renderWall();
   if (!readErr && found === 'pass') {
     MST(m.id).solved = 'GETPIVOTDATA';
-    await play(m.from, m.replies.pass.map((l, i, a) => ({ k: 'text', who: m.from, html: fill(l), react: i === a.length - 1 ? '🙏🎉' : '' })));
-    await closeMission(m);
+    await passed(m);
     return;
   }
-  const say = readErr ? { reply: 'Hmm, I cannot open that file 🤔 Is it saved as Excel Workbook (.xlsx)?', hint: 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' } : g[found];
-  await play(m.from, [{ k: 'text', who: m.from, html: fill(say.reply) }, { k: 'sari', who: 'sari', html: fill(say.hint) }]);
+  const say = readErr ? { reply: 'I cannot open that file. Is it saved as Excel Workbook (.xlsx)?', hint: 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' } : g[found];
+  await play(m.from, [{ k: 'text', who: leadOf(m), html: fill(say.reply) }, { k: 'sari', who: 'sari', html: fill(say.hint) }]);
 }
 function wireExcel(m) {
   $('#xdl').onclick = () => downloadXlsx(m);
-  $('#xup').onchange = async (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; await checkUpload(m, await f.arrayBuffer(), f.name); e.target.value = ''; };
+  $('#xup').onchange = async (e) => {
+    const inp = e.target, f = inp.files && inp.files[0];
+    if (!f || UI.reading) return;
+    UI.reading = true;
+    try { await checkUpload(m, await f.arrayBuffer(), f.name); } finally { UI.reading = false; inp.value = ''; }
+  };
   $('#grab').onclick = () => setDock(UI.dock === 'full' ? 'open' : 'full');
 }
 
@@ -1336,7 +1572,7 @@ const fullCode = (m, line) => m.code.map((l) => (l.trim() === '___' ? l.replace(
     asked: what each InputBox was answered (m.inputs, typed by the colleague). stopped: the run-time error that ended it early;
     excel is that error in Excel's own words, why is Kicau's explanation. error: Kicau could not run the line at all. */
 function runMacro(m, line, inputs) {
-  try { const mac = VBA.create(fullCode(m, line), JSON.parse(JSON.stringify(m.sheet)), { inputs: inputs || m.inputs || [], who: PEOPLE[m.from].short }); const st = mac.runToEnd();
+  try { const mac = VBA.create(fullCode(m, line), JSON.parse(JSON.stringify(m.sheet)), { inputs: inputs || m.inputs || [], who: PEOPLE[leadOf(m)].short }); const st = mac.runToEnd();
     /* st.vba is VBA's own error number. Without one, the demo itself gave up: that is never Excel's doing. */
     if (st.error && !st.vba) return { error: st.error };
     return { sheet: st.sheet, fill: st.fill, msgs: st.msgs, asked: st.asked, stopped: st.error || '', excel: st.vba ? "Run-time error '" + st.vba + "': " + st.vbaDesc : '', why: st.vbaMore || '' }; }
@@ -1366,7 +1602,7 @@ function vbaFixHTML(m) {
 function macroSumHTML(m, res) {
   if (!res) return '';
   const typed = (res.asked || []).map((a) => (a.answer === '' ? 'nothing (Cancel)' : a.answer));
-  return (typed.length ? `<p class="bsum">InputBox: ${esc(PEOPLE[m.from].short)} typed ${esc(typed.join(', '))}</p>` : '')
+  return (typed.length ? `<p class="bsum">InputBox: ${esc(PEOPLE[leadOf(m)].short)} typed ${esc(typed.join(', '))}</p>` : '')
     + (res.msgs && res.msgs.length ? `<p class="bsum">MsgBox: ${esc(res.msgs[res.msgs.length - 1])}</p>` : '')
     + (res.stopped ? `<p class="bsum stop">The macro stopped: ${esc(res.stopped)}</p>` : '');
 }
@@ -1402,19 +1638,18 @@ async function sendVba(m) {
   const vs = $('#vsum'); if (vs) vs.innerHTML = macroSumHTML(m, mine.error ? null : mine);
   if (ok) {
     st.solved = line;
-    await play(m.from, m.replies.pass.map((l, i, a) => ({ k: 'text', who: m.from, html: fill(l), react: i === a.length - 1 ? '🙏🎉' : '' })));
-    await closeMission(m);
+    await passed(m);
     return;
   }
   await play(m.from, mine.error
     ? [{ k: 'sari', who: 'sari', html: 'Kicau could not run that line: ' + esc(/[.!?]$/.test(mine.error) ? mine.error : mine.error + '.') + (/spelling|real Excel|loop can end|needs Then/i.test(mine.error) ? '' : ' Check the spelling and the brackets.') }]
     : mine.stopped
-      ? [{ k: 'text', who: m.from, html: fill(m.replies.stopped || 'It stopped halfway 😟 Excel says: <b>{stop}</b>', { stop: esc(mine.excel) }) }, { k: 'sari', who: 'sari', html: (mine.why ? esc(mine.why) + ' ' : '') + m.nudge }]
+      ? [{ k: 'text', who: leadOf(m), html: fill(m.replies.stopped || 'It stopped halfway. Excel says: <b>{stop}</b>', { stop: esc(mine.excel) }) }, { k: 'sari', who: 'sari', html: (mine.why ? esc(mine.why) + ' ' : '') + m.nudge }]
       : m.inputs && !(mine.asked || []).length && m.replies.noask
-      ? [{ k: 'text', who: m.from, html: fill(m.replies.noask) }, { k: 'sari', who: 'sari', html: m.nudge }]
+      ? [lineEntry(m, m.replies.noask), { k: 'sari', who: 'sari', html: m.nudge }]
       : fixed && m.replies.fixed
-      ? [{ k: 'text', who: m.from, html: fill(m.replies.fixed) }, { k: 'sari', who: 'sari', html: m.nudge }]
-      : [{ k: 'text', who: m.from, html: fill(m.replies.wrong) }, { k: 'sari', who: 'sari', html: m.nudge }]);
+      ? [lineEntry(m, m.replies.fixed), { k: 'sari', who: 'sari', html: m.nudge }]
+      : [lineEntry(m, m.replies.wrong), { k: 'sari', who: 'sari', html: m.nudge }]);
 }
 
 /* ---------- Report builders: PivotTable, chart, and rules (conditional formatting, data validation) ---------- */
@@ -1597,11 +1832,10 @@ async function sendBuild(m) {
   renderWall();
   if (!miss) {
     st.solved = buildSummary(m, c);
-    await play(m.from, m.replies.pass.map((l, i, a) => ({ k: 'text', who: m.from, html: fill(l), react: i === a.length - 1 ? '🙏🎉' : '' })));
-    await closeMission(m);
+    await passed(m);
     return;
   }
-  await play(m.from, [{ k: 'text', who: m.from, html: fill(m.replies[miss] || m.replies.other) }, { k: 'sari', who: 'sari', html: m.nudges[miss] || m.nudges.other }]);
+  await play(m.from, [lineEntry(m, m.replies[miss] || m.replies.other), { k: 'sari', who: 'sari', html: m.nudges[miss] || m.nudges.other }]);
 }
 
 /* ---------- Toasts and the promotion ---------- */
@@ -1611,7 +1845,7 @@ function toast(m) {
   const t = document.createElement('a');
   t.className = 'toast';
   t.href = '#chat-' + m.from;
-  t.innerHTML = `${avatar(m.from, 40, { on: true })}<div class="body"><b>${esc(P.name)}</b><span>${esc(strip(fill(m.intro[0])))}</span></div>${I('chat')}`;
+  t.innerHTML = `${avatar(m.from, 40, { on: true })}<div class="body"><b>${esc(P.name)}</b><span>${esc(introLine(m))}</span></div>${I('chat')}`;
   document.body.append(t);
   say('New message from ' + P.name);
   if (navigator.vibrate) try { navigator.vibrate(18); } catch (e) { /* no vibration */ }
@@ -1619,23 +1853,25 @@ function toast(m) {
   if (!location.hash || location.hash === '#desk') render();
 }
 /** The end of the course: every request closed. */
-function showFinale() {
+function showFinale(then) {
   if ($('.promo')) return;
+  const left = SIDE.filter((m) => !isClosed(m)).length;
   const firstTry = LIST.filter((m) => MST(m.id).attempts === 1).length;
   const cups = LIST.reduce((a, m) => a + MST(m.id).coffees, 0);
   const el = document.createElement('div');
   el.className = 'promo';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Course complete');
-  el.innerHTML = `${confetti(90)}<div class="in"><div class="ring-av">${avatar('me', 108)}</div><small>Kenari Excel Lab · complete</small><h1>${esc(rankOf(ST.closed.length).title)}</h1><p>${LIST.length} requests, ${MS.CHAPTERS.length} chapters, two companies, and files that talk to each other. From SUM to a report that warned a bank in time.</p>
-    <div class="kp"><span><b>${LIST.length}</b>requests</span><span><b>${firstTry}</b>first try</span><span><b>${cups}</b>${cups === 1 ? 'coffee' : 'coffees'}</span></div>
-    <div class="unlock">${avatar('sari', 44, { on: true })}<div><b>Mbak Sari:</b> I had nothing left to teach you by Chapter 8 😄 Selamat, ${esc(ST.name)}.</div></div>
+  el.innerHTML = `${confetti(90)}<div class="in"><div class="ring-av">${avatar('me', 108)}</div><small>Kenari Excel Lab · complete</small><h1>${esc(rankOf(ST.closed.length).title)}</h1><p>${ST.closed.length} requests, two companies, and files that talk to each other. From SUM to a report that warned a bank in time.</p>
+    <div class="kp"><span><b>${ST.closed.length}</b>requests</span><span><b>${firstTry}</b>first try</span><span><b>${cups}</b>${cups === 1 ? 'coffee' : 'coffees'}</span></div>
+    <div class="unlock">${avatar('sari', 44, { on: true })}<div><b>Mbak Sari:</b> I had nothing left to teach you by Chapter 8. I kept quiet about it. Selamat, ${esc(ST.name)}.</div></div>
+    ${left ? `<div class="unlock">${pair('hendra', 'wulan', 44)}<div><b>The rest of the office</b> still has ${left} ${left === 1 ? 'request' : 'requests'} for you.</div></div>` : ''}
     <button class="btn" id="promook">Back to Kicau</button></div>`;
   document.body.append(el);
   $('#promook').focus();
-  $('#promook').onclick = () => { el.remove(); location.hash = '#career'; render(); };
+  $('#promook').onclick = () => { el.remove(); location.hash = then || '#career'; render(); };
 }
-function showPromo() {
+function showPromo(then) {
   if ($('.promo')) return;
   const firstTry = LIST.filter((m) => MST(m.id).attempts === 1).length;
   const cups = LIST.reduce((a, m) => a + MST(m.id).coffees, 0);
@@ -1650,7 +1886,7 @@ function showPromo() {
   document.body.append(el);
   if (navigator.vibrate) try { navigator.vibrate([20, 60, 30]); } catch (e) { /* no vibration */ }
   $('#promook').focus();
-  $('#promook').onclick = () => { el.remove(); location.hash = '#chat-citra'; render(); };
+  $('#promook').onclick = () => { el.remove(); location.hash = then || '#chat-citra'; render(); };
 }
 
 /* ---------- Notes, career, you ---------- */
@@ -1685,7 +1921,8 @@ const BADGES = [
   { id: 'query', icon: 'undo', name: 'Clean data', what: 'Finish Chapter 7', got: () => MS.CHAPTERS[6] && MS.CHAPTERS[6].ids.every((id) => isClosed(byId[id])) },
   { id: 'loans', icon: 'bank', name: 'Loan pricer', what: 'Finish Chapter 8', got: () => MS.CHAPTERS[7] && MS.CHAPTERS[7].ids.every((id) => isClosed(byId[id])) },
   { id: 'macros', icon: 'code', name: 'Macro writer', what: 'Finish Chapter 9', got: () => MS.CHAPTERS[8] && MS.CHAPTERS[8].ids.every((id) => isClosed(byId[id])) },
-  { id: 'grad', icon: 'trophy', name: 'Graduate', what: 'Finish all ten chapters', got: () => LIST.every(isClosed) },
+  { id: 'grad', icon: 'trophy', name: 'Graduate', what: 'Finish the main story', got: () => MAIN.every(isClosed) },
+  { id: 'office', icon: 'chat', name: 'Known on every floor', what: 'Finish the rest of the office', got: () => SIDE.every(isClosed) },
   { id: 'dates', icon: 'flame', name: 'Aging', what: 'Finish Chapter 4', got: () => MS.CHAPTERS[3].ids.every((id) => isClosed(byId[id])) }
 ];
 function renderCareer() {
@@ -1723,28 +1960,28 @@ function renderMe() {
     <p style="margin-top:10px"><button class="btn ghost danger" id="wipe">Start week one again</button></p>
     <div class="about"><p>Kicau is part of Kenari Excel Lab. Rasa Kenari, Bank Kenari and everyone here are made up.</p><p>Kenari Excel Lab is an independent project. It is not affiliated with Microsoft. Excel is a trademark of the Microsoft group of companies.</p><p>The practice sheet runs Formualizer 0.13.0 in your browser. Your name, answers and progress stay on this device. There is no account and no tracking.</p><p>Made by <a href="https://jeremysubiakto.github.io/links/" target="_blank" rel="noopener">Jeremy Subiakto</a> · Also try <a href="https://jeremysubiakto.github.io/kenari-sql-lab/" target="_blank" rel="noopener">Kenari Collection SQL Lab</a></p><p><a href="https://github.com/JeremySubiakto/kenari-excel-lab/issues/new?template=problem.md" target="_blank" rel="noopener">Report a problem</a> · Code under MIT, lessons under CC BY-NC 4.0.</p></div></div>`);
   wireSide();
-  $('#nm').oninput = (e) => { ST.name = e.target.value.trim() || ST.name; save(); };
+  $('#nm').oninput = (e) => { ST.name = e.target.value.trim() || ST.name; save(); window.KicauPeople.me = ST.name; const a = $('.rail .me'); if (a) a.innerHTML = avatar('me', 38); };
   document.querySelectorAll('[data-mood]').forEach((b) => { b.onclick = () => { ST.mood = b.dataset.mood; document.documentElement.dataset.v = ST.mood; save(); renderMe(); }; });
   $('#wipe').onclick = (e) => {
     const b = e.currentTarget;
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to clear notes and progress'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Start week one again'; } }, 5000); return; }
-    { const keep = { name: ST.name, mood: ST.mood }; ST = Object.assign(fresh(), keep, { started: localDay() }); seedSari(); save(); location.hash = '#desk'; render(); } };
+    { const keep = { name: ST.name, mood: ST.mood }; RUN++; UI.busy = {}; UI.look = ''; ST = Object.assign(fresh(), keep, { started: localDay() }); seedSari(); save(); location.hash = '#desk'; render(); } };
 }
 
 /* ---------- First run ---------- */
 function seedSari() {
   ST.logs.sari = [
-    { k: 'text', who: 'sari', html: 'Hai {name}! I am Sari, Senior Analyst. I will be your mentor this week 👋', t: clock() },
-    { k: 'text', who: 'sari', html: 'Colleagues will send you requests here. Each one comes with a workbook. Tap cells to build a formula, then send it.', t: clock() },
-    { k: 'text', who: 'sari', html: 'Stuck? Tap the ☕ next to the formula bar and I will come over. Three coffees a day, and I still help after that, I just get sleepy 😴', t: clock() },
-    { k: 'text', who: 'sari', html: 'Tika from Sales Finance is first. Good luck!', t: clock() }
+    { k: 'text', who: 'sari', html: 'Hai ' + esc(ST.name) + '! Sari here, two desks to your left. I will be looking after you this week.', t: clock() },
+    { k: 'text', who: 'sari', html: 'How it goes: someone writes, there is always a workbook, there is usually a story. Read the story, tap the cells to build the formula, send it back.', t: clock() },
+    { k: 'text', who: 'sari', html: 'Stuck? Tap the coffee cup next to the formula bar and I come over. Three cups a day is my doctor\'s limit. I will still help after that, only slower.', t: clock() },
+    { k: 'text', who: 'sari', html: 'Tika from Sales Finance is first. She types fast and explains later. You will like her.', t: clock() }
   ];
 }
 function renderWelcome() {
   const pickMood = UI.pickMood = ST.mood || UI.pickMood || DEFAULT_MOOD;
   document.documentElement.dataset.v = pickMood;
   app.innerHTML = `<div class="welcome"><div class="inner"><div class="mark">${I('bird')}</div><h1>Selamat datang di Rasa Kenari</h1><p class="sub">Your first week as a Junior Analyst starts now. Colleagues send requests in Kicau, and you answer them in Excel.</p>
-    <div class="bubbles"><div class="b them">${avatar('sari', 26)} <b>Mbak Sari</b><br>Hai! I am your mentor. Before you meet the team, two quick things 👇</div></div>
+    <div class="bubbles"><div class="b them">${avatar('sari', 26)} <b>Mbak Sari</b><br>Hai! You must be the new analyst. Two things before I walk you around the office.</div></div>
     <div class="field"><label for="wname">What should colleagues call you?</label><input id="wname" maxlength="24" placeholder="Your first name" value="${esc(UI.wname || ST.name || '')}" autocomplete="given-name"></div>
     <h2>Pick your color mood</h2>${moodButtons(pickMood)}
     <button class="btn wide" id="go" ${pickMood && (UI.wname || ST.name) ? '' : 'disabled'}>Go to my desk</button></div></div>`;
@@ -1760,7 +1997,7 @@ function renderWelcome() {
     save();
     location.hash = '#desk';
     render();
-    setTimeout(() => toast(current()), FAST ? 0 : 900);
+    setTimeout(() => toast(nextMain()), FAST ? 0 : 900);
   };
   if (!coarse) nm.focus();
 }
@@ -1922,20 +2159,36 @@ function submitPractice(m) {
 function render() {
   if (!ST.name || !ST.mood) { renderWelcome(); return; }
   UI.prac = null;
+  if (UI.look && location.hash !== '#chat-' + byId[UI.look].from) UI.look = '';
+  window.KicauPeople.me = ST.name;
+  document.querySelectorAll('.pcard').forEach((c) => c.remove());
   /* Older #/chat/tika style links still work. */
   const h = location.hash.replace(/^#\/?/, '').replace(/^chat\//, 'chat-');
   if (h.startsWith('chat-')) renderChat(h.slice(5));
   else if (h === 'practice') renderPractice();
   else if (/^p-\d+$/.test(h)) renderProblem(+h.slice(2));
+  else if (h === 'office') renderOffice();
   else if (h === 'notes') renderNotes();
   else if (h === 'career') renderCareer();
   else if (h === 'you' || h === 'me') renderMe();
   else renderHome();
 }
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => { UI.settled = Date.now(); render(); });
+/* The second half of a double click lands on the new screen. It should not press anything there. */
+if (!FAST) for (const ev of ['mousedown', 'click']) document.addEventListener(ev, (e) => { if (e.detail > 1 && Date.now() - (UI.settled || 0) < 450) { e.preventDefault(); e.stopPropagation(); } }, true);
+/* Kicau open in two tabs: the one that comes back to the front takes over what the other one saved. */
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY || !e.newValue) return;
+  try { ST = Object.assign(fresh(), JSON.parse(e.newValue)); UI.stale = true; } catch (err) { /* keep what is here */ }
+});
+window.addEventListener('focus', () => { if (UI.stale) { UI.stale = false; render(); } });
 /* A link to the screen already open still refreshes it, so "Next" works when the same colleague writes again. */
 document.addEventListener('click', (e) => {
+  const face = e.target.closest && e.target.closest('[data-card]');
+  if (face) { const c = $('.pcard'); openCard(face.dataset.card, c && c.__key && PEOPLE[c.__key].group ? c.__key : ''); return; }
   const a = e.target.closest && e.target.closest('a[href^="#"]');
+  /* The desk card means the main story, also when the same colleague has a side request open. */
+  if (a && 'main' in a.dataset) { const m = nextMain(), s = sideNow(), h = byId[ST.hold]; UI.look = ''; if (m && s && s.from === m.from) ST.side = null; if (m && h && h.side && h.from === m.from) ST.hold = null; save(); }
   if (a && a.getAttribute('href') === (location.hash || '#desk')) { e.preventDefault(); render(); }
 });
 LAP.addEventListener('change', render);
@@ -1943,8 +2196,8 @@ if (window.visualViewport) {
   const fit = () => { app.style.height = visualViewport.height + 'px'; };
   visualViewport.addEventListener('resize', fit);
 }
-/* The opening plays once per visit, over the app as it loads. ?fast and ?nointro skip it,
-   ?intro plays it again. A tap, any key or the Skip button ends it; reduced motion gets a calm fade. */
+/* The opening plays once per visit, over the app as it loads. ?fast and ?nointro skip it, ?intro plays it again.
+   A tap, any key or the Skip button ends it, and reduced motion gets a still. */
 (function opening() {
   if (typeof window.kcIntro !== 'function' || FAST || Q.has('nointro')) return;
   let seen = false;
@@ -1952,14 +2205,16 @@ if (window.visualViewport) {
   if (seen && !Q.has('intro')) return;
   try { sessionStorage.setItem('kicau.intro', '1'); } catch (e) { /* storage blocked */ }
   try {
-    window.kcIntro(() => { engineGo(); const n = $('#wname'); if (n && !coarse) n.focus({ preventScroll: true }); });
     UI.introPlaying = true;
-    /* The overlay now covers the screen; the page underneath can show, so the curtain reveals the welcome screen. */
+    window.kcIntro(() => { UI.introPlaying = false; introOver(); engineGo(); const n = $('#wname'); if (n && !coarse) n.focus({ preventScroll: true }); });
+    /* The opening now covers the screen, so the page underneath can show. */
     requestAnimationFrame(() => document.documentElement.classList.remove('kc-pre'));
-  } catch (e) { /* the app works without it */ }
+  } catch (e) { UI.introPlaying = false; /* the app works without it */ }
 })();
-if (!UI.introPlaying) { engineGo(); document.documentElement.classList.remove('kc-pre'); } else setTimeout(engineGo, 7000); /* a paused background tab still gets its engine */
+/* No opening: everything starts at once. With one, a paused background tab still gets its engine and its messages. */
+if (!UI.introPlaying) { introOver(); engineGo(); document.documentElement.classList.remove('kc-pre'); } else setTimeout(() => { introOver(); engineGo(); }, 12000);
+recover();
 render();
 
 /* For the browser tests. */
-window.__kicau = { setLine: (l) => { MST(current().id).line = l; }, sendVba: () => sendVba(current()), runQuery, setSteps: (steps) => { cfgOf(current()).steps = JSON.parse(JSON.stringify(steps)); }, setCfg: (cfg) => { const m = current(); Object.assign(cfgOf(m), cfg); }, sendBuild: () => sendBuild(current()), pivot, get ST() { return ST; }, LIST, MS, send, setFormula, coffee, pick, current, engine: enginePromise, run: (m) => run(m), Check, fillValues, uploadBuffer: (buf, name) => checkUpload(current(), buf, name || 'koleksi_oktober.xlsx'), buildXlsx: (m) => buildXlsx(m || current()), buildBooks: (m) => buildBooks(m || current()), cont, refsIn, get UI() { return UI; }, loadPractice, submitPractice, PR, aiText };
+window.__kicau = { setLine: (l) => { MST(current().id).line = l; }, sendVba: () => sendVba(current()), runQuery, setSteps: (steps) => { cfgOf(current()).steps = JSON.parse(JSON.stringify(steps)); }, setCfg: (cfg) => { const m = current(); Object.assign(cfgOf(m), cfg); }, sendBuild: () => sendBuild(current()), pivot, get ST() { return ST; }, LIST, MS, send, setFormula, coffee, pick, current, engine: enginePromise, run: (m) => run(m), Check, fillValues, uploadBuffer: (buf, name) => checkUpload(current(), buf, name || 'koleksi_oktober.xlsx'), buildXlsx: (m) => buildXlsx(m || current()), buildBooks: (m) => buildBooks(m || current()), cont, openSide, openCard, refsIn, get UI() { return UI; }, loadPractice, submitPractice, PR, aiText };
