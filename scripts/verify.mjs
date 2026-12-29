@@ -2,7 +2,7 @@
 /*
  * Fast checks with no browser: the data story, the macro stepper, the answer checker and the copy.
  *   node --no-warnings scripts/verify.mjs
- * The real engine runs in scripts/dev/e2e.mjs, in a real browser.
+ * The real engine runs in scripts/dev/kicau-e2e.mjs, in a real browser.
  */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -40,7 +40,7 @@ for (const n of allNames) for (const r of REAL) {
   ok(!new RegExp('\\b' + r + '\\b', 'i').test(n), 'not a real brand: ' + n + ' / ' + r);
 }
 
-/* Nothing from my actual job belongs in here, not even inside a made-up name. The words to look for are kept in ~/.config/kenari/private-words.txt (one per line), not in this repo.
+/* Words that must not appear anywhere. The list is kept outside this repo, one word per line.
    Without that file the scan is skipped. */
 const WORDS_FILE = path.join(process.env.HOME || '', '.config/kenari/private-words.txt');
 const PRIVATE_WORDS = fs.existsSync(WORDS_FILE) ? fs.readFileSync(WORDS_FILE, 'utf8').split('\n').map((w) => w.trim()).filter((w) => w && !w.startsWith('#')) : [];
@@ -256,7 +256,7 @@ for (const mm of MSN.LIST) {
   for (const l of said) if (typeof l === 'object') {
     ok(l.sys || !l.who || (chat.group && chat.members.includes(l.who)), mm.id + ': ' + l.who + ' is in that chat');
     ok(!l.vn || /^\d:\d\d$/.test(l.vn), mm.id + ' a voice note has a length');
-    ok(l.sys || l.gone || l.t, mm.id + ' a line has words', l);
+    ok(l.sys || l.gone || l.t || l.idle || (l.st && globalThis.KicauPeople.STICKERS[l.st]), mm.id + ' a line has words', l);
   }
   const lines = said.map(plainOf).concat(Object.entries(mm.replies).filter(([k]) => k !== 'pass').map(([, v]) => plainOf(v)), (mm.traps || []).map((t) => plainOf(t.reply || '')));
   const banned = lines.find((t) => /\b(just|simply|obviously|easily|basically|clearly|of course|trivial)\b/i.test(t) || /\u2014/.test(t));
@@ -270,6 +270,71 @@ for (const mm of MSN.LIST) {
   openings.set(first, mm.id);
   ok(!/^(last one|one more|quick one|next one|next\.|for the )/i.test(plainOf(said[0])), mm.id + ' has a real opening', plainOf(said[0]));
 }
+/* ---------- Talk in the team chats that is nobody's request ---------- */
+{
+  await import('../assets/js/kicau/banter.js');
+  const B = globalThis.KicauBanter, PP = globalThis.KicauPeople.PEOPLE, LIST = MSN.LIST, main = LIST.filter((m) => !m.side).map((m) => m.id);
+  const from = Object.fromEntries(LIST.map((m) => [m.id, m.from]));
+  let before = -9;
+  for (const [n, b] of B.id.entries()) {
+    const N = 'banter ' + b.id, at = main.indexOf(b.after), twin = B.en[n];
+    ok(at >= 0 && at >= before + 3, N + ' follows a main request, three or more after the last one', b.after);
+    before = at;
+    ok(PP[b.from] && PP[b.from].group && (!PP[b.from].bank || at >= main.indexOf('1.8')), N + ' is in a team chat', b.from);
+    ok(from[main[at + 1]] !== b.from, N + ' does not walk into the next request', b.from);
+    ok(/^\d\d:\d\d$/.test(b.t) && b.lines.length >= 2 && b.lines.length <= 10, N + ' has a time and two to ten bubbles', b.lines.length);
+    ok(twin && twin.id === b.id && twin.after === b.after && twin.from === b.from && twin.lines.length === b.lines.length, N + ' is the same thread in English');
+    for (const [L, x] of [['', b], [' in English', twin]]) for (const [k, l] of ((x && x.lines) || []).entries()) {
+      ok(l.sys || PP[b.from].members.includes(l.who), N + L + ' is written by people in that chat', l);
+      ok(l.sys || l.gone || l.idle || l.t || (l.st && globalThis.KicauPeople.STICKERS[l.st]), N + L + ' has words in every bubble', l);
+      ok(!/[\u2013\u2014]|\p{Extended_Pictographic}/u.test(JSON.stringify(l)), N + L + ' has no emoji or long dash', l);
+      ok(!twin || !!l.sys === !!b.lines[k].sys && (l.who || '') === (b.lines[k].who || ''), N + L + ' has the same people in the same places', l);
+    }
+  }
+}
+
+/* ---------- The same requests in Bahasa ----------
+   talk-id.js may tell another story and make another joke, but the work has to stay the same: every cell, column, rate
+   and limit in the English messages is in the Bahasa ones too, and nobody mentions a cell the task does not have. */
+require(process.env.KENARI_TALK || path.join(ROOT, 'assets/js/kicau/talk-id.js'));
+const TALK = globalThis.KicauTalk;
+const flat = (v) => (v === undefined ? [] : Array.isArray(v) ? v.flatMap(flat) : typeof v === 'string' ? [v] : v && (v.t || v.sys) ? [v.t || v.sys] : []);
+const words = (v) => flat(v).map(plainOf).join('\n');
+const cellsIn = (t) => new Set((t.match(/(?<![A-Za-z0-9])\$?[A-Z]{1,2}\$?\d{1,3}(?![A-Za-z0-9])/g) || []).map((x) => x.replace(/\$/g, '')));
+const slots = (t) => new Set((t.match(/\{\w+\}/g) || []).filter((x) => x !== '{name}'));
+const marked = (v) => new Set(flat(v).flatMap((t) => [...t.matchAll(/<b>([^<]*)<\/b>/g)].map((x) => x[1])).flatMap((t) => (/^[A-Z][A-Za-z]* ?\((Rp|%)\)$/.test(t) ? [t] : !/^\$?[A-Z]{1,2}\$?\d+$|[:=(]/.test(t) && t.match(/\d[\d.,]*%?/g) || [])).map((x) => x.replace(/[.,]$/, '')));
+const less = (a, b) => [...a].filter((x) => !b.has(x));
+let told = 0;
+for (const mm of MSN.LIST) {
+  const t = TALK.requests[mm.id];
+  if (!t) continue;
+  told++;
+  const chat = CAST[mm.from], N = mm.id + ' (Bahasa)';
+  ok(Array.isArray(t.intro) && t.intro.filter((l) => l === '@file').length === 1, N + ' sends its workbook once');
+  ok(JSON.stringify(Object.keys(mm.replies).sort()) === JSON.stringify(Object.keys(t.replies || {}).sort()), N + ' answers every case', [Object.keys(mm.replies), Object.keys(t.replies || {})]);
+  const codes = (mm.traps || []).filter((x) => x.reply).map((x) => x.code);
+  ok(codes.every((c) => (t.traps || {})[c]) && Object.keys(t.traps || {}).every((c) => codes.includes(c)), N + ' answers every known mistake', [codes, Object.keys(t.traps || {})]);
+  ok(!(mm.requires && mm.requires[0] && mm.requires[0].reply) || t.requires, N + ' has a reply for the right number by the wrong way');
+  ok(!mm.rowReply || t.rowReply, N + ' has a reply for a wrong row'); ok(!mm.after || t.after, N + ' keeps Mbak Sari\'s last line'); ok(!mm.job || (t.job && t.job.length === 2 && t.job[1].length < 95), N + ' has a title and a line for the list');
+  ok(Object.entries(mm.gpd || {}).every(([k, v]) => !v || !v.reply || (t.gpd || {})[k]), N + ' has the GETPIVOTDATA replies');
+  /* The facts. The task line stands above the sheet in both languages, so a cell may also come from there. */
+  const en = words(mm.intro), id = words(t.intro), task = plainOf(mm.ask);
+  ok(!less(cellsIn(en), cellsIn(id)).length, N + ' names every cell the English messages name', less(cellsIn(en), cellsIn(id)));
+  ok(!less(cellsIn(id), new Set([...cellsIn(en), ...cellsIn(task)])).length, N + ' names no other cell', less(cellsIn(id), new Set([...cellsIn(en), ...cellsIn(task)])));
+  const loose = new Set([...marked(t.intro), ...(id.match(/\d[\d.,]*%?/g) || []).map((x) => x.replace(/[.,]$/, ''))]);
+  ok(!less(marked(mm.intro), loose).length, N + ' keeps every marked amount and column', less(marked(mm.intro), loose));
+  for (const [k, v] of Object.entries(mm.replies)) ok(JSON.stringify([...slots(words(v))].sort()) === JSON.stringify([...slots(words((t.replies || {})[k]))].sort()), N + ' ' + k + ' shows the same values', [words(v), words((t.replies || {})[k])]);
+  for (const c of codes) ok(!less(slots(words((t.traps || {})[c])), new Set(['{value}', ...slots(words(mm.traps.find((x) => x.code === c).reply))])).length, N + ' ' + c + ' uses only the values it has', (t.traps || {})[c]);
+  /* The manners. */
+  const said = t.intro.filter((l) => l !== '@file').concat(t.replies && t.replies.pass || []);
+  for (const l of said) if (typeof l === 'object') { ok(l.sys || !l.who || (chat.group && chat.members.includes(l.who)), N + ': ' + l.who + ' is in that chat'); ok(!l.vn || /^\d:\d\d$/.test(l.vn), N + ' a voice note has a length'); ok(l.sys || l.gone || l.t || l.idle || (l.st && globalThis.KicauPeople.STICKERS[l.st]), N + ' a line has words', l); }
+  const all = flat([t.intro.filter((l) => l !== '@file'), Object.values(t.replies || {}), Object.values(t.traps || {}), t.requires, t.rowReply, Object.values(t.gpd || {}), t.job, t.after]);
+  ok(!all.some((x) => EMOJI.test(x) || /\u2014/.test(x)), N + ' has no emoji and no long dash', all.find((x) => EMOJI.test(x) || /\u2014/.test(x)));
+  ok(all.filter((x) => x.includes('{name}')).length <= 1 && !all.some((x) => /\{name\}(<\/b>)?[\s.!?]*$/.test(x) && !/^((selamat )?(pagi|siang|sore|malam|halo|hai|hi)[ ,]*)?(<b>)?@?\{name\}/i.test(x)) && !/\b(Mas|Mbak|Bang|Pak|Bu) (<b>)?\{name\}/i.test(all.join('\n')), N + ' says the name at most once, never at the end, and does not guess who the learner is');
+  ok(all.every((x) => (x.match(/<b>/g) || []).length === (x.match(/<\/b>/g) || []).length), N + ' closes its bold text');
+}
+ok(told === 0 || told === MSN.LIST.length, 'either every request is told in Bahasa or none', told + ' of ' + MSN.LIST.length);
+ok(told === 0 || Object.entries(CAST).every(([k, c]) => c.group || k === 'me' || ((TALK.people[k] || {}).about && (k === 'sari' || /\{value\}/.test(TALK.people[k].off || '')))), 'everyone has their own Bahasa lines');
 ok(new Set(MSN.LIST.map((mm) => mm.from)).size >= 14, 'the requests come from many different chats', new Set(MSN.LIST.map((mm) => mm.from)).size);
 /* The slicer and GETPIVOTDATA requests check numbers that really differ from the plain totals. */
 const slicer = MSN.LIST.find((x) => x.pairs);

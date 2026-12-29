@@ -88,6 +88,14 @@
 
   const isError = (v) => typeof v === 'string' && /^#[A-Z/0-9!?]+/.test(v);
 
+  /** LET cannot call something R or C: Excel keeps those two for row and column. Returns the letter, or ''. */
+  function letterTaken(f) {
+    /* The parameters of LAMBDA may be called r and c. */
+    if (!/\bLET\s*\(/i.test(f) || /\bLAMBDA\s*\(/i.test(f)) return '';
+    const m = /[(,]\s*([rc])\s*,/i.exec(f.replace(/"[^"]*"/g, '""'));
+    return m ? m[1] : '';
+  }
+
   /** Turn a broken formula, or an error value, into {title, plain, fix?}. */
   function explain(formula, value) {
     const gap = bracketGap(formula);
@@ -127,6 +135,8 @@
     }
     const gap = bracketGap(f);
     if (gap !== 0) return Object.assign({ state: 'error' }, explain(f));
+    const taken = letterTaken(f);
+    if (taken) return { state: 'error', title: 'Excel does not allow that name', plain: 'LET cannot use ' + taken + ' as a name, because R and C already mean row and column. Try another letter, or a short word.' };
     const mine = run(f, 'base');
     if (isError(mine)) {
       /* A known mistake can end in an error too, such as a missing $ that slides onto a header. Name the mistake, not the error. */

@@ -5,7 +5,7 @@
  * Progress lives in this browser only (localStorage "kicau.v1").
  * Answers are judged by core/check.js on two sheets, with the real formula engine, and every verdict
  * comes back as something the colleague would say. ?fast skips the typing delays (for tests),
- * ?reset starts over.
+ * ?reset starts over, ?lang=en or ?lang=id picks the language the colleagues write in.
  */
 import { load, evalOn, evalFill, evalSpill } from '../core/engine.js';
 
@@ -43,16 +43,109 @@ const strip = (h) => String(h).replace(/<\/?[a-z][^>]*>/gi, '').replace(/&lt;/g,
 
 /* ---------- Saved progress ---------- */
 const KEY = 'kicau.v1';
-const fresh = () => ({ v: 1, name: '', mood: '', started: '', logs: {}, missions: {}, closed: [], coffee: { day: '', used: 0 }, days: [], opened: {}, promoted: false, side: null, finale: false, practice: { solved: {}, tried: {} } });
+const fresh = () => ({ v: 1, name: '', mood: '', started: '', logs: {}, missions: {}, closed: [], coffee: { day: '', used: 0 }, days: [], opened: {}, promoted: false, lang: 'id', time: {}, heard: {}, unread: {}, side: null, finale: false, practice: { solved: {}, tried: {} } });
 let ST;
-try { ST = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { ST = fresh(); }
-if (Q.has('reset')) { ST = fresh(); try { localStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
+let NEWS = false;
+try { const kept = JSON.parse(localStorage.getItem(KEY) || 'null'); NEWS = !!kept && !kept.lang; ST = Object.assign(fresh(), kept || {}); } catch (e) { ST = fresh(); }
+if (Q.has('lang')) {
+  /* The choice in the address counts once. After that, the You page decides. */
+  ST.lang = Q.get('lang') === 'en' ? 'en' : 'id';
+  try { const u = new URL(location.href); u.searchParams.delete('lang'); history.replaceState(null, '', u); if (ST.name) localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { /* the address stays as it is */ }
+}
+if (Q.has('reset')) { ST = Object.assign(fresh(), Q.has('lang') && { lang: ST.lang }); try { localStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { /* private mode: progress lasts this visit */ } };
 const MST = (id) => (ST.missions[id] = ST.missions[id] || { attempts: 0, coffees: 0, hint: 0, draft: '', started: false, solved: null });
 const logOf = (p) => (ST.logs[p] = ST.logs[p] || []);
 const PR = () => (ST.practice = ST.practice && ST.practice.solved ? ST.practice : { solved: {}, tried: {} });
 /* The formula being typed belongs to a practice problem when one is open, otherwise to the current request. */
 const activeM = () => UI.prac || current();
+
+/* ---------- The language colleagues write in ----------
+   missions.js holds everything in English. talk-id.js holds the same requests as people in Jakarta would really type
+   them, and sari-id.js the task line and everything Mbak Sari teaches, hints and corrects. */
+const TALK = window.KicauTalk || { people: {}, said: {}, requests: {} };
+const SARI = window.KicauSari || { shared: {}, checker: {}, requests: {} };
+/* Each request gets its own copy of the parts that change with the language. */
+for (const m of LIST) {
+  const each = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v && typeof v === 'object' ? { ...v } : v]));
+  m.lesson = { ...m.lesson }; if (m.lesson.ex) m.lesson.ex = m.lesson.ex.map((e) => [...e]);
+  m.hints = [...(m.hints || [])]; m.note = { ...m.note }; m.msgs = each(m.msgs || {});
+  if (m.traps) m.traps = m.traps.map((t) => ({ ...t }));
+  if (m.requires) m.requires = m.requires.map((r) => ({ ...r }));
+  if (m.nudges) m.nudges = { ...m.nudges };
+  if (m.gpd) m.gpd = each(m.gpd);
+}
+/** Where a request keeps its sentences: [name of the line, object, key]. */
+function linesOf(m) {
+  const out = [], put = (name, o, k) => { if (o && typeof o[k] === 'string') out.push([name, o, k]); };
+  for (const k of ['title', 'ask', 'nudge', 'xstep', 'pivotAll', 'pivotMiss', 'pivotHint', 'ansLabel']) put(k, m, k);
+  for (const k of ['idea', 'teach', 'exLabel', 'bridge']) put('lesson.' + k, m.lesson, k);
+  (m.lesson.ex || []).forEach((e, i) => put('lesson.ex.' + i, e, 1));
+  m.hints.forEach((h, i) => put('hints.' + i, m.hints, i));
+  put('note.what', m.note, 'what');
+  for (const [k, v] of Object.entries(m.msgs)) { put('msgs.' + k + '.title', v, 'title'); put('msgs.' + k + '.plain', v, 'plain'); }
+  for (const t of m.traps || []) { put('traps.' + t.code + '.title', t, 'title'); put('traps.' + t.code + '.plain', t, 'plain'); }
+  (m.requires || []).forEach((r, i) => { put('requires.' + i + '.title', r, 'title'); put('requires.' + i + '.plain', r, 'plain'); });
+  for (const k of Object.keys(m.nudges || {})) put('nudges.' + k, m.nudges, k);
+  if (m.gpd) { put('gpd.hint', m.gpd, 'hint'); for (const [k, v] of Object.entries(m.gpd)) if (v && typeof v === 'object') put('gpd.' + k + '.hint', v, 'hint'); }
+  return out;
+}
+const LESSONS = new Map(LIST.map((m) => [m, linesOf(m).map(([name, o, k]) => [name, o, k, o[k]])]));
+/** A fixed English line in the language of the chat. {1} and {2} in a key stand for a name or a number. */
+function swap(map, en) {
+  if (ST.lang === 'en' || !en) return en;
+  if (map[en]) return map[en];
+  for (const [k, id] of Object.entries(map)) {
+    if (!k.includes('{1}')) continue;
+    const x = new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\d\}/g, '(.+?)') + '$').exec(en);
+    if (x) return id.replace(/\{(\d)\}/g, (_, n) => x[+n]);
+  }
+  return en;
+}
+const tr = (en) => swap(SARI.checker, en);
+/** What a macro line did. Excel's own words for an error stay as they are, the explanation after them does not. */
+function steps(en) {
+  const stop = /^(The macro stopped here: )(Run-time error \d+: [^.]+\.)?\s*([\s\S]*)$/.exec(en);
+  if (stop) return [said('macstop', 'The macro stopped here:'), stop[2], tr(stop[3])].filter(Boolean).join(' ');
+  const map = SARI.macro || {}, box = /^(An input box asks [\s\S]*? InputBox (?:gives ""|always gives text: "[^"]*")\.) ([\s\S]+)$/.exec(en);
+  return box ? swap(map, box[1]) + ' ' + swap(map, box[2]) : swap(map, en);
+}
+const PLAIN = {
+  requests: Object.fromEntries(LIST.map((m) => [m.id, { intro: m.intro, replies: m.replies, traps: Object.fromEntries((m.traps || []).map((t) => [t.code, t.reply])), requires: ((m.requires || [])[0] || {}).reply, rowReply: m.rowReply, gpd: Object.fromEntries(Object.entries(m.gpd || {}).filter(([, v]) => v && v.reply).map(([k, v]) => [k, v.reply])), job: m.job, after: m.after }])),
+  people: Object.fromEntries(Object.entries(PEOPLE).map(([k, p]) => [k, { off: p.off, about: p.about }]))
+};
+function speak(lang) {
+  const local = lang !== 'en';
+  for (const m of LIST) {
+    const en = PLAIN.requests[m.id], id = (local && TALK.requests[m.id]) || {};
+    m.intro = id.intro || en.intro;
+    m.replies = Object.assign({}, en.replies, id.replies);
+    for (const t of m.traps || []) if (en.traps[t.code] !== undefined) t.reply = (id.traps || {})[t.code] || en.traps[t.code];
+    if (en.requires) m.requires[0].reply = id.requires || en.requires;
+    if (en.rowReply) m.rowReply = id.rowReply || en.rowReply;
+    for (const k of Object.keys(en.gpd)) m.gpd[k].reply = (id.gpd || {})[k] || en.gpd[k];
+    if (en.job) m.job = id.job || en.job;
+    if (en.after) m.after = id.after || en.after;
+    const teach = local && SARI.requests[m.id];
+    for (const [name, o, k, plain] of LESSONS.get(m)) o[k] = (teach && teach[name]) || (local && SARI.shared[plain]) || plain;
+  }
+  for (const [k, en] of Object.entries(PLAIN.people)) Object.assign(PEOPLE[k], en, local ? TALK.people[k] : {});
+  if (window.KicauPeople.whoIsIn) window.KicauPeople.whoIsIn(local ? { and: 'dan', you: 'kamu', others: 'lainnya' } : { and: 'and', you: 'you', others: 'others' });
+}
+/** One of the few lines that belong to no request, in the language of the chat. */
+const said = (key, en) => (ST.lang !== 'en' && TALK.said[key]) || en;
+/** The first messages of someone who writes without a request. */
+const opener = (who, en, at) => said(who, en).map((t) => ({ k: 'text', who, html: fill(t), t: at }));
+
+/* ---------- What time it is in a chat ----------
+   A request has its own time of day: it starts a while before it is due, messages take a minute here and there, and a
+   grey "40 menit kemudian" really is forty minutes. ST.time holds the minutes of the day per chat. */
+const DAYMIN = (t) => { const x = /(\d\d):(\d\d)/.exec(t || ''); return x ? +x[1] * 60 + +x[2] : null; };
+const stamp = (p) => { const v = ST.time[p]; return v === undefined ? clock() : pad(Math.floor(v / 60) % 24) + ':' + pad(v % 60); };
+const later = (p, min) => { if (ST.time[p] !== undefined) ST.time[p] += min; };
+/** The learner answers: the chat moves on by the minutes that really went by, but never past all reason. */
+const answered = (p) => { later(p, Math.min(9, Math.max(1, Math.round((Date.now() - (UI.quietSince || Date.now())) / 60000)))); return stamp(p); };
+const jump = (e) => { const x = e.k === 'sys' && /(\d+)\s*(menit|jam|minutes?|hours?)\s*(kemudian|later)/i.exec(e.html || ''); return x ? +x[1] * (/^(jam|h)/i.test(x[2]) ? 60 : 1) : 0; };
 
 /* ---------- Progress helpers ---------- */
 /* The main story opens one request after another. Side requests open together after the first week and wait in a list;
@@ -86,7 +179,8 @@ const dayNumber = () => { if (!ST.started) return 1; return Math.max(1, Math.rou
 /* ---------- Chat lines ----------
    A request's intro and pass replies hold plain strings from its sender, '@file', or an object:
    { who, t } someone else in a team chat, { vn: '0:14', t } a voice note with what was said, { re: 'Tika: earlier', t }
-   a reply that quotes, { fwd, t } forwarded, { gone } deleted, { sys } a grey line. */
+   a reply that quotes, { fwd, t } forwarded, { gone } deleted, { sys } a grey line, { who, st: 'angka' } a sticker,
+   { who, idle: true } someone who starts to type and stops. */
 /** Who a request's own lines come from: in a team chat, the person who asks. */
 const leadOf = (m) => m.lead || PEOPLE[m.from].lead || m.from;
 /** The line under a chat's name. */
@@ -95,7 +189,9 @@ function lineEntry(m, l, extra) {
   if (l === '@file') return { k: 'file', who: leadOf(m), mission: m.id };
   const o = typeof l === 'string' ? { t: l } : l;
   if (o.sys) return { k: 'sys', html: fill(o.sys, extra) };
-  const e = { k: 'text', who: o.who || leadOf(m), html: o.gone ? 'This message was deleted' : fill(o.t, extra) };
+  if (o.idle) return { k: 'idle', who: o.who || leadOf(m) };
+  if (o.st) return { k: 'text', who: o.who || leadOf(m), st: o.st, html: '' };
+  const e = { k: 'text', who: o.who || leadOf(m), html: o.gone ? said('gone', 'This message was deleted') : fill(o.t, extra) };
   if (o.vn) e.vn = o.vn;
   if (o.re) e.re = fill(o.re, extra);
   if (o.fwd) e.fwd = true;
@@ -103,15 +199,52 @@ function lineEntry(m, l, extra) {
   return e;
 }
 const passLines = (m, extra) => m.replies.pass.map((l, i, a) => Object.assign(lineEntry(m, l, extra), i === a.length - 1 ? { react: 'like' } : {}));
+
+/* ---------- Talk in the team chats that is nobody's request ----------
+   banter.js holds short threads per language. One arrives in its group when the request named in `after` is put away with
+   Continue. It waits there unread, and nobody has to answer it. */
+const CHATTER = window.KicauBanter || { id: [], en: [] };
+const chatter = () => (ST.lang === 'en' ? CHATTER.en : CHATTER.id);
+/** The minute of the day of the last message in a chat. */
+const lastMin = (p) => { const e = [...logOf(p)].reverse().find((x) => x.t); return e ? DAYMIN(e.t) : null; };
+/** A grey line when the next message is earlier on the clock than the last one: it is another day. */
+function nextDay(p, min) { const was = lastMin(p); if (min !== null && was !== null && min < was) logOf(p).push({ k: 'sys', html: said('nextday', 'The next day') }); }
+function deliver(b) {
+  if (ST.heard[b.id]) return;
+  const p = b.from, log = logOf(p), room = { from: p };
+  let min = DAYMIN(b.t), last = '';
+  ST.heard[b.id] = 1;
+  nextDay(p, min);
+  const at = log.length;
+  for (const l of b.lines) {
+    const e = lineEntry(room, l);
+    if (e.k === 'idle') continue;
+    if (min !== null) { min += jump(e) || (last && (e.who !== last || strip(e.html || '').length > 70) ? 1 : 0); e.t = pad(Math.floor(min / 60) % 24) + ':' + pad(min % 60); } else e.t = clock();
+    last = e.who || last;
+    log.push(e);
+  }
+  const was = ST.unread[p];
+  ST.unread[p] = { at: was ? was.at : at, n: (was ? was.n : 0) + log.slice(at).filter((e) => e.k !== 'sys').length };
+  save();
+}
+/** What people wrote since a request was put away. Asked for whenever a screen is drawn. */
+const due = () => chatter().filter((b) => !ST.heard[b.id] && ST.closed.includes(b.after) && ST.hold !== b.after);
+/** Someone who comes back with many requests behind them gets the latest thread, not a pile of old ones. */
+function catchUp() {
+  const late = due();
+  late.slice(0, -1).forEach((b) => { ST.heard[b.id] = 1; });
+  if (late.length) deliver(late[late.length - 1]);
+}
+
 /** One line as plain text, for a preview: who wrote it in a team chat, and what a voice note said. */
 function linePlain(m, l) {
   const o = typeof l === 'string' ? { t: l } : l;
   const who = PEOPLE[m.from].group ? PEOPLE[o.who || leadOf(m)].short + ': ' : '';
-  return who + (o.vn ? 'Voice note. ' : '') + strip(fill(o.t || ''));
+  return who + (o.st ? '[' + window.KicauPeople.STICKERS[o.st] + ']' : (o.vn ? 'Voice note. ' : '') + strip(fill(o.t || '')));
 }
 /** The nth message people actually wrote (no file card, grey line or deleted message). */
 function introLine(m, n) {
-  const L = m.intro.filter((l) => l !== '@file' && !(typeof l === 'object' && (l.sys || l.gone)));
+  const L = m.intro.filter((l) => l !== '@file' && !(typeof l === 'object' && (l.sys || l.gone || l.idle)));
   return linePlain(m, L[Math.min(n || 0, L.length - 1)]);
 }
 function fill(s, extra) {
@@ -150,7 +283,7 @@ function paintExample(el) {
   if (ENG.ex[id] === undefined && ENG.api && byId[id] && byId[id].lesson && byId[id].lesson.exFormula) ENG.ex[id] = evalOn(ENG.api, byId[id].cells, 'Z1', byId[id].lesson.exFormula);
   const v = ENG.ex[id];
   const L = byId[el.dataset.exres].lesson;
-  if (v !== undefined) el.innerHTML = `Its result: <b>${esc(L.exDate && typeof v === 'number' ? dateText(v) : fmt(v))}</b>${L.exLabel ? ' ' + esc(L.exLabel) : ''}.`;
+  if (v !== undefined) el.innerHTML = `${said('result', 'Its result:')} <b>${esc(L.exDate && typeof v === 'number' ? dateText(v) : fmt(v))}</b>${L.exLabel ? ' ' + esc(L.exLabel) : ''}.`;
 }
 
 /* ---------- Screen state ---------- */
@@ -168,30 +301,33 @@ function threadList() {
   const seenP = new Set();
   const people = [sideNow(), nextMain()].filter(Boolean).map((m) => m.from);
   for (const m of MAIN.slice().reverse().filter(unlocked).concat(SIDE.filter(wasStarted))) if (!people.includes(m.from)) people.push(m.from);
+  for (const p of Object.keys(ST.unread)) if (!people.includes(p)) people.splice(Math.min(people.length, 1), 0, p);
+  for (const b of chatter()) if (ST.heard[b.id] && logOf(b.from).length && !people.includes(b.from)) people.push(b.from);
   people.push('sari');
   for (const p of people) {
     if (seenP.has(p)) continue;
     seenP.add(p);
     const log = logOf(p);
     const act = activeFor(p);
-    const unread = act && !MST(act.id).started;
+    const news = act && !MST(act.id).started, unread = news || !!ST.unread[p];
     let pv = '', t = '';
-    if (unread) { pv = introLine(act); t = act.due; }
-    else if (log.length) { const last = [...log].reverse().find((e) => e.k === 'text' || e.k === 'answer' || e.k === 'closed'); if (last) { pv = last.k === 'answer' ? 'You: ' + last.formula : last.k === 'closed' ? '✓ Request ' + last.mission + ' closed' : (last.who === 'me' ? 'You: ' : PEOPLE[p].group && PEOPLE[last.who] ? PEOPLE[last.who].short + ': ' : '') + (last.vn ? 'Voice note. ' : '') + last.html; t = last.t || ''; } }
-    out.push({ p, pv: strip(pv), t, unread, typing: !!UI.busy[p] });
+    if (news) { pv = introLine(act); t = act.due; }
+    else if (log.length) { const last = [...log].reverse().find((e) => e.k === 'text' || e.k === 'answer' || e.k === 'closed'); if (last) { pv = last.k === 'answer' ? 'You: ' + last.formula : last.k === 'closed' ? '✓ Request ' + last.mission + ' closed' : (last.who === 'me' ? 'You: ' : PEOPLE[p].group && PEOPLE[last.who] ? PEOPLE[last.who].short + ': ' : '') + (last.vn ? 'Voice note. ' : '') + (last.st ? '[' + window.KicauPeople.STICKERS[last.st] + ']' : last.html); t = last.t || ''; } }
+    out.push({ p, pv: strip(pv), t, unread, count: (ST.unread[p] ? ST.unread[p].n : 0) + (news ? 1 : 0), typing: !!UI.busy[p] });
   }
   if (ST.promoted) for (const p of ['citra', 'dimas']) if (!seenP.has(p)) out.push({ p, pv: strip(fill((logOf(p).slice(-1)[0] || {}).html || '')), t: (logOf(p).slice(-1)[0] || {}).t || '', unread: !ST.opened[p], typing: false });
   return out;
 }
 function rowHTML(r) {
   const P = PEOPLE[r.p];
-  return `<a class="row${UI.person === r.p ? ' on' : ''}${r.unread ? ' unread' : ''}" href="#chat-${r.p}">${avatar(r.p, 42, { on: true, quiet: true })}<div class="body"><b>${esc(P.name)}${P.bank ? ` <span class="ext">${I('bank')}Bank</span>` : ''}<small>${esc(r.t)}</small></b><span class="pv">${r.typing ? `<span class="typing">typing<span class="dots"><i></i><i></i><i></i></span></span>` : esc(r.pv || P.role)}</span></div>${r.unread ? '<span class="ub">1</span>' : ''}</a>`;
+  return `<a class="row${UI.person === r.p ? ' on' : ''}${r.unread ? ' unread' : ''}" href="#chat-${r.p}">${avatar(r.p, 42, { on: true, quiet: true })}<div class="body"><b>${esc(P.name)}${P.bank ? ` <span class="ext">${I('bank')}Bank</span>` : ''}<small>${esc(r.t)}</small></b><span class="pv">${r.typing ? `<span class="typing">${said('typing', 'typing')}<span class="dots"><i></i><i></i><i></i></span></span>` : esc(r.pv || P.role)}</span></div>${r.unread ? `<span class="ub">${r.count || 1}</span>` : ''}</a>`;
 }
 function bankLockRow() {
   if (ST.promoted) return '';
   return `<div class="row lk">${avatar('citra', 42, { dim: true })}<div class="body"><b>Citra <span class="ext">${I('bank')}Bank Kenari</span></b><span class="pv">Opens when you reach Analyst</span></div>${I('lock')}</div>`;
 }
-const unreadCount = () => threadList().filter((r) => r.unread).length;
+/** How many chats have something new, leaving out the one that is open. */
+const unreadCount = (open) => threadList().filter((r) => r.unread && r.p !== open).length;
 function rail(on) {
   const n = unreadCount();
   const a = (href, id, label, key) => `<a href="${href}" class="${on === key ? 'on' : ''}" aria-label="${label}" title="${label}">${I(id)}${key === 'chats' && n ? `<i class="n">${n}</i>` : ''}</a>`;
@@ -206,7 +342,7 @@ function tabs(on) {
 function threadGroups(rows) {
   const part = (title, list) => (list.length ? `<h2 class="sec">${title}</h2>${list.map(rowHTML).join('')}` : '');
   const team = part('Team chats', rows.filter((r) => PEOPLE[r.p].group)), direct = part('Direct messages', rows.filter((r) => !PEOPLE[r.p].group));
-  return rows.length && PEOPLE[rows[0].p].group ? team + direct : direct + team;
+  return rows.length && (PEOPLE[rows[0].p].group || rows.some((r) => r.unread && PEOPLE[r.p].group)) ? team + direct : direct + team;
 }
 function side() {
   const n = ST.closed.length, nx = nextRank(n), rk = rankOf(n);
@@ -355,11 +491,14 @@ function wireSide() {
 
 /* ---------- Chat ---------- */
 function renderChat(p) {
+  due().forEach(deliver);
   UI.person = p;
   const P = PEOPLE[p];
   if (!P) { location.hash = '#desk'; return; }
   if (P.bank && !ST.promoted) { location.hash = '#desk'; return; }
   ST.opened[p] = true;
+  /* Where the new messages start, for as long as this chat stays open. */
+  if (ST.unread[p]) { UI.newFrom = { p, ...ST.unread[p] }; delete ST.unread[p]; } else if (UI.newFrom && UI.newFrom.p !== p) UI.newFrom = null;
   save();
   document.querySelectorAll('.toast').forEach((t) => { if (t.getAttribute('href') === '#chat-' + p) t.remove(); });
   /* After a request closes, its sheet stays up for review until the learner presses Continue. */
@@ -368,15 +507,16 @@ function renderChat(p) {
   const fresh = act && unplayed(act);
   if (fresh) UI.dock = 'min';
   else if (UI.dock === 'min') UI.dock = 'open';
-  const head =`<header class="chathd">${LAP.matches ? '' : `<a class="icb" href="#desk" aria-label="Back to chats">${I('back')}</a>`}<button type="button" class="whob" data-card="${p}" title="${P.group ? 'Who is in this chat?' : 'Who is this?'}">${avatar(p, 40, { on: true, quiet: true })}<span class="who"><b>${esc(P.name)}</b><small class="${UI.busy[p] ? 'live' : ''}" id="whostate">${UI.busy[p] ? 'typing…' : esc(roleLine(P))}</small></span></button>${act && act.side ? '<button type="button" class="btn sm ghost" id="aside" title="Put this one aside and go back to the list">Later</button>' : ''}</header>`;
+  const head =`<header class="chathd">${LAP.matches ? '' : `<a class="icb goback" href="#desk" aria-label="Back to chats${unreadCount(p) ? ', ' + unreadCount(p) + ' unread' : ''}">${I('back')}${unreadCount(p) ? `<i class="n">${unreadCount(p)}</i>` : ''}</a>`}<button type="button" class="whob" data-card="${p}" title="${P.group ? 'Who is in this chat?' : 'Who is this?'}">${avatar(p, 40, { on: true, quiet: true })}<span class="who"><b>${esc(P.name)}</b><small class="${UI.busy[p] ? 'live' : ''}" id="whostate">${UI.busy[p] ? said('typing', 'typing…') : esc(roleLine(P))}</small></span></button>${act && act.side ? '<button type="button" class="btn sm ghost" id="aside" title="Put this one aside and go back to the list">Later</button>' : ''}</header>`;
   const pin = act ? `<button class="pin" id="pin">${I('spark')}<span class="txt"><b>Request ${esc(act.id)}</b> ${esc(strip(act.ask))}</span><span class="tag due">Due ${esc(act.due)}</span></button>` : '';
-  const inner = `<div class="chatwrap"><section class="chatcol">${head}${pin}<div class="wall" id="wall" role="log" aria-live="off" aria-label="Messages"></div>${!act && !held && LIST.some((m) => m.from === p) && !LAP.matches ? `<div class="foot" style="padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)">${aside ? `<button type="button" class="btn wide" data-carry="${esc(aside.id)}">Carry on with ${esc(aside.job[0])}</button>` : `<a class="btn wide" href="${nextMain() ? '#chat-' + nextMain().from : '#desk'}">${nextMain() ? `Next: ${esc(PEOPLE[nextMain().from].short)}` : 'Back to chats'}</a>`}</div>` : ''}</section>${act ? dockHTML(act) : held ? reviewHTML(held) : LAP.matches ? idlePanel(p) : ''}</div>`;
+  const inner = `<div class="chatwrap"><section class="chatcol">${head}${pin}<div class="wall" id="wall" lang="${ST.lang === 'en' ? 'en' : 'id'}" role="log" aria-live="off" aria-label="Messages"></div>${!act && !held && (LIST.some((m) => m.from === p) || PEOPLE[p].group) && !LAP.matches ? `<div class="foot" style="padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)">${aside ? `<button type="button" class="btn wide" data-carry="${esc(aside.id)}">Carry on with ${esc(aside.job[0])}</button>` : `<a class="btn wide" href="${nextMain() ? '#chat-' + nextMain().from : '#desk'}">${nextMain() ? `Next: ${esc(PEOPLE[nextMain().from].short)}` : 'Back to chats'}</a>`}</div>` : ''}</section>${act ? dockHTML(act) : held ? reviewHTML(held) : LAP.matches ? idlePanel(p) : ''}</div>`;
   app.innerHTML = shell('chat', inner);
   wireSide();
   if ($('#aside')) $('#aside').onclick = putAside;
   if ($('#pin')) $('#pin').onclick = (e) => e.currentTarget.classList.toggle('open');
   document.querySelectorAll('[data-carry]').forEach((b) => { b.onclick = () => openSide(b.dataset.carry); });
   renderWall();
+  if (UI.newFrom && !UI.newFrom.seen) { UI.newFrom.seen = true; const nu = $('#wall .new'); if (nu) nu.scrollIntoView({ block: 'start' }); }
   /* With several requests in one chat, the wall opens where the one on the sheet begins, not where the newest does. */
   const on = act || held, cuts = logOf(p).filter((e) => e.k === 'divider');
   if (on && !fresh && cuts.length && cuts[cuts.length - 1].mission !== on.id) { const d = $(`#wall [data-req="${on.id}"]`); if (d) d.scrollIntoView({ block: 'start' }); }
@@ -483,7 +623,7 @@ function miniLine(e) {
   else if (e.k === 'pick') t = esc(fmt(e.value) + ' distributors need review');
   else if (e.k === 'nudge') t = `<i>${esc(e.title)}.</i> ${esc(e.plain || '')}`;
   else if (e.k === 'lesson') { const m = LIST.find((x) => x.id === e.mission); t = m && m.lesson ? '<i>Lesson:</i> ' + esc(strip(m.lesson.idea)) : ''; }
-  else if (e.k === 'text' || e.k === 'hint' || e.k === 'sari') t = (e.vn ? '<i>Voice note.</i> ' : '') + esc(strip(fill(e.html || '')));
+  else if (e.k === 'text' || e.k === 'hint' || e.k === 'sari') t = (e.vn ? '<i>Voice note.</i> ' : '') + esc(e.st ? '[' + window.KicauPeople.STICKERS[e.st] + ']' : strip(fill(e.html || '')));
   else return '';
   return t ? `<p class="mm${me ? ' me' : ''}"><b>${esc(who)}</b> ${t}</p>` : '';
 }
@@ -503,7 +643,7 @@ function miniNew(e) {
   if (!expanded || UI.miniOpen) return;
   el.classList.add('unread');
   const pill = $('#minipill');
-  if (pill) pill.innerHTML = `${avatar(e.who, 28)}<span class="mp-t" id="minitext">${esc(PEOPLE[e.who].short + ': ' + strip(fill(e.html || e.title || 'Lesson')))}</span><i class="dot" aria-hidden="true"></i>`;
+  if (pill) pill.innerHTML = `${avatar(e.who, 28)}<span class="mp-t" id="minitext">${esc(PEOPLE[e.who].short + ': ' + (e.st ? '[' + window.KicauPeople.STICKERS[e.st] + ']' : strip(fill(e.html || e.title || 'Lesson'))))}</span><i class="dot" aria-hidden="true"></i>`;
   const b = $('#dockmax');
   if (b) b.classList.add('unread');
 }
@@ -516,25 +656,40 @@ function idlePanel(p) {
 }
 
 /** Messages from someone, one at a time, with a typing bubble between them. */
+/* How fast people type: some with one finger, some without looking. */
+const PACE = { hendra: 1.7, anton: 1.5, lestari: 1.3, joko: 1.3, citra: 1.15, ratna: .8, yoga: .85, bayu: .8, tika: .65, reza: .8 };
 async function play(p, entries, gap) {
   UI.busy[p] = true;
   await introGate;
+  let last = '';
   for (const e of entries) {
     const by = UI.typer[p] = e.k === 'sys' ? '' : e.who;
-    if (UI.person === p) { const w = $('#whostate'); if (w) { w.textContent = PEOPLE[p].group && by && by !== 'sari' ? PEOPLE[by].short + ' is typing…' : 'typing…'; w.className = 'live'; } renderWall(true); }
-    await wait(e.k === 'sys' ? 250 : e.who === 'sari' || e.k === 'lesson' || e.k === 'nudge' || e.k === 'hint' ? 500 : Math.min(1500, 450 + strip(e.html || '').length * 12));
-    e.t = e.t || clock();
+    if (UI.person === p) { const w = $('#whostate'); if (w) { w.textContent = PEOPLE[p].group && by && by !== 'sari' ? PEOPLE[by].short + ' ' + said('typing', 'is typing…') : said('typing', 'typing…'); w.className = 'live'; } renderWall(true); }
+    await wait(e.k === 'sys' ? 250 : e.who === 'sari' || e.k === 'lesson' || e.k === 'nudge' || e.k === 'hint' ? 500 : Math.min(1900, (450 + strip(e.html || '').length * 12) * (PACE[e.who] || 1)));
+    if (e.k === 'idle') {
+      /* They think better of it: the dots go, nothing comes. */
+      await wait(900);
+      UI.typer[p] = '';
+      if (UI.person === p) { const w = $('#whostate'); if (w) { w.textContent = roleLine(PEOPLE[p]); w.className = ''; } renderWall(false, true); }
+      await wait(1100);
+      later(p, 1);
+      continue;
+    }
+    later(p, jump(e) || (last && (e.who !== last || strip(e.html || '').length > 70) ? 1 : 0));
+    last = e.who || last;
+    e.t = e.t || stamp(p);
     logOf(p).push(e);
     save();
     if (UI.person === p) {
       miniNew(e);
       const who = e.who && e.who !== 'me' ? PEOPLE[e.who].short : '';
-      say(e.k === 'file' ? who + ' sent ' + byId[e.mission].file : e.k === 'lesson' ? who + ': ' + byId[e.mission].lesson.idea : (who ? who + ': ' : '') + (e.html || (e.title ? e.title + '. ' + (e.plain || '') : '')));
+      say(e.k === 'file' ? who + ' sent ' + byId[e.mission].file : e.k === 'lesson' ? who + ': ' + byId[e.mission].lesson.idea : (who ? who + ': ' : '') + (e.st ? 'sticker, ' + window.KicauPeople.STICKERS[e.st] : e.html || (e.title ? e.title + '. ' + (e.plain || '') : '')));
       renderWall();
     }
     await wait(gap || 160);
   }
   UI.busy[p] = false;
+  UI.quietSince = Date.now();
   if (UI.person === p) { const w = $('#whostate'); if (w) { w.textContent = roleLine(PEOPLE[p]); w.className = ''; } renderWall(); }
   setTimeout(() => wake(p), 0);
 }
@@ -551,7 +706,13 @@ async function startMission(m) {
   const st = MST(m.id);
   st.started = true;
   markDay();
+  /* Two requests from one chat on the same day: the second waits until the first is done, however long that took. */
+  const due = DAYMIN(m.due), before = [...logOf(m.from)].reverse().find((e) => e.k === 'divider'), prev = before && byId[before.mission];
+  let start = due === null ? null : due - 25;
+  if (start !== null && prev && prev.chapter === m.chapter && !m.side && DAYMIN(prev.due) < due && lastMin(m.from) !== null) start = Math.max(start, lastMin(m.from) + 1);
+  nextDay(m.from, start);
   logOf(m.from).push({ k: 'divider', mission: m.id });
+  if (start !== null) ST.time[m.from] = start;
   save();
   /* The chat is open, so its unread mark goes, here and in the count beside Chats. */
   document.querySelectorAll('.side .row.on').forEach((r) => { r.classList.remove('unread'); const u = r.querySelector('.ub'); if (u) u.remove(); });
@@ -585,8 +746,9 @@ function entryHTML(e, i, log) {
       const cont = prev && (prev.k === 'text' || prev.k === 'file') && prev.who === e.who;
       const q = e.re ? /^([^:]{1,24}):\s*([\s\S]*)$/.exec(e.re) : null;
       const quote = e.re ? `<span class="qt">${q ? `<b>${esc(strip(q[1]))}</b>${esc(strip(q[2]))}` : esc(strip(e.re))}</span>` : '';
+      if (e.st) return `<div class="b them stk${cont ? ' cont' : ''}${e.react ? ' has-react' : ''}${senderHTML(e, cont).cls}">${senderHTML(e, cont).html}<img src="${window.KicauPeople.sticker(e.st)}" alt="Sticker: ${esc(window.KicauPeople.STICKERS[e.st])}" width="150" height="150"><div class="t">${esc(e.t)}</div>${e.react ? `<span class="react">${I('thumb')}<b>1</b></span>` : ''}</div>`;
       const text = e.vn ? voiceHTML(e) : e.gone ? `<span class="gone">${esc(e.html)}</span>` : String(e.html).replace('{name}', esc(ST.name));
-      return `<div class="b ${me ? 'me' : 'them'}${cont ? ' cont' : ''}${e.react ? ' has-react' : ''}${senderHTML(e, cont).cls}">${senderHTML(e, cont).html}${e.fwd ? `<small class="fw">${I('fwd')}Forwarded</small>` : ''}${quote}${text}<div class="t">${esc(e.t)}${me ? I('check2') : ''}</div>${e.react ? `<span class="react">${I('thumb')}<b>1</b></span>` : ''}</div>`;
+      return `<div class="b ${me ? 'me' : 'them'}${cont ? ' cont' : ''}${e.react ? ' has-react' : ''}${senderHTML(e, cont).cls}">${senderHTML(e, cont).html}${e.fwd ? `<small class="fw">${I('fwd')}${said('fwd', 'Forwarded')}</small>` : ''}${quote}${text}<div class="t">${esc(e.t)}${me ? I('check2') : ''}</div>${e.react ? `<span class="react">${I('thumb')}<b>1</b></span>` : ''}</div>`;
     }
     case 'sys': return `<span class="sysl">${e.html}</span>`;
     case 'file': {
@@ -597,8 +759,8 @@ function entryHTML(e, i, log) {
     }
     case 'lesson': {
       const L = m.lesson;
-      const ex = L.ex ? `<ol>${L.ex.map(([c, n]) => `<li><code>${esc(c)}</code><span>${esc(n)}</span></li>`).join('')}</ol><p class="exres" data-exres="${m.id}">Working out its result…</p>` : '';
-      return `<div class="mentor lesson">${avatar('sari', 34, { card: true })}<div class="body"><small>Mbak Sari · ${isClosed(m) ? 'what you used' : 'before you start'}</small><p class="idea">${esc(L.idea)}</p>${L.teach}<details${e.open && !isClosed(m) ? ' open' : ''} class="more"><summary>${L.ex ? 'The example, line by line' : 'Where you have seen this'}</summary>${ex}${L.bridge ? `<p class="bridge"><b>In real life:</b> ${esc(L.bridge)}</p>` : ''}</details></div></div>`;
+      const ex = L.ex ? `<ol>${L.ex.map(([c, n]) => `<li><code>${esc(c)}</code><span>${esc(n)}</span></li>`).join('')}</ol><p class="exres" data-exres="${m.id}">${said('working', 'Working out its result…')}</p>` : '';
+      return `<div class="mentor lesson">${avatar('sari', 34, { card: true })}<div class="body"><small>Mbak Sari · ${isClosed(m) ? said('used', 'what you used') : said('before', 'before you start')}</small><p class="idea">${esc(L.idea)}</p>${L.teach}<details${e.open && !isClosed(m) ? ' open' : ''} class="more"><summary>${L.ex ? said('example', 'The example, line by line') : said('seen', 'Where you have seen this')}</summary>${ex}${L.bridge ? `<p class="bridge"><b>${said('life', 'In real life:')}</b> ${esc(L.bridge)}</p>` : ''}</details></div></div>`;
     }
     case 'answer': {
       let rows = '';
@@ -606,13 +768,13 @@ function entryHTML(e, i, log) {
         const hit = MS.rows.filter((r) => r.distributor === MS.target);
         rows = `<table><tbody>${hit.slice(0, 2).map((r) => `<tr><td>${esc(r.product)}</td><td class="n">${m.id === '1.6' ? fmt(r.net) : dateText(window.KenariData.toSerial(r.date))}</td></tr>`).join('')}<tr class="more"><td>and ${hit.length - 2} more rows</td><td class="n">${hit.length} of ${MS.rows.length}</td></tr></tbody></table>`;
       }
-      return `<div class="b me"><span class="code">${esc(e.formula)}</span><div class="ans"><div class="rh${m.spill ? ' col' : ''}"><span>${m.spill ? 'Spills from ' + esc(m.spill.anchor) : m.fill ? esc(m.fill.col + m.fill.first + ':' + m.fill.col + m.fill.last) + ', ' + (e.rows || '') + ' rows' : esc(m.answerCell || 'Answer')}${e.ok && m.id === '1.6' ? ', ' + esc(MS.target) : ''}</span><b${m.spill ? ' class="sum"' : ''}>${esc(fmt(e.value))}</b></div>${rows}</div><div class="t">${esc(e.t)}${I('check2')}</div></div>`;
+      return `<div class="b me"><span class="code">${esc(e.formula)}</span><div class="ans"><div class="rh${m.spill || m.fill ? ' col' : ''}"><span>${m.spill ? 'Spills from ' + esc(m.spill.anchor) : m.fill ? esc(m.fill.col + m.fill.first + ':' + m.fill.col + m.fill.last) + ', ' + (e.rows || '') + ' rows' : esc(m.answerCell || 'Answer')}${e.ok && m.id === '1.6' ? ', ' + esc(MS.target) : ''}</span><b${m.spill || m.fill ? ' class="sum"' : ''}>${esc(fmt(e.value))}</b></div>${rows}</div><div class="t">${esc(e.t)}${I('check2')}</div></div>`;
     }
     case 'upload': return `<div class="b me"><div class="file" style="margin:0"><span class="xl">X</span><span><b>${fileName(e.name)}</b><small>${esc(e.summary)}</small></span></div><div class="t">${esc(e.t)}${I('check2')}</div></div>`;
     case 'built': return `<div class="b me"><span class="code">${esc(e.text)}</span>${e.html ? `<div class="ans bans">${e.html}</div>` : ''}<div class="t">${esc(e.t)}${I('check2')}</div></div>`;
     case 'pick': return `<div class="b me"><b>${esc(fmt(e.value))}</b> distributors need review.<div class="t">${esc(e.t)}${I('check2')}</div></div>`;
-    case 'nudge': return `<div class="mentor warn">${avatar('sari', 34, { card: true })}<div class="body"><small>Mbak Sari${e.pre ? ' · before you send' : ''}</small><p><b>${esc(e.title)}</b></p><p>${esc(e.plain)}</p>${e.fix && (!e.mission || (activeFor(UI.person) || {}).id === e.mission) ? `<div class="acts"><button class="btn sm" data-fix="${esc(e.fix.formula)}">${esc(e.fix.label)}</button></div>` : ''}</div></div>`;
-    case 'hint': return `<div class="mentor">${avatar('sari', 34, { card: true })}<div class="body"><small>${I('coffee')} Coffee with Mbak Sari${e.n ? ' · number ' + e.n + ' today' : ''}</small><p>${e.html}</p></div></div>`;
+    case 'nudge': return `<div class="mentor warn">${avatar('sari', 34, { card: true })}<div class="body"><small>Mbak Sari${e.pre ? ' · ' + said('presend', 'before you send') : ''}</small><p><b>${esc(e.title)}</b></p><p>${esc(e.plain)}</p>${e.fix && (!e.mission || (activeFor(UI.person) || {}).id === e.mission) ? `<div class="acts"><button class="btn sm" data-fix="${esc(e.fix.formula)}">${esc(e.fix.label)}</button></div>` : ''}</div></div>`;
+    case 'hint': return `<div class="mentor">${avatar('sari', 34, { card: true })}<div class="body"><small>${I('coffee')} ${said('cup', 'Coffee with Mbak Sari')}${e.n ? ' · ' + said('cupno', 'number {n} today').replace('{n}', e.n) : ''}</small><p>${e.html}</p></div></div>`;
     case 'sari': return `<div class="mentor">${avatar('sari', 34, { card: true })}<div class="body"><small>Mbak Sari</small><p>${e.html}</p></div></div>`;
     case 'choices': {
       if (isClosed(m) || MST(m.id).right) return '';
@@ -648,15 +810,15 @@ function confetti(n) {
   }
   return h + '</div>';
 }
-function renderWall(typing) {
+function renderWall(typing, still) {
   const w = $('#wall');
   if (!w || !UI.person) return;
   const log = logOf(UI.person);
-  const head = !log.length && !UI.busy[UI.person] ? `<span class="day">${esc(PEOPLE[UI.person].short)} has not written yet</span>` : `<span class="day">${DAYS[new Date().getDay()]}</span>`;
+  const head = !log.length && !UI.busy[UI.person] ? `<span class="day">${esc(PEOPLE[UI.person].short)} has not written yet</span>` : `<span class="day">${said('days', DAYS.join(',')).split(',')[new Date().getDay()]}</span>`;
   /* Only a new message moves in. The ones already there stay still when the wall is drawn again. */
   const from = UI.drawn && UI.drawn.p === UI.person && UI.drawn.n <= log.length ? UI.drawn.n : log.length;
   UI.drawn = { p: UI.person, n: log.length };
-  w.innerHTML = head + log.map((e, i) => (i >= from ? entryHTML(e, i, log).replace('class="b ', 'class="b in ') : entryHTML(e, i, log))).join('') + ((typing || UI.busy[UI.person]) ? `<div class="b them typingb${PEOPLE[UI.person].group && UI.typer[UI.person] && UI.typer[UI.person] !== 'sari' ? ' tm' : ''}" aria-label="typing">${PEOPLE[UI.person].group && UI.typer[UI.person] && UI.typer[UI.person] !== 'sari' ? avatar(UI.typer[UI.person], 28) : ''}<span class="typing"><span class="dots"><i></i><i></i><i></i></span></span></div>` : '');
+  w.innerHTML = head + log.map((e, i) => (UI.newFrom && UI.newFrom.p === UI.person && UI.newFrom.at === i ? `<span class="sysl new">${said('unread', UI.newFrom.n === 1 ? '1 unread message' : '{n} unread messages').replace('{n}', UI.newFrom.n)}</span>` : '') + (i >= from ? entryHTML(e, i, log).replace('class="b ', 'class="b in ') : entryHTML(e, i, log))).join('') + ((typing || UI.busy[UI.person]) && !still ? `<div class="b them typingb${PEOPLE[UI.person].group && UI.typer[UI.person] && UI.typer[UI.person] !== 'sari' ? ' tm' : ''}" aria-label="typing">${PEOPLE[UI.person].group && UI.typer[UI.person] && UI.typer[UI.person] !== 'sari' ? avatar(UI.typer[UI.person], 28) : ''}<span class="typing"><span class="dots"><i></i><i></i><i></i></span></span></div>` : '');
   w.querySelectorAll('[data-exres]').forEach(paintExample);
   /* A new lesson is taller than the chat: stop where it starts, with the last messages still in view above it. */
   const last = log[log.length - 1], cards = w.querySelectorAll('.lesson'), card = last && last.k === 'lesson' && cards[cards.length - 1];
@@ -1030,7 +1192,7 @@ function replyFor(m, v) {
   if (v.code === 'frozen') return m.replies.frozen;
   if (v.code === 'typed') return m.replies.typed;
   /* A wrong number nobody expected: each colleague says so in their own way. */
-  return PEOPLE[leadOf(m)].off || 'I get a different number than {value}. Which column and which rows did you use?';
+  return PEOPLE[leadOf(m)].off || said('off', 'I get a different number than {value}. Which column and which rows did you use?');
 }
 async function send() {
   const m = current();
@@ -1048,7 +1210,7 @@ async function send() {
   window.__lastVerdict = Object.assign({ mid: m.id }, v);
   const st = MST(m.id);
   if (v.state === 'empty' || v.state === 'error') {
-    await play(m.from, [{ k: 'nudge', who: 'sari', pre: true, mission: m.id, title: v.title, plain: v.plain, fix: v.fix }]);
+    await play(m.from, [{ k: 'nudge', who: 'sari', pre: true, mission: m.id, title: tr(v.title), plain: tr(v.plain), fix: v.fix && { ...v.fix, label: tr(v.fix.label) } }]);
     return;
   }
   st.attempts++;
@@ -1059,7 +1221,7 @@ async function send() {
   st.shown = shown;
   st.shownVals = colVals;
   st.shownOk = v.state === 'pass';
-  logOf(m.from).push({ k: 'answer', who: 'me', mission: m.id, formula, value: shown, rows: colVals ? colVals.length : 0, ok: v.state === 'pass', t: clock() });
+  logOf(m.from).push({ k: 'answer', who: 'me', mission: m.id, formula, value: shown, rows: colVals ? colVals.length : 0, ok: v.state === 'pass', t: answered(m.from) });
   save();
   fillRefs(m).forEach((ref, i) => {
     const td = $(`#gw td[data-ref="${ref}"]`);
@@ -1073,7 +1235,7 @@ async function send() {
     st.solved = formula;
     await passed(m, vals);
   } else {
-    await play(m.from, [lineEntry(m, replyFor(m, v), vals), { k: 'nudge', who: 'sari', title: v.title, plain: v.plain }]);
+    await play(m.from, [lineEntry(m, replyFor(m, v), vals), { k: 'nudge', who: 'sari', title: tr(v.title), plain: tr(v.plain) }]);
   }
 }
 /** A right answer: it is noted first, so closing the page during the thank-you does not lose it. */
@@ -1089,7 +1251,7 @@ async function passed(m, extra) {
     UI.busy[m.from] = true;
     if (UI.person === m.from) { UI.typer[m.from] = 'sari'; }
     await wait(900);
-    await play(m.from, [{ k: 'sari', who: 'sari', html: esc(m.after) }]);
+    await play(m.from, [{ k: 'sari', who: 'sari', html: m.after }]);
   }
 }
 /** Close a request in the saved progress: the count, the card in the chat, a promotion or the graduation when it is time. */
@@ -1102,14 +1264,14 @@ function closeRequest(m) {
   const promotedNow = ST.closed.length >= 8 && !ST.promoted;
   if (promotedNow) {
     ST.promoted = true;
-    ST.logs.citra = [{ k: 'text', who: 'citra', html: 'Halo ' + esc(ST.name) + ', Citra from Bank Kenari. We lend to most of the distributors you have been adding up all week.', t: clock() }, { k: 'text', who: 'citra', html: 'Bu Lestari tells me you read a macro before you ran it. I like people who do that.', t: clock() }, { k: 'text', who: 'citra', html: 'I have a collection list for you. Finish your lunch first.', t: clock() }];
-    ST.logs.dimas = [{ k: 'text', who: 'dimas', html: 'Congrats on Analyst. Dimas here, I look after the loan portfolio.', t: clock() }, { k: 'text', who: 'dimas', html: 'Your sales and our loans are about the same fourteen distributors. As far as I know, nobody has ever put the two side by side. You see where this is going.', t: clock() }];
+    ST.logs.citra = opener('citra', ['Halo {name}, Citra from Bank Kenari. We lend to most of the distributors you have been adding up all week.', 'Bu Lestari tells me you read a macro before you ran it. I like people who do that.', 'I have a collection list for you. Open it tomorrow morning. Go home first.'], '17:24');
+    ST.logs.dimas = opener('dimas', ['Congrats on Analyst. Dimas here, I look after the loan portfolio.', 'Your sales and our loans are about the same fourteen distributors. As far as I know, nobody has ever put the two side by side. You see where this is going.'], '17:31');
   }
   if (promotedNow) ST.promoDue = true;
   /* Those who had finished before the list existed graduate with the last request in it. */
   if (!ST.finale && MAIN.every(isClosed) && (!m.side || SIDE.every(isClosed))) ST.finaleDue = true;
   ST.hold = m.id;
-  logOf(m.from).push({ k: 'closed', mission: m.id, n: ST.closed.length, coffees: st.coffees, attempts: st.attempts, at: Date.now(), t: clock() });
+  logOf(m.from).push({ k: 'closed', mission: m.id, n: ST.closed.length, coffees: st.coffees, attempts: st.attempts, at: Date.now(), t: stamp(m.from) });
   save();
 }
 /** After a reload: a right answer whose thank-you was cut off is closed now, and a request that was still being written is written again. */
@@ -1118,7 +1280,7 @@ function recover() {
     const log = ST.logs[m.from] || [];
     if (!isClosed(m) && ((ST.missions[m.id] || {}).right || log.some((e) => e.mission === m.id && e.ok === true))) {
       closeRequest(m);
-      if (m.after) log.push({ k: 'sari', who: 'sari', html: esc(m.after), t: clock() });
+      if (m.after) log.push({ k: 'sari', who: 'sari', html: m.after, t: stamp(m.from) });
     }
   }
   for (const log of Object.values(ST.logs)) {
@@ -1141,7 +1303,7 @@ async function coffee() {
   save();
   const btn = $('#coffee');
   if (btn) { const l = coffeesLeft(); btn.querySelector('i').textContent = l; btn.classList.toggle('out', !l); }
-  const extra = left ? '' : 'That is coffee number ' + ST.coffee.used + ' today, so forgive me if I yawn. ';
+  const extra = left ? '' : fill(said('coffee', 'That is coffee number {n} today, so forgive me if I yawn. '), { n: ST.coffee.used });
   await play(m.from, [{ k: 'hint', who: 'sari', html: extra + esc(m.hints[i]), n: ST.coffee.used }]);
 }
 
@@ -1201,9 +1363,9 @@ function wireMacro(m) {
     const st = MAC.state;
     const at = st.done ? st.line : st.pc;
     document.querySelectorAll('#codev .ln').forEach((el) => { const on = +el.dataset.i === at; el.classList.toggle('now', on); if (on) within($('#codev'), el); });
-    $('#say').innerHTML = `<small>${st.steps === 0 ? 'About to run' : st.done ? 'Finished' : 'What that line did'}</small>${esc(st.say)}`;
+    $('#say').innerHTML = `<small>${st.steps === 0 ? said('torun', 'About to run') : st.done ? said('ran', 'Finished') : said('did', 'What that line did')}</small>${esc(steps(st.say))}`;
     const vars = Object.values(st.vars);
-    $('#vars').innerHTML = vars.length ? vars.map((x) => `<span>${esc(x.name)}<b>${esc(x.v)}</b></span>`).join('') : '<span>No variables yet</span>';
+    $('#vars').innerHTML = vars.length ? vars.map((x) => `<span>${esc(x.name)}<b>${esc(x.v)}</b></span>`).join('') : `<span>${said('novars', 'No variables yet')}</span>`;
     let h = `<table class="gx"><thead><tr><th class="cn"></th>${MCOLS.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>`;
     for (let r = 1; r <= last; r++) {
       h += `<tr><th>${r}</th>`;
@@ -1225,7 +1387,7 @@ function wireMacro(m) {
   const ask = async () => {
     const log = logOf(m.from);
     if (log.some((e) => e.k === 'choices' && e.mission === m.id)) return;
-    await play(m.from, [{ k: 'text', who: leadOf(m), html: 'So, how many do I have to call this week?' }, { k: 'choices', mission: m.id }]);
+    await play(m.from, [{ k: 'text', who: leadOf(m), html: said('howmany', 'So, how many do I have to call this week?') }, { k: 'choices', mission: m.id }]);
   };
   $('#mstep').onclick = () => { MAC.step(); draw(); };
   $('#mend').onclick = () => { MAC.runToEnd(); draw(); };
@@ -1243,13 +1405,13 @@ async function pick(n) {
   const st = MST(m.id);
   st.attempts++;
   const ok = n === m.answer;
-  logOf(m.from).push({ k: 'pick', who: 'me', mission: m.id, value: n, ok, t: clock() });
+  logOf(m.from).push({ k: 'pick', who: 'me', mission: m.id, value: n, ok, t: answered(m.from) });
   save();
   renderWall();
   if (ok) {
     await passed(m, { value: n });
   } else {
-    await play(m.from, [lineEntry(m, m.replies.wrong), { k: 'sari', who: 'sari', html: 'Run it to the end, then look at <b>F1</b>. The macro writes its count there.' }]);
+    await play(m.from, [lineEntry(m, m.replies.wrong), { k: 'sari', who: 'sari', html: tr('Run it to the end, then look at <b>F1</b>. The macro writes its count there.') }]);
   }
 }
 
@@ -1277,7 +1439,7 @@ function sheetAsTable(cells, cols, last, dateCols, first, dateCells, times) {
 }
 function aiText(m) {
   const plain = (h) => String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*<p>/gi, '\n').replace(/<\/?[a-z][^>]*>/gi, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
-  const task = m.practice ? plain(m.statement) : [(m.intro || []).filter((l) => l !== '@file' && !(typeof l === 'object' && (l.sys || l.gone))).map((l) => linePlain(m, l)).join('\n'), 'In short: ' + plain(m.ask)].join('\n');
+  const task = m.practice ? plain(m.statement) : [(m.intro || []).filter((l) => l !== '@file' && !(typeof l === 'object' && (l.sys || l.gone || l.idle))).map((l) => linePlain(m, l)).join('\n'), 'In short: ' + plain(m.ask)].join('\n');
   const where = m.spill ? `Type one formula in ${m.answerCell}; it spills.` : m.fill ? `Type the formula in ${m.answerCell} and fill it down to ${m.fill.col}${m.fill.last}.` : `The answer goes in ${m.answerCell}.`;
   const parts = [`I am learning Excel on Kenari Excel Lab (Microsoft 365). Please coach me: explain the idea and point out my mistake, but do not give me the full formula unless I ask for it.`, '', `Task${m.practice ? ' (practice problem ' + m.n + ', ' + m.difficulty + ')' : ' (request ' + m.id + ')'}:`, task, where, ''];
   for (const b of booksOf(m)) for (const sh of b.sheets) {
@@ -1308,7 +1470,6 @@ async function copyForAI(m) {
   el.querySelector('button').onclick = () => el.remove();
 }
 const dlButton = () => `<button class="icb dl" id="dlx" aria-label="Download for Excel" title="Download for Excel">${I('download')}</button>`;
-/** The request's sheet as a real .xlsx: the same cells, headers in bold, the answer cells marked. */
 /** Write a sheet's cells into an ExcelJS worksheet: bold headers, dates as dates, thousands separators. */
 function fillWorksheet(ws, cells, o) {
   for (const [ref, v] of Object.entries(cells)) {
@@ -1374,22 +1535,22 @@ async function downloadXlsx(m) {
     flash('Excel export needs the internet the first time.');
   } finally { if (btn) btn.disabled = false; }
 }
-function flash(text) {
+function flash(text, ms) {
   document.querySelectorAll('.flashmsg').forEach((x) => x.remove());
   const el = document.createElement('div');
   el.className = 'flashmsg';
   el.setAttribute('role', 'status');
   el.textContent = text;
   document.body.append(el);
-  setTimeout(() => el.remove(), 3200);
+  setTimeout(() => el.remove(), ms || 3200);
 }
 function excelDockHTML(m) {
   return `<section class="dock ${LAP.matches ? 'open' : UI.dock === 'min' ? 'open' : UI.dock}" id="dock" aria-label="Real Excel request">
     <button class="grab" id="grab" aria-label="Make the workbook bigger or smaller"></button>
     <div class="shd"><span class="xl">X</span><span class="nm">${esc(m.file)}</span><small>· real Excel</small>${maxButton()}</div>
-    <div class="xsteps"><div class="xstep"><b>1</b><span>${m.books && m.books.length > 1 ? `Download the ${m.books.length} files and open them all in Excel` : 'Download the file'}</span><button class="btn sm" id="xdl">${I('download')}Download for Excel</button></div>
-    <div class="xstep"><b>2</b><span>${m.xstep ? m.xstep : m.pivotCheck ? 'Insert a PivotTable: Distributor in Rows, Sum of Net in Values, then save' : m.spill ? `Type one formula in <code>${esc(m.answerCell)}</code> in Excel and let it spill, then save` : m.fill ? `Type the formula in <code>${esc(m.answerCell)}</code> and copy it down to <code>${esc(m.fill.col + m.fill.last)}</code> in Excel, then save` : `Type the formula in <code>${esc(m.answerCell)}</code> in Excel, then save`}</span></div>
-    <div class="xstep"><b>3</b><span>Send the file back</span><label class="btn sm" for="xup">${I('upload')}Upload .xlsx</label><input type="file" id="xup" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" class="sr"></div></div>
+    <div class="xsteps"><div class="xstep"><b>1</b><span>${m.books && m.books.length > 1 ? said('getmany', 'Download the {n} files and open them all in Excel').replace('{n}', m.books.length) : said('getone', 'Download the file')}</span><button class="btn sm" id="xdl">${I('download')}Download for Excel</button></div>
+    <div class="xstep"><b>2</b><span>${m.xstep ? m.xstep : m.pivotCheck ? said('dopivot', 'Insert a PivotTable: Distributor in Rows, Sum of Net in Values, then save') : (m.spill ? said('dospill', 'Type one formula in {a} in Excel and let it spill, then save') : m.fill ? said('dofill', 'Type the formula in {a} and copy it down to {b} in Excel, then save') : said('doone', 'Type the formula in {a} in Excel, then save')).replace('{a}', `<code>${esc(m.answerCell)}</code>`).replace('{b}', m.fill ? `<code>${esc(m.fill.col + m.fill.last)}</code>` : '')}</span></div>
+    <div class="xstep"><b>3</b><span>${said('sendback', 'Send the file back')}</span><label class="btn sm" for="xup">${I('upload')}Upload .xlsx</label><input type="file" id="xup" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" class="sr"></div></div>
     <div class="gw" id="gw">${gridHTML(m)}</div></section>`;
 }
 /** Read an uploaded workbook and judge column I: every grade right, and every cell a formula. */
@@ -1415,7 +1576,7 @@ async function checkUpload(m, buf, name) {
   const wrongRow = got.findIndex((v, i) => !Check.same(typeof v === 'string' && /^\d+$/.test(v) ? +v : v, want[i], m.precision, m.exactCase));
   const needF = m.valuesOnly ? 0 : m.spill ? 1 : got.length;
   const ok = !readErr && formulas >= needF && wrongRow < 0;
-  logOf(m.from).push({ k: 'upload', who: 'me', mission: m.id, name: name || 'workbook.xlsx', summary: readErr ? 'could not be read' : `${formulas} of ${got.length} cells are formulas`, t: clock() });
+  logOf(m.from).push({ k: 'upload', who: 'me', mission: m.id, name: name || 'workbook.xlsx', summary: readErr ? 'could not be read' : `${formulas} of ${got.length} cells are formulas`, t: answered(m.from) });
   save();
   renderWall();
   if (ok) {
@@ -1425,11 +1586,11 @@ async function checkUpload(m, buf, name) {
     return;
   }
   const row = !m.fill && !m.spill ? 4 : m.spill ? +m.spill.anchor.slice(1) + Math.floor(Math.max(0, wrongRow) / m.spill.cols) : m.fill.first + Math.max(0, wrongRow);
-  const reply = readErr ? 'I cannot open that file. Is it the .xlsx you downloaded, saved as Excel Workbook?'
+  const reply = readErr ? said('nofile', 'I cannot open that file. Is it the .xlsx you downloaded, saved as Excel Workbook?')
     : formulas < needF && wrongRow < 0 ? m.replies.typed
-    : m.rowReply ? fill(m.rowReply, { row, got: esc(fmt(got[wrongRow] == null ? 'nothing' : got[wrongRow])), want: esc(fmt(want[wrongRow])), key: esc(m.cells[(m.keyCol || 'B') + row]) })
-    : `Row ${row} says ${esc(fmt(got[wrongRow] === undefined || got[wrongRow] === null ? 'nothing' : got[wrongRow]))}, but ${esc(m.cells['B' + row])} is ${m.cells['F' + row]} days late, so our rule gives ${esc(fmt(want[wrongRow]))}.`;
-  await play(m.from, [{ k: 'text', who: leadOf(m), html: reply }, { k: 'sari', who: 'sari', html: readErr ? 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' : m.valuesOnly ? 'Click the <b>' + esc(m.sheetName || 'Sheet1') + '</b> tab, then run the macro again so column ' + esc(m.fill.col) + ' is filled in. Save, and upload again.' : 'Fix it in Excel, save, and upload again. Your formula should start in <b>' + m.answerCell + '</b>' + (m.spill ? '.' : ' and be copied down with the fill handle.') }]);
+    : m.rowReply ? fill(m.rowReply, { row, got: esc(fmt(got[wrongRow] == null || got[wrongRow] === '' ? said('empty', 'nothing') : got[wrongRow])), want: esc(fmt(want[wrongRow])), key: esc(m.cells[(m.keyCol || 'B') + row]) })
+    : fill(said('rowsays', 'Row {row} says {got}, but {key} is {days} days late, so our rule gives {want}.'), { row, got: esc(fmt(got[wrongRow] == null || got[wrongRow] === '' ? said('empty', 'nothing') : got[wrongRow])), key: esc(m.cells['B' + row]), days: m.cells['F' + row], want: esc(fmt(want[wrongRow])) });
+  await play(m.from, [{ k: 'text', who: leadOf(m), html: reply }, { k: 'sari', who: 'sari', html: readErr ? tr('Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.') : m.valuesOnly ? tr('Click the <b>' + esc(m.sheetName || 'Sheet1') + '</b> tab, then run the macro again so column ' + esc(m.fill.col) + ' is filled in. Save, and upload again.') : tr('Fix it in Excel, save, and upload again. Your formula should start in <b>' + m.answerCell + '</b>' + (m.spill ? '.' : ' and be copied down with the fill handle.')) }]);
 }
 /** A real PivotTable: Excel saves its visible cells like any others, so find each distributor and the total beside it. */
 async function checkPivotUpload(m, buf, name) {
@@ -1468,7 +1629,7 @@ async function checkPivotUpload(m, buf, name) {
   /* One sheet with every total asked for and nothing else is the filtered PivotTable: an older one elsewhere does not count against it. */
   const clean = per.some((s) => Object.keys(want).every((k) => right(s, k)) && !strayOn(s));
   const stray = !!m.pivotAll && !clean && strayOn(seen);
-  logOf(m.from).push({ k: 'upload', who: 'me', mission: m.id, name: name || 'workbook.xlsx', summary: readErr ? 'could not be read' : `${sheets} sheets, ${Object.keys(want).length - missing.length} of ${Object.keys(want).length} totals found${stray ? ', other totals too' : ''}`, t: clock() });
+  logOf(m.from).push({ k: 'upload', who: 'me', mission: m.id, name: name || 'workbook.xlsx', summary: readErr ? 'could not be read' : `${sheets} sheets, ${Object.keys(want).length - missing.length} of ${Object.keys(want).length} totals found${stray ? ', other totals too' : ''}`, t: answered(m.from) });
   save();
   renderWall();
   if (!readErr && !missing.length && !stray) {
@@ -1476,8 +1637,8 @@ async function checkPivotUpload(m, buf, name) {
     await passed(m);
     return;
   }
-  const reply = readErr ? 'I cannot open that file. Is it saved as Excel Workbook (.xlsx)?' : (unfiltered || stray) && m.pivotAll ? fill(m.pivotAll) : fill(m.pivotMiss || 'I cannot find the right total for <b>{miss}</b>. Is Net summed, and Distributor in Rows?', { miss: esc(missing[0]) });
-  await play(m.from, [{ k: 'text', who: leadOf(m), html: reply }, { k: 'sari', who: 'sari', html: readErr ? 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' : fill(m.pivotHint || 'In the PivotTable field list, tick <b>Distributor</b> (it goes to Rows) and <b>Net</b> (it goes to Values as Sum). Save, then upload again.') }]);
+  const reply = readErr ? said('nofile', 'I cannot open that file. Is it saved as Excel Workbook (.xlsx)?') : (unfiltered || stray) && m.pivotAll ? fill(m.pivotAll) : fill(m.pivotMiss || said('nototal', 'I cannot find the right total for <b>{miss}</b>. Is Net summed, and Distributor in Rows?'), { miss: esc(missing[0]) });
+  await play(m.from, [{ k: 'text', who: leadOf(m), html: reply }, { k: 'sari', who: 'sari', html: readErr ? tr('Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.') : fill(m.pivotHint || tr('In the PivotTable field list, tick <b>Distributor</b> (it goes to Rows) and <b>Net (Rp)</b> (it goes to Values as Sum). Save, then upload again.')) }]);
 }
 /** GETPIVOTDATA: some cell holds a GETPIVOTDATA formula whose saved result is the number asked for. */
 async function checkGpdUpload(m, buf, name) {
@@ -1502,7 +1663,7 @@ async function checkGpdUpload(m, buf, name) {
     })));
   } catch (err) { readErr = err; }
   MST(m.id).attempts++;
-  logOf(m.from).push({ k: 'upload', who: 'me', mission: m.id, name: name || 'workbook.xlsx', summary: readErr ? 'could not be read' : `${sheets} sheets, ${found === 'pass' ? 'GETPIVOTDATA found' : found === 'link' ? 'a plain cell link' : found === 'calc' ? 'another formula' : found === 'other' ? 'GETPIVOTDATA with another number' : 'no GETPIVOTDATA'}`, t: clock() });
+  logOf(m.from).push({ k: 'upload', who: 'me', mission: m.id, name: name || 'workbook.xlsx', summary: readErr ? 'could not be read' : `${sheets} sheets, ${found === 'pass' ? 'GETPIVOTDATA found' : found === 'link' ? 'a plain cell link' : found === 'calc' ? 'another formula' : found === 'other' ? 'GETPIVOTDATA with another number' : 'no GETPIVOTDATA'}`, t: answered(m.from) });
   save();
   renderWall();
   if (!readErr && found === 'pass') {
@@ -1510,7 +1671,7 @@ async function checkGpdUpload(m, buf, name) {
     await passed(m);
     return;
   }
-  const say = readErr ? { reply: 'I cannot open that file. Is it saved as Excel Workbook (.xlsx)?', hint: 'Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.' } : g[found];
+  const say = readErr ? { reply: said('nofile', 'I cannot open that file. Is it saved as Excel Workbook (.xlsx)?'), hint: tr('Save it from Excel as <b>Excel Workbook (.xlsx)</b>, then upload again.') } : g[found];
   await play(m.from, [{ k: 'text', who: leadOf(m), html: fill(say.reply) }, { k: 'sari', who: 'sari', html: fill(say.hint) }]);
 }
 function wireExcel(m) {
@@ -1601,17 +1762,17 @@ function vbaFixHTML(m) {
 }
 function macroSumHTML(m, res) {
   if (!res) return '';
-  const typed = (res.asked || []).map((a) => (a.answer === '' ? 'nothing (Cancel)' : a.answer));
-  return (typed.length ? `<p class="bsum">InputBox: ${esc(PEOPLE[leadOf(m)].short)} typed ${esc(typed.join(', '))}</p>` : '')
+  const typed = (res.asked || []).map((a) => (a.answer === '' ? said('cancel', 'nothing (Cancel)') : a.answer));
+  return (typed.length ? `<p class="bsum">InputBox: ${esc(PEOPLE[leadOf(m)].short)} ${said('typed', 'typed')} ${esc(typed.join(', '))}</p>` : '')
     + (res.msgs && res.msgs.length ? `<p class="bsum">MsgBox: ${esc(res.msgs[res.msgs.length - 1])}</p>` : '')
-    + (res.stopped ? `<p class="bsum stop">The macro stopped: ${esc(res.stopped)}</p>` : '');
+    + (res.stopped ? `<p class="bsum stop">${esc(steps('The macro stopped here: ' + res.stopped))}</p>` : '');
 }
 function wireVbaFix(m) {
   const st = MST(m.id);
   const inp = $('#vline');
   inp.oninput = () => { st.line = inp.value; save(); };
   $('#dock').querySelectorAll('[data-line]').forEach((b) => { b.onclick = () => { inp.value = b.dataset.line.trim(); st.line = inp.value; save(); }; });
-  $('#vrun').onclick = () => { st.res = runMacro(m, inp.value); save(); if (st.res.error) flash('Kicau could not run it: ' + st.res.error); $('#mgw').innerHTML = macroSheetHTML(m, st.res); $('#vsum').innerHTML = macroSumHTML(m, st.res.error ? null : st.res); };
+  $('#vrun').onclick = () => { st.res = runMacro(m, inp.value); save(); if (st.res.error) flash(said('noline', 'Kicau could not run that line: ') + tr(st.res.error)); $('#mgw').innerHTML = macroSheetHTML(m, st.res); $('#vsum').innerHTML = macroSumHTML(m, st.res.error ? null : st.res); };
   $('#vsend').onclick = () => sendVba(m);
   $('#grab').onclick = () => setDock(UI.dock === 'full' ? 'open' : 'full');
 }
@@ -1631,7 +1792,7 @@ async function sendVba(m) {
   if (ok && m.altInputs && !same(runMacro(m, line, m.altInputs), runMacro(m, m.solutionLine, m.altInputs))) { ok = false; fixed = true; }
   /* A second list the learner does not see catches a line that only fits today's numbers. */
   if (ok && m.altSheet) { const alt = Object.assign({}, m, { sheet: m.altSheet }); if (!same(runMacro(alt, line), runMacro(alt, m.solutionLine))) { ok = false; fixed = true; } }
-  logOf(m.from).push({ k: 'built', who: 'me', mission: m.id, text: line, html: mine.error ? '' : macroSheetHTML(m, mine), ok, t: clock() });
+  logOf(m.from).push({ k: 'built', who: 'me', mission: m.id, text: line, html: mine.error ? '' : macroSheetHTML(m, mine), ok, t: answered(m.from) });
   save();
   renderWall();
   const g = $('#mgw'); if (g && !mine.error) g.innerHTML = macroSheetHTML(m, mine);
@@ -1642,9 +1803,9 @@ async function sendVba(m) {
     return;
   }
   await play(m.from, mine.error
-    ? [{ k: 'sari', who: 'sari', html: 'Kicau could not run that line: ' + esc(/[.!?]$/.test(mine.error) ? mine.error : mine.error + '.') + (/spelling|real Excel|loop can end|needs Then/i.test(mine.error) ? '' : ' Check the spelling and the brackets.') }]
+    ? [{ k: 'sari', who: 'sari', html: said('noline', 'Kicau could not run that line: ') + esc(tr(mine.error).replace(/([^.!?])$/, '$1.')) + (/spelling|real Excel|loop can end|needs Then/i.test(mine.error) ? '' : ' ' + said('spelling', 'Check the spelling and the brackets.')) }]
     : mine.stopped
-      ? [{ k: 'text', who: leadOf(m), html: fill(m.replies.stopped || 'It stopped halfway. Excel says: <b>{stop}</b>', { stop: esc(mine.excel) }) }, { k: 'sari', who: 'sari', html: (mine.why ? esc(mine.why) + ' ' : '') + m.nudge }]
+      ? [{ k: 'text', who: leadOf(m), html: fill(m.replies.stopped || said('stopped', 'It stopped halfway. Excel says: <b>{stop}</b>'), { stop: esc(mine.excel) }) }, { k: 'sari', who: 'sari', html: (mine.why ? esc(tr(mine.why)) + ' ' : '') + m.nudge }]
       : m.inputs && !(mine.asked || []).length && m.replies.noask
       ? [lineEntry(m, m.replies.noask), { k: 'sari', who: 'sari', html: m.nudge }]
       : fixed && m.replies.fixed
@@ -1827,7 +1988,7 @@ async function sendBuild(m) {
   const c = cfgOf(m), st = MST(m.id);
   st.attempts++;
   const miss = buildVerdict(m, c);
-  logOf(m.from).push({ k: 'built', who: 'me', mission: m.id, text: buildSummary(m, c), html: m.kind === 'chart' ? chartSVG(m, c) : m.kind === 'pivot' ? pivotHTML(m, c) : m.kind === 'query' ? queryTableHTML(runQuery(m, c.steps), 5) : '', ok: !miss, t: clock() });
+  logOf(m.from).push({ k: 'built', who: 'me', mission: m.id, text: buildSummary(m, c), html: m.kind === 'chart' ? chartSVG(m, c) : m.kind === 'pivot' ? pivotHTML(m, c) : m.kind === 'query' ? queryTableHTML(runQuery(m, c.steps), 5) : '', ok: !miss, t: answered(m.from) });
   save();
   renderWall();
   if (!miss) {
@@ -1864,7 +2025,7 @@ function showFinale(then) {
   el.setAttribute('aria-label', 'Course complete');
   el.innerHTML = `${confetti(90)}<div class="in"><div class="ring-av">${avatar('me', 108)}</div><small>Kenari Excel Lab · complete</small><h1>${esc(rankOf(ST.closed.length).title)}</h1><p>${ST.closed.length} requests, two companies, and files that talk to each other. From SUM to a report that warned a bank in time.</p>
     <div class="kp"><span><b>${ST.closed.length}</b>requests</span><span><b>${firstTry}</b>first try</span><span><b>${cups}</b>${cups === 1 ? 'coffee' : 'coffees'}</span></div>
-    <div class="unlock">${avatar('sari', 44, { on: true })}<div><b>Mbak Sari:</b> I had nothing left to teach you by Chapter 8. I kept quiet about it. Selamat, ${esc(ST.name)}.</div></div>
+    <div class="unlock">${avatar('sari', 44, { on: true })}<div><b>Mbak Sari:</b> ${fill(said('finale', 'I had nothing left to teach you by Chapter 8. I kept quiet about it. Selamat, {name}.'))}</div></div>
     ${left ? `<div class="unlock">${pair('hendra', 'wulan', 44)}<div><b>The rest of the office</b> still has ${left} ${left === 1 ? 'request' : 'requests'} for you.</div></div>` : ''}
     <button class="btn" id="promook">Back to Kicau</button></div>`;
   document.body.append(el);
@@ -1951,10 +2112,15 @@ const MOODS = [
 function moodButtons(sel) {
   return `<div class="moods" role="group" aria-label="Color mood">${MOODS.map(([k, name, d, c]) => `<button class="mood" data-mood="${k}" aria-pressed="${sel === k}"><span class="sw" style="background:${c[0]}"><i style="left:8px;top:8px;width:34px;height:10px;border-radius:5px;background:${c[2]}"></i><i style="right:8px;top:24px;width:40px;height:12px;border-radius:6px;background:${c[1]}"></i><i style="left:8px;bottom:8px;width:30px;height:10px;border-radius:5px;background:${k === 'c' ? '#243052' : '#FFFFFF'};box-shadow:0 0 0 1px rgba(0,0,0,.06)"></i></span><span><b>${esc(name)}</b><small>${esc(d)}</small></span></button>`).join('')}</div>`;
 }
+const LANGS = [['id', 'Bahasa', 'As they really type it'], ['en', 'English', 'The same story']];
+function langButtons(sel) {
+  return `<div class="langs" role="group" aria-label="What colleagues write in">${LANGS.map(([k, n, d]) => `<button type="button" data-lang="${k}" aria-pressed="${sel === k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
+}
 function renderMe() {
   UI.person = null;
   app.innerHTML = shell('me', `<div class="page"><h1>You</h1><p class="lead">Junior Analysts change their mind about colors all the time. That is fine.</p>
     <div class="field"><label for="nm">What colleagues call you</label><input id="nm" maxlength="24" value="${esc(ST.name)}" autocomplete="given-name"></div>
+    <h2 class="sec">Colleagues write in</h2>${langButtons(ST.lang)}<p class="hint">For the messages still to come. Buttons, the practice problems and Excel's own words stay in English.</p>
     <h2 class="sec">Color mood</h2>${moodButtons(ST.mood)}
     <h2 class="sec">Progress</h2><div class="empty">Saved in this browser only. Another phone or laptop starts fresh. ${ST.closed.length} of ${LIST.length} requests closed.</div>
     <p style="margin-top:10px"><button class="btn ghost danger" id="wipe">Start week one again</button></p>
@@ -1962,33 +2128,36 @@ function renderMe() {
   wireSide();
   $('#nm').oninput = (e) => { ST.name = e.target.value.trim() || ST.name; save(); window.KicauPeople.me = ST.name; const a = $('.rail .me'); if (a) a.innerHTML = avatar('me', 38); };
   document.querySelectorAll('[data-mood]').forEach((b) => { b.onclick = () => { ST.mood = b.dataset.mood; document.documentElement.dataset.v = ST.mood; save(); renderMe(); }; });
+  document.querySelectorAll('[data-lang]').forEach((b) => { b.onclick = () => { ST.lang = b.dataset.lang; speak(ST.lang); save(); renderMe(); }; });
   $('#wipe').onclick = (e) => {
     const b = e.currentTarget;
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to clear notes and progress'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Start week one again'; } }, 5000); return; }
-    { const keep = { name: ST.name, mood: ST.mood }; RUN++; UI.busy = {}; UI.look = ''; ST = Object.assign(fresh(), keep, { started: localDay() }); seedSari(); save(); location.hash = '#desk'; render(); } };
+    { const keep = { name: ST.name, mood: ST.mood, lang: ST.lang }; RUN++; UI.busy = {}; UI.look = ''; ST = Object.assign(fresh(), keep, { started: localDay() }); seedSari(); save(); location.hash = '#desk'; render(); } };
 }
 
 /* ---------- First run ---------- */
 function seedSari() {
-  ST.logs.sari = [
-    { k: 'text', who: 'sari', html: 'Hai ' + esc(ST.name) + '! Sari here, two desks to your left. I will be looking after you this week.', t: clock() },
-    { k: 'text', who: 'sari', html: 'How it goes: someone writes, there is always a workbook, there is usually a story. Read the story, tap the cells to build the formula, send it back.', t: clock() },
-    { k: 'text', who: 'sari', html: 'Stuck? Tap the coffee cup next to the formula bar and I come over. Three cups a day is my doctor\'s limit. I will still help after that, only slower.', t: clock() },
-    { k: 'text', who: 'sari', html: 'Tika from Sales Finance is first. She types fast and explains later. You will like her.', t: clock() }
-  ];
+  ST.logs.sari = opener('sari', [
+    'Hai {name}! Sari here, two desks to your left. I will be looking after you this week.',
+    'How it goes: someone writes, there is always a workbook, there is usually a story. Read the story, tap the cells to build the formula, send it back.',
+    'Stuck? Tap the coffee cup next to the formula bar and I come over. Three cups a day is my doctor\'s limit. I will still help after that, only slower.',
+    'Tika from Sales Finance is first. She types fast and explains later. You will like her.'
+  ], '08:04');
 }
 function renderWelcome() {
   const pickMood = UI.pickMood = ST.mood || UI.pickMood || DEFAULT_MOOD;
   document.documentElement.dataset.v = pickMood;
   app.innerHTML = `<div class="welcome"><div class="inner"><div class="mark">${I('bird')}</div><h1>Selamat datang di Rasa Kenari</h1><p class="sub">Your first week as a Junior Analyst starts now. Colleagues send requests in Kicau, and you answer them in Excel.</p>
-    <div class="bubbles"><div class="b them">${avatar('sari', 26)} <b>Mbak Sari</b><br>Hai! You must be the new analyst. Two things before I walk you around the office.</div></div>
+    <div class="bubbles"><div class="b them">${avatar('sari', 26)} <b>Mbak Sari</b><br>${said('welcome', 'Hai! You must be the new analyst. Three things before I walk you around the office.')}</div></div>
     <div class="field"><label for="wname">What should colleagues call you?</label><input id="wname" maxlength="24" placeholder="Your first name" value="${esc(UI.wname || ST.name || '')}" autocomplete="given-name"></div>
+    <h2>Colleagues write in</h2>${langButtons(ST.lang)}
     <h2>Pick your color mood</h2>${moodButtons(pickMood)}
     <button class="btn wide" id="go" ${pickMood && (UI.wname || ST.name) ? '' : 'disabled'}>Go to my desk</button></div></div>`;
   const nm = $('#wname');
   const ready = () => { $('#go').disabled = !(nm.value.trim() && (UI.pickMood || ST.mood)); };
   nm.oninput = () => { UI.wname = nm.value; ready(); };
   document.querySelectorAll('[data-mood]').forEach((b) => { b.onclick = () => { UI.pickMood = b.dataset.mood; document.documentElement.dataset.v = UI.pickMood; document.querySelectorAll('[data-mood]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); ready(); }; });
+  document.querySelectorAll('[data-lang]').forEach((b) => { b.onclick = () => { ST.lang = b.dataset.lang; speak(ST.lang); UI.wname = nm.value; const y = $('.welcome').scrollTop; renderWelcome(); $('.welcome').scrollTop = y; const on = $(`[data-lang="${ST.lang}"]`); if (on) on.focus({ preventScroll: true }); }; });
   $('#go').onclick = () => {
     ST.name = nm.value.trim();
     ST.mood = UI.pickMood || ST.mood;
@@ -2159,6 +2328,8 @@ function submitPractice(m) {
 function render() {
   if (!ST.name || !ST.mood) { renderWelcome(); return; }
   UI.prac = null;
+  due().forEach(deliver);
+  if (!/^#\/?chat/.test(location.hash)) UI.newFrom = null;
   if (UI.look && location.hash !== '#chat-' + byId[UI.look].from) UI.look = '';
   window.KicauPeople.me = ST.name;
   document.querySelectorAll('.pcard').forEach((c) => c.remove());
@@ -2179,7 +2350,7 @@ if (!FAST) for (const ev of ['mousedown', 'click']) document.addEventListener(ev
 /* Kicau open in two tabs: the one that comes back to the front takes over what the other one saved. */
 window.addEventListener('storage', (e) => {
   if (e.key !== KEY || !e.newValue) return;
-  try { ST = Object.assign(fresh(), JSON.parse(e.newValue)); UI.stale = true; } catch (err) { /* keep what is here */ }
+  try { ST = Object.assign(fresh(), JSON.parse(e.newValue)); speak(ST.lang); UI.stale = true; } catch (err) { /* keep what is here */ }
 });
 window.addEventListener('focus', () => { if (UI.stale) { UI.stale = false; render(); } });
 /* A link to the screen already open still refreshes it, so "Next" works when the same colleague writes again. */
@@ -2213,8 +2384,11 @@ if (window.visualViewport) {
 })();
 /* No opening: everything starts at once. With one, a paused background tab still gets its engine and its messages. */
 if (!UI.introPlaying) { introOver(); engineGo(); document.documentElement.classList.remove('kc-pre'); } else setTimeout(() => { introOver(); engineGo(); }, 12000);
+speak(ST.lang);
+catchUp();
 recover();
 render();
+if (NEWS && ST.name && ST.lang !== 'en') introGate.then(() => setTimeout(() => flash('Colleagues now write in Indonesian. You can switch to English on the You page.', 9000), FAST ? 0 : 800));
 
 /* For the browser tests. */
-window.__kicau = { setLine: (l) => { MST(current().id).line = l; }, sendVba: () => sendVba(current()), runQuery, setSteps: (steps) => { cfgOf(current()).steps = JSON.parse(JSON.stringify(steps)); }, setCfg: (cfg) => { const m = current(); Object.assign(cfgOf(m), cfg); }, sendBuild: () => sendBuild(current()), pivot, get ST() { return ST; }, LIST, MS, send, setFormula, coffee, pick, current, engine: enginePromise, run: (m) => run(m), Check, fillValues, uploadBuffer: (buf, name) => checkUpload(current(), buf, name || 'koleksi_oktober.xlsx'), buildXlsx: (m) => buildXlsx(m || current()), buildBooks: (m) => buildBooks(m || current()), cont, openSide, openCard, refsIn, get UI() { return UI; }, loadPractice, submitPractice, PR, aiText };
+window.__kicau = { setLine: (l) => { MST(current().id).line = l; }, sendVba: () => sendVba(current()), runQuery, setSteps: (steps) => { cfgOf(current()).steps = JSON.parse(JSON.stringify(steps)); }, setCfg: (cfg) => { const m = current(); Object.assign(cfgOf(m), cfg); }, sendBuild: () => sendBuild(current()), pivot, get ST() { return ST; }, LIST, MS, send, setFormula, coffee, pick, current, engine: enginePromise, run: (m) => run(m), Check, fillValues, uploadBuffer: (buf, name) => checkUpload(current(), buf, name || 'koleksi_oktober.xlsx'), buildXlsx: (m) => buildXlsx(m || current()), buildBooks: (m) => buildBooks(m || current()), cont, openSide, openCard, speak, TALK, PLAIN, SARI, tr, LESSONS, refsIn, get UI() { return UI; }, loadPractice, submitPractice, PR, aiText };

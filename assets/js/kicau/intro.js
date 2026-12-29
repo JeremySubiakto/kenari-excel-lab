@@ -26,6 +26,29 @@
   var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   var PATIENCE = 850;                         // how long the first frame may wait for pictures, faces and fonts
 
+  /* ---------- The words, in the language colleagues write in ---------- */
+  var SAY = {
+    id: {
+      desk: '-id', date: 'Senin, 2 November', now: 'sekarang', added: 'Tika menambahkan kamu', to: 'ke Closing Oktober',
+      alarm: 'Hari pertama. Jangan telat.', snooze: 'Alarm, udah di snooze 3 kali',
+      who: 'Tika, Maria, Bu Ratna dan 3 lainnya', typing: ['Bayu mengetik...', 'Bu Ratna mengetik...', '4 orang mengetik...'],
+      t1: 'eh kenalin', t2: 'analis baru kita, hari pertama', t3: 'jangan digalakin ya wkwk', m1: 'Siapa yang galak.',
+      gone: 'Pesan ini telah dihapus', sorry: 'Maaf salah kamar...', bye: 'Thx, Anton', rn: 'Angkanya?', seen: 'Dibaca', at: '@Kamu', y3: '... Thx, Anton',
+      file: '20 baris, ditunggu hari ini', from: 'dari Closing Oktober', message: 'Ketik pesan', skip: 'Lewati',
+      story: 'Hari pertama, 07:52. Tika menambahkan kamu ke grup Closing Oktober. Bu Ratna minta angkanya, dan semua orang nunjuk kamu.'
+    },
+    en: {
+      desk: '', date: 'Monday 2 November', now: 'now', added: 'Tika added you', to: 'to Closing Oktober',
+      alarm: 'First day. Do not be late.', snooze: 'Alarm, snoozed 3 times',
+      who: 'Tika, Maria, Bu Ratna and 3 others', typing: ['Bayu is typing...', 'Bu Ratna is typing...', '4 people are typing...'],
+      t1: 'eh everyone', t2: 'our new analyst, first day', t3: 'be nice wkwk', m1: 'I am always nice.',
+      gone: 'This message was deleted', sorry: 'Sorry wrong group...', bye: 'Thx, Anton', rn: 'Numbers?', seen: 'Seen by', at: '@You', y3: '... Thx, Anton',
+      file: '20 rows, needed today', from: 'from Closing Oktober', message: 'Message', skip: 'Skip',
+      story: 'First day, 07:52. Tika added you to the team chat Closing Oktober. Bu Ratna asks for the numbers, and everybody points at you.'
+    }
+  };
+  var W = (function () { try { var q = /[?&]lang=(\w+)/.exec(location.search); if (q) return SAY[q[1] === 'en' ? 'en' : 'id']; return SAY[JSON.parse(localStorage.getItem('kicau.v1') || '{}').lang] || SAY.id; } catch (e) { return SAY.id; } })();
+
   /* ---------- The script: when everything happens, in ms ---------- */
   var T = {
     on: 160,                                  // the screen lights up
@@ -81,38 +104,38 @@
     return '<span class="ko-bw"><span class="ko-b">' + (o.n ? '<span class="ko-n">' + o.n + '</span>' : '') + (o.raw || (o.t + '<time>07:52</time>' + (o.l2 ? '<span class="ko-l2">' + o.l2 + '</span>' : ''))) + '</span></span>';
   }
   /* a turn holds the typing dots and the message they become */
-  function turn(text) { return '<span class="ko-bw">' + DOTS + '<span class="ko-b ko-said"><span class="ko-at">@You</span>' + text + '<time>07:53</time></span></span>'; }
+  function turn(text) { return '<span class="ko-bw">' + DOTS + '<span class="ko-b ko-said"><span class="ko-at">' + W.at + '</span>' + text + '<time>07:53</time></span></span>'; }
   function cardHTML() {
-    return '<span class="ko-card"><span class="ko-xl">X</span><span class="ko-tx">penjualan_oktober.xlsx<small>20 rows, needed today</small></span></span>';
+    return '<span class="ko-card"><span class="ko-xl">X</span><span class="ko-tx">penjualan_oktober.xlsx<small>' + W.file + '</small></span></span>';
   }
   /* every line of the chat: id, extra class, html */
   function lines(card) {
     return [
-      ['sys', 'ko-sys', '<span>Tika added you</span>'],
-      ['t1', 'ko-g6', bub({ n: 'Tika', t: 'eh everyone' })],
-      ['t2', 'ko-g3 ko-cont', bub({ t: 'our new analyst, first day' })],
-      ['t3', 'ko-g3 ko-cont', bub({ t: 'be nice wkwk' })],
-      ['m1', 'ko-g6', bub({ n: 'Maria', t: 'I am always nice.' })],
+      ['sys', 'ko-sys', '<span>' + W.added + '</span>'],
+      ['t1', 'ko-g6', bub({ n: 'Tika', t: W.t1 })],
+      ['t2', 'ko-g3 ko-cont', bub({ t: W.t2 })],
+      ['t3', 'ko-g3 ko-cont', bub({ t: W.t3 })],
+      ['m1', 'ko-g6', bub({ n: 'Maria', t: W.m1 })],
       ['by', 'ko-g6', '<span class="ko-bw" style="height:36px">' + DOTS + '</span>'],
       ['vn', 'ko-g6', bub({ n: 'Bayu', raw: '<span class="ko-vn"><span class="ko-pl">' + IC.play + '</span><span class="ko-wv">' + wave() + '</span><em>0:14</em></span>' })],
-      ['ph', 'ko-g6', '<span class="ko-ph"><span class="ko-n">Pak Anton</span><img src="' + DIR + 'durian.webp" alt="" width="200" height="138"></span>' + bub({ n: 'Pak Anton', raw: '<span class="ko-gone">' + IC.gone + 'This message was deleted</span>' })],
-      ['so', 'ko-g3 ko-cont', bub({ t: 'Sorry wrong group...', l2: 'Thx, Anton' })],
-      ['rn', 'ko-g6', bub({ n: 'Bu Ratna', t: 'Numbers?' })],
-      ['seen', 'ko-seen', '<em>Seen by</em>' + ['tika', 'maria', 'bayu', 'anton'].map(function (k) { return '<span class="ko-sf">' + face(k, 18) + '</span>'; }).join('')],
+      ['ph', 'ko-g6', '<span class="ko-ph"><span class="ko-n">Pak Anton</span><img src="' + DIR + 'durian.webp" alt="" width="200" height="138"></span>' + bub({ n: 'Pak Anton', raw: '<span class="ko-gone">' + IC.gone + W.gone + '</span>' })],
+      ['so', 'ko-g3 ko-cont', bub({ t: W.sorry, l2: W.bye })],
+      ['rn', 'ko-g6', bub({ n: 'Bu Ratna', t: W.rn })],
+      ['seen', 'ko-seen', '<em>' + W.seen + '</em>' + ['tika', 'maria', 'bayu', 'anton'].map(function (k) { return '<span class="ko-sf">' + face(k, 18) + '</span>'; }).join('')],
       ['y0', 'ko-g6', turn(' hehe')],
       ['y1', 'ko-g6', turn(' bos')],
       ['y2', 'ko-g6', turn('<span class="ko-pt">.</span>')],
-      ['y3', 'ko-g6', turn('... Thx, Anton')],
+      ['y3', 'ko-g6', turn(W.y3)],
       ['file', 'ko-g6', '<span class="ko-bw"><span class="ko-b ko-fb"><span class="ko-slot" style="width:' + card.w + 'px;height:' + card.h + 'px"><span class="ko-fcard">' + cardHTML() + '</span></span></span></span>']
     ];
   }
   /* whose face stands beside which messages (it slides down as they send more) */
   var FACES = [['tika', ['t1', 't2', 't3']], ['maria', ['m1']], ['bayu', ['by']], ['bayu', ['vn']], ['anton', ['ph', 'so']], ['ratna', ['rn']], ['tika', ['y0']], ['bayu', ['y1']], ['maria', ['y2']], ['anton', ['y3']], ['tika', ['file']]];
   function chatHTML(card) {
-    return '<div class="ko-hd"><span class="ko-back">' + IC.back + '</span>' + face('g_closing', 40) + '<span class="ko-nm"><b>Closing Oktober</b><span class="ko-sub"><i class="ko-su">Tika, Maria, Bu Ratna and 3 others</i><i class="ko-ty ko-by">Bayu is typing...</i><i class="ko-ty ko-rn">Bu Ratna is typing...</i><i class="ko-ty ko-al">4 people are typing...</i></span></span></div>' +
+    return '<div class="ko-hd"><span class="ko-back">' + IC.back + '</span>' + face('g_closing', 40) + '<span class="ko-nm"><b>Closing Oktober</b><span class="ko-sub"><i class="ko-su">' + W.who + '</i><i class="ko-ty ko-by">' + W.typing[0] + '</i><i class="ko-ty ko-rn">' + W.typing[1] + '</i><i class="ko-ty ko-al">' + W.typing[2] + '</i></span></span></div>' +
       '<div class="ko-wall">' + lines(card).map(function (l) { return '<div class="ko-it ' + l[1] + '" data-i="' + l[0] + '">' + l[2] + '</div>'; }).join('') +
       FACES.map(function (f) { return '<div class="ko-f">' + face(f[0], 28) + '</div>'; }).join('') + '</div>' +
-      '<div class="ko-foot"><span class="ko-in"><i class="ko-car"></i>Message</span><span class="ko-go">' + IC.send + '</span></div>';
+      '<div class="ko-foot"><span class="ko-in"><i class="ko-car"></i>' + W.message + '</span><span class="ko-go">' + IC.send + '</span></div>';
   }
 
   /* ---------- The workbook for screens that have no sheet of their own ---------- */
@@ -129,7 +152,7 @@
     ROWS.forEach(function (r) { if (n < many) row([[r[0]], [r[1]], [r[2]], [r[3], 'ko-num'], [r[4], 'ko-num']]); });
     while (n < many) row([]);
     el.className = 'ko-sheet' + (small ? ' ko-small' : ' ko-round');
-    el.innerHTML = '<div class="ko-bar"><i>X</i>penjualan_oktober.xlsx <small>from Closing Oktober</small></div><div class="ko-fx"><b>B2</b><i>fx</i></div><div class="ko-gr"><table><colgroup>' +
+    el.innerHTML = '<div class="ko-bar"><i>X</i>penjualan_oktober.xlsx <small>' + W.from + '</small></div><div class="ko-fx"><b>B2</b><i>fx</i></div><div class="ko-gr"><table><colgroup>' +
       (small ? [40, 112, 160, 190, 84] : [40, 104, 152, 176, 72]).map(function (w) { return '<col style="width:' + w + 'px">'; }).join('') + '<col></colgroup><tr><th></th><th>A</th><th class="ko-k">B</th><th>C</th><th>D</th><th>E</th></tr>' + body + '</table></div><div class="ko-tabs"><span>Sheet1</span></div>';
     return el;
   }
@@ -137,8 +160,8 @@
   /* ---------- Where things are ---------- */
   /* w and h are the picture's size, a the angle the phone lies at in it, pw the width of the phone's place in it */
   var DESKS = {
-    wide: { src: 'desk-wide.webp', w: 2800, h: 1400, a: 7.05, pw: 372.5 },
-    tall: { src: 'desk-tall.webp', w: 1240, h: 2480, a: 7, pw: 590 }
+    wide: { src: 'desk-wide' + W.desk + '.webp', w: 2800, h: 1400, a: 7.05, pw: 372.5 },
+    tall: { src: 'desk-tall' + W.desk + '.webp', w: 1240, h: 2480, a: 7, pw: 590 }
   };
   function upright() { return window.innerWidth / window.innerHeight < .82; }
   function rectOf(sel) {
@@ -289,9 +312,9 @@
         '<div class="ko-glow" style="width:' + g.ph * 1.5 + 'px;height:' + g.ph * 1.5 + 'px;left:' + (-g.ph * .75) + 'px;top:' + (-g.ph * .75) + 'px"></div>' +
         '<div class="ko-phone" style="left:' + (-g.pw / 2) + 'px;top:' + (-g.ph / 2) + 'px;width:' + g.pw + 'px;height:' + g.ph + 'px;border-radius:' + R + 'px">' +
           '<div class="ko-screen" style="inset:' + g.bz + 'px;border-radius:' + (R - g.bz) + 'px"><div class="ko-lit">' +
-            '<div class="ko-lock">' + HILLS + '<div class="ko-date">Monday 2 November</div><div class="ko-time">07:52</div>' +
-              '<div class="ko-note ko-n2"><span>First day. Do not be late.<small>Alarm, snoozed 3 times</small></span>' + IC.alarm + '</div>' +
-              '<div class="ko-note ko-n1"><span class="ko-who">' + face('tika', 50) + '<span class="ko-app">' + IC.chat + '</span></span><span class="ko-nt"><span class="ko-from"><span>Kicau</span><span>now</span></span><span class="ko-what">Tika added you to<br>Closing Oktober</span></span></div>' +
+            '<div class="ko-lock">' + HILLS + '<div class="ko-date">' + W.date + '</div><div class="ko-time">07:52</div>' +
+              '<div class="ko-note ko-n2"><span>' + W.alarm + '<small>' + W.snooze + '</small></span>' + IC.alarm + '</div>' +
+              '<div class="ko-note ko-n1"><span class="ko-who">' + face('tika', 50) + '<span class="ko-app">' + IC.chat + '</span></span><span class="ko-nt"><span class="ko-from"><span>Kicau</span><span>' + W.now + '</span></span><span class="ko-what">' + W.added + '<br>' + W.to + '</span></span></div>' +
             '</div>' +
             '<div class="ko-talk"><div class="ko-stat" style="height:' + g.stat + 'px"><span class="ko-clk"><i class="ko-c0">07:52</i><i class="ko-c1">07:53</i></span>' + IC.stat + '</div>' +
               '<div class="ko-kc" style="top:' + g.stat + 'px">' + chatHTML(g.card) + '</div></div>' +
@@ -557,8 +580,8 @@
   function start(onDone, mode) {
     var root = document.createElement('div'), since = performance.now(), me = { root: root, anims: [], over: false, down: false }; live = me;
     root.id = 'kc-intro'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Opening');
-    root.innerHTML = '<p class="ko-sr">First day, 07:52. Tika added you to the team chat Closing Oktober. Bu Ratna asks for the numbers, and everybody points at you.</p>' +
-      '<div class="ko-under"></div><div class="ko-scene" aria-hidden="true"></div><div class="ko-lift" aria-hidden="true"></div><button class="ko-skip" type="button">Skip</button>';
+    root.innerHTML = '<p class="ko-sr">' + W.story + '</p>' +
+      '<div class="ko-under"></div><div class="ko-scene" aria-hidden="true"></div><div class="ko-lift" aria-hidden="true"></div><button class="ko-skip" type="button">' + W.skip + '</button>';
     document.body.appendChild(root);
     warmUp();
 

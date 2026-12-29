@@ -660,7 +660,7 @@
             title: 'Margin of the best sales month', file: 'laba_bulanan.xlsx', sheet: S, base, alt, answerCell: 'B1', precision: 4,
             statement: `<p>Tika wants the margin of the month with the highest <b>Sales</b>: (Sales minus <b>Cost</b>) divided by Sales, as a decimal. Leave Returns out. In <b>B1</b>, type one formula; LET helps you name the month's position once and reuse it.</p>`,
             solution: `=LET(i,XMATCH(MAX(${sa}),${sa}),s,INDEX(${sa},i),(s-INDEX(${co},i))/s)`,
-            alts: [`=(MAX(${sa})-XLOOKUP(MAX(${sa}),${sa},${co}))/MAX(${sa})`, `=LET(s,MAX(${sa}),c,XLOOKUP(s,${sa},${co}),(s-c)/s)`, `=1-XLOOKUP(MAX(${sa}),${sa},${co})/MAX(${sa})`],
+            alts: [`=(MAX(${sa})-XLOOKUP(MAX(${sa}),${sa},${co}))/MAX(${sa})`, `=LET(s,MAX(${sa}),k,XLOOKUP(s,${sa},${co}),(s-k)/s)`, `=1-XLOOKUP(MAX(${sa}),${sa},${co})/MAX(${sa})`],
             hints: ['First find the best month: MAX gives its sales, and XMATCH of that value gives its position.', 'With the position i, INDEX(range, i) reads that month\'s sales and cost.', `=LET(i, XMATCH(MAX(${sa}), ${sa}), s, INDEX(${sa}, i), (s-INDEX(${co}, i))/s)`],
             explain: `XMATCH finds which month holds the highest sales, and LET keeps that position as i. INDEX reads the month's sales and cost, and (s - cost)/s is its margin.`,
             chips: [sa, co, 'MAX(', 'XMATCH(', 'INDEX('], fnKey: 'LET('

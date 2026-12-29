@@ -45,16 +45,20 @@
 <!-- The fonts load on the side: a slow font server must not hold the page up. -->
 <link id="fonts" rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,600&family=Carlito:ital,wght@0,400;0,700;1,400&display=swap">
 <script>(function () { var l = document.getElementById('fonts'), on = function () { l.media = 'all'; }; l.addEventListener('load', on); try { if (l.sheet) on(); } catch (e) { on(); } })();</script>
-<link rel="stylesheet" href="assets/css/kicau.css">
-<link rel="stylesheet" href="assets/css/intro.css">
+<!-- Raise v on every file with each release: browsers keep them for ten minutes, and old and new do not mix. -->
+<link rel="stylesheet" href="assets/css/kicau.css?v=2">
+<link rel="stylesheet" href="assets/css/intro.css?v=2">
 <script>/* The formula engine ships with the site, so it does not depend on a CDN. */ window.KENARI_ENGINE_BASE = new URL('assets/engine/', document.baseURI).href;</script>
-<script src="assets/js/core/data.js"></script>
-<script src="assets/js/core/check.js"></script>
-<script src="assets/js/core/vba.js"></script>
-<script src="assets/js/kicau/people.js"></script>
-<script src="assets/js/kicau/missions.js"></script>
-<script src="assets/js/kicau/intro.js"></script>
-<script type="module" src="assets/js/kicau/app.js"></script>
+<script src="assets/js/core/data.js?v=2"></script>
+<script src="assets/js/core/check.js?v=2"></script>
+<script src="assets/js/core/vba.js?v=2"></script>
+<script src="assets/js/kicau/people.js?v=2"></script>
+<script src="assets/js/kicau/missions.js?v=2"></script>
+<script src="assets/js/kicau/talk-id.js?v=2"></script>
+<script src="assets/js/kicau/sari-id.js?v=2"></script>
+<script src="assets/js/kicau/banter.js?v=2"></script>
+<script src="assets/js/kicau/intro.js?v=2"></script>
+<script type="module" src="assets/js/kicau/app.js?v=2"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>

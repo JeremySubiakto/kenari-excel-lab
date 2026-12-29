@@ -1,19 +1,23 @@
 #!/usr/bin/env node
 /*
- * Kicau, end to end, in a private headless Chrome with the real engine from the CDN:
+ * Kicau, end to end, in a private headless Chrome with the real engine:
  *   1. every mission's answer battery (solutions and alternatives pass, traps and typed answers fail, each with its own code)
  *   2. a full week one on a phone: first run, a wrong answer, hints, every request, the macro, the promotion
  *   3. the laptop layout of the desk, a chat, notes and career
  * Screenshots go to KENARI_SHOTS (default: the system temp folder).
  *   node --no-warnings scripts/dev/kicau-e2e.mjs
  * Serves on port 8766 for the length of the run (or uses the server that is already there), and closes only the browser it started.
- * KENARI_PART=battery,phone,phone2,laptop,books,opening,practice,sheet,office,real,again runs only those parts, so they can run side by side.
+ * KENARI_PART=battery,phone,phone2,laptop,books,opening,practice,sheet,office,real,again,banter runs only those parts, so they can run side by side.
+ * KENARI_LANG=en runs with the colleagues writing in English (default: Bahasa, as a new visitor gets it).
  */
 import { launch, BASE, OUT, sleep } from './cdp.mjs';
 import { startServer } from './serve.mjs';
 
 const stop = await startServer(8766).catch((e) => { if (e.code !== 'EADDRINUSE') throw e; return async () => {}; });
 const PART = (process.env.KENARI_PART || '').split(',').filter(Boolean);
+const LANG = process.env.KENARI_LANG === 'en' ? 'en' : 'id';
+/** The words that show a reply is the right one, in the language of this run (a regular expression, as text). */
+const W = (en, id) => String(LANG === 'en' ? en : id);
 const part = (name) => !PART.length || PART.includes(name);
 const b = await launch();
 let fails = 0, passes = 0;
@@ -28,7 +32,7 @@ const tap = async (p, sel) => {
   await sleep(80);
   return true;
 };
-const openK = async (p, path) => { await p.go(BASE + path, 300); await until(p, `!!document.querySelector('#app') && document.querySelector('#app').children.length > 0`, 15000); await sleep(150); };
+const openK = async (p, path) => { await p.go(BASE + path.replace(/^([^#]*?)(#.*)?$/, (_, a, h) => a + (a.includes('?') ? '&' : '?') + 'lang=' + LANG + (h || '')), 300); await until(p, `!!document.querySelector('#app') && document.querySelector('#app').children.length > 0`, 15000); await sleep(150); };
 /* After a request closes, the finished sheet waits for Continue. checkStill also proves nothing moves on by itself. */
 const pressContinue = async (p, name, checkStill) => {
   const held = await p.ev(`window.__kicau.ST.hold`);
@@ -45,6 +49,14 @@ const pressContinue = async (p, name, checkStill) => {
 };
 /* The Request closed card keeps its full height and its bottom can be scrolled into view. */
 const doneWhole = `(() => { const d = [...document.querySelectorAll('.done')].pop(); const w = document.getElementById('wall'); if (!d || !w) return false; w.scrollTop = w.scrollHeight; const a = d.getBoundingClientRect(), b = w.getBoundingClientRect(); return d.clientHeight >= d.scrollHeight - 1 && a.bottom <= b.bottom + 1; })()`;
+/* In Bahasa nobody slips into an English sentence: three or more small English words in one bubble or card is one. */
+const oneLanguage = async (p, name) => {
+  if (LANG === 'en') return;
+  const left = await p.ev(`(() => { const small = /\\b(the|is|are|you|your|and|with|it|of|that|this|for|when|not|was|has|does|here)\\b/gi, out = [];
+    for (const [who, log] of Object.entries(window.__kicau.ST.logs)) for (const e of log) { if (e.who === 'me') continue; const d = document.createElement('div'); d.innerHTML = [e.html, e.title, e.plain, e.text].filter((x) => typeof x === 'string').join(' '); d.querySelectorAll('code, table').forEach((x) => x.remove()); if ((d.textContent.match(small) || []).length > 2) out.push(who + ' ' + e.k + ': ' + d.textContent.slice(0, 140)); }
+    return out; })()`);
+  ok(!left.length, name + ': no English sentence is left in the chats', left.slice(0, 6));
+};
 const locked = async (p, name) => { const s = await p.scrollInfo(); ok(s.doc <= s.vh + 1 && s.sw <= s.cw + 1, name + ': the page itself does not scroll', s); };
 const inView = async (p, sel, name) => {
   const r = await p.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, vh: innerHeight, vw: innerWidth }; })()`);
@@ -125,7 +137,7 @@ async function walk(p, N, upTo) {
     /* What people wrote is on the wall as they wrote it: names and faces in a team chat, voice notes written out. */
     const said = await p.ev(`(() => { const K = window.__kicau, c = K.current(), P = KicauPeople.PEOPLE, w = document.getElementById('wall'), kids = [...w.children], at = kids.map((x) => x.className).lastIndexOf(kids.filter((x) => /divider/.test(x.className)).pop().className), now = kids.slice(kids.indexOf(kids.filter((x) => /divider/.test(x.className)).pop()));
       const items = c.intro.filter((l) => l !== '@file'), lead = c.lead || P[c.from].lead || c.from;
-      const runs = []; for (const l of c.intro) { if (typeof l === 'object' && l.sys) { runs.push(''); continue; } const who = typeof l === 'object' && l.who || lead; if (runs[runs.length - 1] !== who) runs.push(who); }
+      const runs = []; for (const l of c.intro) { if (typeof l === 'object' && l.idle) continue; if (typeof l === 'object' && l.sys) { runs.push(''); continue; } const who = typeof l === 'object' && l.who || lead; if (runs[runs.length - 1] !== who) runs.push(who); }
       return { group: !!P[c.from].group, names: now.map((x) => x.querySelector('.snd')).filter(Boolean).map((x) => x.textContent), want: runs.filter(Boolean).map((k) => P[k].short), vn: now.reduce((n, x) => n + x.querySelectorAll('.vn').length, 0), wantVn: items.filter((l) => l.vn).length, sys: now.filter((x) => /sysl/.test(x.className)).length, wantSys: items.filter((l) => l.sys).length, bad: /\\[object|undefined|\\{\\w+\\}/.test(now.map((x) => x.textContent).join(' ')), pv: (document.querySelector('.row.on .pv') || {}).textContent || '' }; })()`);
     ok(said.group ? JSON.stringify(said.names) === JSON.stringify(said.want) : said.names.length === 0, `${m.id}: ${said.group ? 'every change of writer shows a name' : 'a direct chat shows no names'}`, [said.names, said.want]);
     ok(said.vn === said.wantVn && said.sys === said.wantSys && !said.bad, `${m.id}: voice notes and grey lines are drawn, and no blanks are left`, said);
@@ -136,7 +148,7 @@ async function walk(p, N, upTo) {
     if (m.kind === 'vbafix') {
       const wrong = m.choices.find((c) => c !== m.line);
       /* 9.1 to 9.10 share one chat, so an earlier nudge is still on screen: this send must add one. */
-      const nudges = () => p.ev(`[...document.querySelectorAll('.mentor')].filter((x) => /Read the lines around the blank|could not run/.test(x.textContent)).length`);
+      const nudges = () => p.ev(`[...document.querySelectorAll('.mentor')].filter((x) => ${W(/Read the lines around the blank|could not run/, /Baca baris di atas sama di bawah yang kosong|nggak bisa jalanin/)}.test(x.textContent)).length`);
       const nudgesBefore = await nudges();
       await p.ev(`window.__kicau.setLine(${JSON.stringify(wrong)})`);
       await p.ev(`window.__kicau.sendVba()`);
@@ -147,7 +159,7 @@ async function walk(p, N, upTo) {
         /* A limit typed into the macro matches the first answer, and the second answer catches it. */
         const quiet = () => until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`);
         await quiet();
-        const never = () => p.ev(`[...document.querySelectorAll('.b.them')].filter((b) => /never asked me/.test(b.textContent)).length`);
+        const never = () => p.ev(`[...document.querySelectorAll('.b.them')].filter((b) => ${W(/never asked me/, /tidak ditanya apa-apa/)}.test(b.textContent)).length`);
         const before = await never();
         await p.ev(`window.__kicau.setLine('limit = ${m.inputs[0]}')`);
         await p.ev(`window.__kicau.sendVba()`);
@@ -157,24 +169,24 @@ async function walk(p, N, upTo) {
         /* It asks, but ignores what was typed: right for 60 by luck, and the second answer (90) shows it. */
         await p.ev(`window.__kicau.setLine('limit = Len(InputBox("Days?")) * 30')`);
         await p.ev(`window.__kicau.sendVba()`);
-        ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /when I typed/.test(b.textContent))`), `${m.id}: a line that ignores the answer is caught by a second answer`);
+        ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => ${W(/when I typed/, /Waktu saya ketik 90/)}.test(b.textContent))`), `${m.id}: a line that ignores the answer is caught by a second answer`);
         ok(await p.ev(`!window.__kicau.ST.closed.includes('${m.id}')`), `${m.id}: ignoring the answer does not pass`);
         await quiet();
         /* A line Kicau cannot run is Kicau's limit, never "Excel says". */
         await p.ev(`window.__kicau.setLine('limit = Sqr(InputBox("Days?"))')`);
         await p.ev(`window.__kicau.sendVba()`);
-        ok(await until(p, `[...document.querySelectorAll('.mentor')].some((x) => /Kicau could not run that line/.test(x.textContent))`), `${m.id}: a line the demo cannot run is Kicau's limit`);
-        ok(await p.ev(`![...document.querySelectorAll('.b.them')].some((b) => /Excel says/.test(b.textContent))`), `${m.id}: and nobody says Excel raised it`);
+        ok(await until(p, `[...document.querySelectorAll('.mentor')].some((x) => ${W(/Kicau could not run that line/, /Kicau nggak bisa jalanin baris itu/)}.test(x.textContent))`), `${m.id}: a line the demo cannot run is Kicau's limit`);
+        ok(await p.ev(`![...document.querySelectorAll('.b.them')].some((b) => ${W(/Excel says/, /Kata Excel/)}.test(b.textContent))`), `${m.id}: and nobody says Excel raised it`);
         await quiet();
         await p.ev(`window.__kicau.setLine(${JSON.stringify(m.line)})`);
         await p.ev(`document.getElementById('vline').value = ${JSON.stringify(m.line)}; document.getElementById('vrun').click()`);
-        ok(await until(p, `/InputBox: .* typed ${m.inputs[0]}/.test((document.getElementById('vsum') || {}).textContent || '')`), `${m.id}: Run it shows what the InputBox was answered`, await p.ev(`(document.getElementById('vsum') || {}).textContent`));
+        ok(await until(p, `${W(/InputBox: .* typed/, /InputBox: .* ngetik/)}.test((document.getElementById('vsum') || {}).textContent || '') && /${m.inputs[0]}/.test((document.getElementById('vsum') || {}).textContent || '')`), `${m.id}: Run it shows what the InputBox was answered`, await p.ev(`(document.getElementById('vsum') || {}).textContent`));
         await p.shot('kicau-phone-inputbox');
       }
       if (m.id === '9.9') {
         await until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`);
-        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => /crashed again/.test(b.textContent) && /Run-time error '13': Type mismatch/.test(b.textContent) && !/whole number/.test(b.textContent))`), '9.9: the colleague quotes only what Excel\'s box says');
-        ok(await p.ev(`[...document.querySelectorAll('.mentor')].some((x) => /holds a whole number/.test(x.textContent))`), '9.9: Mbak Sari gives the explanation');
+        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => ${W(/crashed again/, /Berhenti lagi di tengah/)}.test(b.textContent) && /Run-time error '13': Type mismatch/.test(b.textContent) && !${W(/whole number/, /angka bulat/)}.test(b.textContent))`), '9.9: the colleague quotes only what Excel\'s box says');
+        ok(await p.ev(`[...document.querySelectorAll('.mentor')].some((x) => ${W(/holds a whole number/, /isinya angka bulat/)}.test(x.textContent))`), '9.9: Mbak Sari gives the explanation');
         ok(await p.ev(`/^OK/.test((document.querySelector('#mgw tbody tr:nth-child(2) td:nth-child(5)') || {}).textContent || '')`), '9.9: row 2 (0 days) was marked OK before the stop, as in Excel', await p.ev(`(document.querySelector('#mgw tbody tr:nth-child(2)') || {}).textContent`));
         await p.shot('kicau-phone-vba-stopped');
         ok(await p.ev(`![...document.querySelectorAll('#pin, #miniask, #minitext, .mm, [aria-live]')].some((x) => /&(#39|quot|amp|lt|gt);/.test(x.textContent))`), '9.9: no raw entities in the pinned line, the small chat or the screen-reader line');
@@ -190,7 +202,7 @@ async function walk(p, N, upTo) {
         await p.ev(`window.__kicau.setLine('If Cells(r, 3).Value > 30 Then')`);
         await p.ev(`window.__kicau.sendVba()`);
         await until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`);
-        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => /last month/.test(b.textContent))`) && await p.ev(`!window.__kicau.ST.closed.includes('9.3')`), '9.3: more than 30 fits today\'s list and is caught by a second list');
+        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => ${W(/last month/, /bulan lalu/)}.test(b.textContent))`) && await p.ev(`!window.__kicau.ST.closed.includes('9.3')`), '9.3: more than 30 fits today\'s list and is caught by a second list');
       }
       if (m.id === '9.2') {
         /* Bottom to top fills the same cells: the order of writing does not matter. */
@@ -203,11 +215,11 @@ async function walk(p, N, upTo) {
       if (m.id === '9.10') {
         const calm = () => until(p, `!window.__kicau.UI.busy['${m.from}'] && !document.querySelector('.typingb')`);
         await calm();
-        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => /hides the bad row/.test(b.textContent))`), '9.10: On Error Resume Next is told it hides the bad row');
+        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => ${W(/hides the bad row/, /Kesalahannya jadi tersembunyi/)}.test(b.textContent))`), '9.10: On Error Resume Next is told it hides the bad row');
         await p.ev(`window.__kicau.setLine('On Error GoTo 0')`);
         await p.ev(`window.__kicau.sendVba()`);
         await calm();
-        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => /grey error box again/.test(b.textContent) && /Run-time error '13': Type mismatch/.test(b.textContent))`), '9.10: On Error GoTo 0 brings the error box back, in Excel\'s words');
+        ok(await p.ev(`[...document.querySelectorAll('.b.them')].some((b) => ${W(/grey error box again/, /Kotak abu-abunya muncul lagi/)}.test(b.textContent) && /Run-time error '13': Type mismatch/.test(b.textContent))`), '9.10: On Error GoTo 0 brings the error box back, in Excel\'s words');
         ok(await p.ev(`!window.__kicau.ST.closed.includes('9.10')`), '9.10: neither wrong choice passes');
       }
       await p.ev(`window.__kicau.setLine(${JSON.stringify(m.line)})`);
@@ -218,7 +230,7 @@ async function walk(p, N, upTo) {
         await tap(p, '[data-g="qop"][data-v="promote"]');
         ok(await p.ev(`/Date/.test(document.querySelector('#bprev table.pt tr').textContent)`), 'a step changes the preview at once');
         await tap(p, '#bsend');
-        ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /empty lines/.test(b.textContent))`), 'Bayu still sees blank lines');
+        ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => ${W(/empty lines/, /masih ada baris kosong/)}.test(b.textContent))`), 'Bayu still sees blank lines');
         await until(p, `!document.querySelector('.typingb')`);
         await p.shot('kicau-phone-query');
       }
@@ -235,7 +247,7 @@ async function walk(p, N, upTo) {
         ok(await p.ev(`document.querySelectorAll('#bprev table.pt tbody tr').length`) >= 5, 'tapping fields builds a live PivotTable');
         await p.shot('kicau-phone-pivot-build');
         await tap(p, '#bsend');
-        ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /not rupiah/.test(b.textContent))`), 'Tika says the values are not rupiah');
+        ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => ${W(/not rupiah/, /bukan rupiah/)}.test(b.textContent))`), 'Tika says the values are not rupiah');
         await until(p, `!document.querySelector('.typingb')`);
       }
       await p.ev(`window.__kicau.setCfg(${JSON.stringify(m.want)})`);
@@ -259,27 +271,27 @@ async function walk(p, N, upTo) {
       if (m.pairs) {
         ok(await pivotFile('all') === false, `${m.id}: the unfiltered totals do not pass`);
         await sleep(150); await settle();
-        ok(await said('/not Sambal/') === 1, `${m.id}: Anton says he can still see sales that are not Sambal`);
+        ok(await said(W(/not Sambal/, /bukan Sambal/)) === 1, `${m.id}: Anton says he can still see sales that are not Sambal`);
         /* Category above Distributor in Rows: the Sambal totals are all there, among every other category's. */
         const nested = `let r = 4; const put = (k, v) => { ws.getCell('A' + r).value = k; ws.getCell('B' + r).value = v; r++; };
           ws.getCell('A3').value = 'Row Labels'; ws.getCell('B3').value = 'Sum of Net (Rp)';
           for (const c of [...new Set(m.data.map((d) => d.Category))].sort()) { const rows = m.data.filter((d) => d.Category === c); put(c, rows.reduce((a, d) => a + d.Net, 0)); for (const k of [...new Set(rows.map((d) => d.Distributor))].sort()) put(k, rows.filter((d) => d.Distributor === k).reduce((a, d) => a + d.Net, 0)); }`;
         ok(await p.ev(`(async () => { const K = window.__kicau, m = K.current(); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await (await K.buildXlsx(m)).arrayBuffer()); const ws = wb.addWorksheet('Pivot'); ${nested} await K.uploadBuffer(await wb.xlsx.writeBuffer(), 'laporan.xlsx'); return K.ST.closed.includes(m.id); })()`) === false, `${m.id}: Category as an outer Rows field, with no filter, does not pass`);
         await sleep(150); await settle();
-        ok(await said('/not Sambal/') === 2, `${m.id}: and Anton says so again`);
+        ok(await said(W(/not Sambal/, /bukan Sambal/)) === 2, `${m.id}: and Anton says so again`);
         ok(await pivotFile('pairs') === true, `${m.id}: the Sambal-only totals pass`);
         await sleep(300); await p.shot('kicau-phone-slicer-pass');
       } else if (m.gpd) {
         const kep = `const row = 4 + Object.keys(t).indexOf('CV Kepodang Niaga');`;
         ok(await pivotFile('all', kep + ` ws.getCell('E2').value = { formula: 'B' + row, result: t['CV Kepodang Niaga'] };`) === false, `${m.id}: a plain cell link does not pass`);
         await sleep(150); await settle();
-        ok(await said('/plain cell address/') === 1, `${m.id}: Tika explains why a plain link breaks`);
+        ok(await said(W(/plain cell address/, /alamat cell biasa/)) === 1, `${m.id}: Tika explains why a plain link breaks`);
         ok(await pivotFile('all', kep + ` ws.getCell('E2').value = { formula: 'SUMIFS(Sheet1!F5:F24,Sheet1!B5:B24,"CV Kepodang Niaga")', result: t['CV Kepodang Niaga'] };`) === false, `${m.id}: a SUMIFS with the right number does not pass`);
         await sleep(150); await settle();
-        ok(await said('/worked out from the data/') === 1 && await said('/plain cell address/') === 1, `${m.id}: and it is not called a plain cell address`);
+        ok(await said(W(/worked out from the data/, /dihitung dari datanya/)) === 1 && await said(W(/plain cell address/, /alamat cell biasa/)) === 1, `${m.id}: and it is not called a plain cell address`);
         ok(await pivotFile('all', kep + ` ws.getCell('E2').value = { formula: 'GETPIVOTDATA("Net (Rp)",$A$3,"Distributor","CV Nuri Makmur")', result: t['CV Nuri Makmur'] };`) === false, `${m.id}: GETPIVOTDATA for another distributor does not pass`);
         await sleep(150); await settle();
-        ok(await said('/gives another number/') === 1, `${m.id}: Tika says it gives another number`);
+        ok(await said(W(/gives another number/, /tapi angkanya lain/)) === 1, `${m.id}: Tika says it gives another number`);
         /* Filled down from the cell above: Excel saves that as a shared formula, which only points at its first cell. */
         ok(await pivotFile('all', kep + ` ws.getCell('D2').value = 'CV Nuri Makmur'; ws.getCell('D3').value = 'CV Kepodang Niaga';
           ws.getCell('E2').value = { formula: 'GETPIVOTDATA("Net (Rp)",$A$3,"Distributor",D2)', result: t['CV Nuri Makmur'], shareType: 'shared', ref: 'E2:E3' };
@@ -310,16 +322,16 @@ async function walk(p, N, upTo) {
       if (m.valuesOnly) { ok(await upload(false) === true, 'a macro\'s results pass as plain values'); continue; }
       ok(await upload(false) === false, 'typed grades in the upload are refused');
       ok(await until(p, `(() => { const d = document.createElement('div'); d.innerHTML = window.__kicau.current().replies.typed; return [...document.querySelectorAll('.b.them')].some((b) => b.textContent.includes(d.textContent)); })()`), `${m.id}: the colleague says the answers are typed`);
-      await until(p, `!document.querySelector('.typingb') && [...document.querySelectorAll('.mentor')].some((x) => /upload again/.test(x.textContent))`);
+      await until(p, `!document.querySelector('.typingb') && [...document.querySelectorAll('.mentor')].some((x) => ${W(/upload again/, /upload lagi/)}.test(x.textContent))`);
       await sleep(100);
       ok(await upload(true) === true, 'a file with formulas passes');
       await sleep(300);
       await p.shot('kicau-phone-excel-pass');
     } else if (m.kind === 'formula') {
       if (m.id === '1.6') await p.shot('kicau-phone-task-1-6');
-      if (m.id === '2.2') { await p.ev(`window.__kicau.setFormula('=E5*B1')`); await tap(p, '#send'); ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /Pin it with/.test(b.textContent))`), 'Citra explains the missing $'); await p.shot('kicau-phone-nodollar'); }
+      if (m.id === '2.2') { await p.ev(`window.__kicau.setFormula('=E5*B1')`); await tap(p, '#send'); ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => ${W(/Pin it with/, /dikunci pakai dolar/)}.test(b.textContent))`), 'Citra explains the missing $'); await p.shot('kicau-phone-nodollar'); }
       if (m.id === '2.5') await p.shot('kicau-phone-task-2-5');
-      if (m.id === '4.3') { await p.ev(`window.__kicau.setFormula('=UPPER(B5)')`); await tap(p, '#send'); ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /extra spaces are still there/.test(b.textContent))`), 'Bayu spots the untrimmed spaces'); await until(p, `!document.querySelector('.typingb')`); await p.shot('kicau-phone-notrim'); }
+      if (m.id === '4.3') { await p.ev(`window.__kicau.setFormula('=UPPER(B5)')`); await tap(p, '#send'); ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => ${W(/extra spaces are still there/, /spasinya masih ada yang dobel/)}.test(b.textContent))`), 'Bayu spots the untrimmed spaces'); await until(p, `!document.querySelector('.typingb')`); await p.shot('kicau-phone-notrim'); }
       if (m.id === '4.8') { await sleep(100); await p.shot('kicau-phone-task-4-8'); }
       if (m.id === '5.3') { await sleep(100); await p.shot('kicau-phone-task-5-3'); }
       if (m.id === '3.1') { await p.ev(`window.__kicau.setFormula('=VLOOKUP(C5,$G$5:$K$16,2,FALSE')`); await sleep(100); await p.shot('kicau-phone-task-3-1'); }
@@ -443,18 +455,18 @@ if (part('phone')) {
   await tap(p, '#dockbig');
   ok(await until(p, `!document.getElementById('dock').classList.contains('full')`), 'phone: the sheet goes back to its usual size');
   await tap(p, '#send');
-  ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /Net \\(Rp\\)/.test(b.textContent) && /cartons\\?/i.test(b.textContent))`), 'Tika replies in character to the rupiah mistake');
+  ok(await until(p, `[...document.querySelectorAll('.b.them')].some((b) => /Net \\(Rp\\)/.test(b.textContent) && ${W(/cartons\?/i, /karton\?/i)}.test(b.textContent))`), 'Tika replies in character to the rupiah mistake');
   ok(await until(p, `!!document.querySelector('.mentor.warn')`), 'Sari explains the mistake');
   ok(await p.ev(`document.querySelector('#gw td[data-ref="B2"]').className`) === 'miss', 'the answer cell shows the wrong value');
   await p.shot('kicau-phone-notyet');
   /* A coffee. */
   await tap(p, '#coffee');
-  ok(await until(p, `[...document.querySelectorAll('.mentor')].some((m) => /Coffee with Mbak Sari/.test(m.textContent))`), 'a coffee brings a hint');
+  ok(await until(p, `[...document.querySelectorAll('.mentor')].some((m) => ${W(/Coffee with Mbak Sari/, /Ngopi sama Mbak Sari/)}.test(m.textContent))`), 'a coffee brings a hint');
   ok(await p.ev(`document.querySelector('#coffee i').textContent`) === '2', 'a coffee is used');
   /* An open bracket is caught before it is sent. */
   await p.ev(`window.__kicau.setFormula('=SUM(D5:D24')`);
   await tap(p, '#send');
-  ok(await until(p, `[...document.querySelectorAll('.mentor.warn')].some((m) => /before you send/.test(m.textContent))`), 'an open bracket is caught before sending');
+  ok(await until(p, `[...document.querySelectorAll('.mentor.warn')].some((m) => ${W(/before you send/, /sebelum dikirim/)}.test(m.textContent))`), 'an open bracket is caught before sending');
   await tap(p, '[data-fix]');
   ok(await p.ev(`document.getElementById('fx').value`) === '=SUM(D5:D24)', 'the fix closes the bracket');
   await tap(p, '#send');
@@ -470,6 +482,7 @@ if (part('phone')) {
 
   await walk(p, N, '6.1');
   ok(p.errors.length === 0, 'no console errors on the first half of the phone run', p.errors);
+  await oneLanguage(p, 'phone');
 }
 
 /* ---------- 2b. The second half on a phone, from 6.1 to the end ---------- */
@@ -512,6 +525,7 @@ if (part('phone2')) {
     await p.shot(`kicau-phone-home-${v}`);
   }
   ok(p.errors.length === 0, 'no console errors on the phone run', p.errors);
+  await oneLanguage(p, 'phone 2');
 }
 
 /* ---------- 3. The laptop ---------- */
@@ -854,6 +868,7 @@ if (part('office')) for (const [N, w, h, mobile] of [['office laptop', 1366, 768
   const missing = await p.ev(`(async () => { const P = KicauPeople, out = []; for (const k of Object.keys(P.PEOPLE)) if (!P.PEOPLE[k].group && k !== 'me') for (const size of ['small', 'big']) { const i = new Image(); i.src = P.picture(k, size); try { await i.decode(); } catch (e) { out.push(size + '-' + k); } } return out; })()`);
   ok(missing.length === 0, `${N}: every colleague has a small and a large picture`, missing);
   ok(p.errors.length === 0, `${N}: no console errors`, p.errors);
+  await oneLanguage(p, N);
 }
 
 /* ---------- 3g. At real speed: closing the page, changing your mind and double clicks while people are still typing ---------- */
@@ -951,6 +966,51 @@ if (part('real')) {
   };
   const todo = Object.entries(cases);
   await Promise.all([0, 1, 2].map(async () => { while (todo.length) await run(todo.shift()); }));
+}
+
+/* ---------- 9. Talk in the team chats that is nobody's request ---------- */
+if (part('banter')) for (const [N, w, h, mobile] of [['banter laptop', 1366, 768, false], ['banter phone', 390, 844, true]]) {
+  const p = await b.page();
+  await p.viewport(w, h, { mobile, dpr: mobile ? 2 : 1 });
+  await openK(p, '/index.html?fast&nointro&reset');
+  const list = await p.ev(`(LANG => window.KicauBanter[LANG].map((x) => ({ id: x.id, after: x.after, from: x.from, n: x.lines.filter((l) => !l.sys && !l.idle).length })))('${LANG}')`), main = await p.ev(`window.__kicau.LIST.filter((x) => !x.side).map((x) => x.id)`);
+  if (!list.length) { ok(false, N + ': there is talk to test'); break; }
+  const seed = (closed, more) => p.ev(`localStorage.setItem('kicau.v1', JSON.stringify(Object.assign({ v: 1, name: 'Rani', mood: 'b', lang: '${LANG}', started: '2026-12-01', logs: {}, missions: {}, coffee: { day: '', used: 0 }, days: [], opened: { citra: true, dimas: true }, promoted: true, closed: ${JSON.stringify(closed)} }, ${JSON.stringify(more || {})})))`);
+  /* Someone who was here before this existed gets the latest thread only. */
+  const late = list[Math.min(5, list.length - 1)];
+  await seed(main.slice(0, main.indexOf(late.after) + 1));
+  await openK(p, '/index.html?fast&nointro&a=1#desk');
+  ok(await p.ev(`JSON.stringify(Object.keys(window.__kicau.ST.unread))`) === JSON.stringify([late.from]), N + ': a returning learner finds one new thread, not a pile', await p.ev(`JSON.stringify(window.__kicau.ST.unread)`));
+  /* A thread waits for Continue. */
+  const kinds = await p.ev(`Object.fromEntries(window.__kicau.LIST.map((x) => [x.id, x.kind]))`), one = list.find((x) => kinds[x.after] === 'formula' && x.after !== '1.8');
+  await seed(main.slice(0, main.indexOf(one.after)), { heard: Object.fromEntries(list.filter((x) => x !== one && main.indexOf(x.after) < main.indexOf(one.after)).map((x) => [x.id, 1])) });
+  await openK(p, '/index.html?fast&nointro&a=2#chat-' + await p.ev(`window.__kicau.LIST.find((x) => x.id === '${one.after}').from`));
+  ok(await until(p, `!document.querySelector('.typingb') && !!document.querySelector('#send')`), N + ': the request plays in');
+  ok(await ready(p) === 'ready', N + ': the engine loads');
+  await p.ev(`(() => { const K = window.__kicau; K.setFormula(K.current().solution); document.querySelector('#send').click(); })()`);
+  ok(await until(p, `!!document.querySelector('[data-continue]') && window.__kicau.ST.closed.includes('${one.after}')`), N + ': the request closes');
+  ok(await p.ev(`!window.__kicau.ST.heard['${one.id}']`), N + ': nothing arrives before Continue');
+  await until(p, `!document.querySelector('.typingb')`);
+  await p.ev(`document.querySelector('[data-continue]').click()`);
+  ok(await until(p, `!!window.__kicau.ST.unread['${one.from}']`), N + ': the thread arrives with Continue');
+  ok(await p.ev(`window.__kicau.ST.unread['${one.from}'].n`) === one.n, N + ': the number counts messages, not grey lines', [await p.ev(`JSON.stringify(window.__kicau.ST.unread)`), one.n]);
+  ok(await until(p, mobile ? `!!document.querySelector('.goback .n')` : `[...document.querySelectorAll('.side .row.unread')].some((r) => r.getAttribute('href') === '#chat-${one.from}' && r.querySelector('.ub').textContent === '${one.n}')`), N + ': it shows as unread');
+  await p.ev(`location.hash = '#chat-${one.from}'`);
+  ok(await until(p, `!!document.querySelector('#wall .new')`), N + ': the chat opens at the unread line');
+  ok(await p.ev(`document.querySelectorAll('#wall .b.them').length`) === one.n && await p.ev(`!window.__kicau.ST.unread['${one.from}']`), N + ': every message is there, and the mark goes');
+  await locked(p, N); await p.shot('kicau-' + N.replace(' ', '-'));
+  await p.ev(`location.hash = '#desk'`); await sleep(200); await p.ev(`location.hash = '#chat-${one.from}'`); await sleep(300);
+  ok(await p.ev(`!document.querySelector('#wall .new')`), N + ': the unread line is gone the next time');
+  /* All of them, one after the other: nothing breaks out of the wall, no blanks, no raw code. */
+  await seed(main); await openK(p, '/index.html?fast&nointro&a=3#desk');
+  await p.ev(`(() => { const S = window.__kicau.ST; S.heard = {}; S.unread = {}; S.logs = {}; location.hash = '#you'; })()`); await sleep(300);
+  for (const g of [...new Set(list.map((x) => x.from))]) {
+    await p.ev(`location.hash = '#chat-${g}'`); await until(p, `document.querySelectorAll('#wall .b.them').length > 0`);
+    const s = await p.ev(`(() => { const w = document.getElementById('wall'), t = w.textContent; return { n: w.querySelectorAll('.b.them').length, wide: w.scrollWidth > w.clientWidth + 1, bad: /undefined|\\[object|\\{|NaN/.test(t), names: [...w.querySelectorAll('.snd')].every((x) => x.textContent.length > 1), pics: [...w.querySelectorAll('img')].every((x) => !x.complete || x.naturalWidth > 0) }; })()`);
+    ok(s.n === list.filter((x) => x.from === g).reduce((n, x) => n + x.n, 0) && !s.wide && !s.bad && s.names && s.pics, N + ': ' + g + ' shows all its threads', s);
+  }
+  await oneLanguage(p, N);
+  ok(p.errors.length === 0, N + ': no console errors', p.errors);
 }
 
 /* ---------- 4. First request, the You page and starting again ---------- */

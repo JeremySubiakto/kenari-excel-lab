@@ -23,23 +23,27 @@
     wulan: { name: 'Wulan Safitri', short: 'Wulan', role: 'Human Resources', org: 'Rasa Kenari', bg: '#F0D3CE', about: 'Gentle reminder: read the announcement', pic: 'by the notice board, with a box of new lanyards', off: 'Hmm, {value} doesn\'t look right to me. Could you check the column and the rows again?' },
     hendra: { name: 'Pak Hendra', short: 'Pak Hendra', role: 'General Affairs', org: 'Rasa Kenari', bg: '#C3D9D1', about: 'PRINTER ON FLOOR 3 IS ALIVE AGAIN', pic: 'in the supply room, with the snacks for the meeting', off: '{value} DOES NOT MATCH MY PAPER. PLEASE CHECK THE COLUMN AND THE ROWS. THANK YOU' },
     nadia: { name: 'Nadia Putri', short: 'Nadia', role: 'Intern, Sales Finance', org: 'Rasa Kenari', bg: '#E4D5A6', about: 'maaf slow reply', pic: 'at the corner desk by the photocopier', off: 'maaf kak, I get something different from {value}. is it the right column and rows? it could be me' },
-    gilang: { name: 'Gilang Ramadhan', short: 'Gilang', role: 'IT Support', org: 'Rasa Kenari', bg: '#C7CFD9', about: 'udah coba restart?', pic: 'in the server room, headphones around his neck', off: '{value}? not what i get. check the column and the rows. then try again' },
+    gilang: { name: 'Gilang Pratama', short: 'Gilang', role: 'IT Support', org: 'Rasa Kenari', bg: '#C7CFD9', about: 'udah coba restart?', pic: 'in the server room, headphones around his neck', off: '{value}? not what i get. check the column and the rows. then try again' },
     joko: { name: 'Pak Joko', short: 'Pak Joko', role: 'Driver Coordinator', org: 'Rasa Kenari', bg: '#BDD8E3', about: 'Voice notes only, ya', pic: 'in the truck yard, recording a voice note', off: '{value}? No, that can\'t be it. Have a look at the column and the rows, ya.' },
     ratna: { name: 'Bu Ratna', short: 'Bu Ratna', role: 'Finance Director', org: 'Rasa Kenari', bg: '#D9CFC5', about: 'In a meeting.', pic: 'at her desk, with one sheet of paper', off: '{value} is wrong.' },
-    felix: { name: 'Felix Tanoto', short: 'Felix', role: 'Relationship Manager', org: 'Bank Kenari', bank: true, bg: '#C8D9EC', about: 'Lunch with a client', pic: 'in the lobby of Bank Kenari', off: 'hmm, {value} would be news to my client. can you check the column and the rows?' },
+    felix: { name: 'Felix Gunawan', short: 'Felix', role: 'Relationship Manager', org: 'Bank Kenari', bank: true, bg: '#C8D9EC', about: 'Lunch with a client', pic: 'in the lobby of Bank Kenari', off: 'hmm, {value} would be news to my client. can you check the column and the rows?' },
     /* Team chats. lead is who the request comes from when a request does not name one. */
     g_closing: { name: 'Closing Oktober', short: 'Closing', group: true, lead: 'tika', members: ['tika', 'maria', 'ratna', 'bayu', 'anton'], org: 'Rasa Kenari' },
     g_gudang: { name: 'Gudang Cibitung', short: 'Gudang', group: true, lead: 'bayu', members: ['bayu', 'joko', 'nadia'], org: 'Rasa Kenari' },
     g_lunch: { name: 'Makan Siang Lt. 3', short: 'Makan Siang', group: true, lead: 'tika', members: ['tika', 'yoga', 'nadia', 'gilang'], org: 'Rasa Kenari' },
+    g_info: { name: 'Info Lantai 3', short: 'Info Lantai 3', group: true, lead: 'hendra', members: ['hendra', 'wulan', 'gilang', 'tika', 'maria', 'ratna', 'yoga', 'nadia', 'bayu', 'reza', 'anton', 'lestari', 'sari'], org: 'Rasa Kenari' },
     g_dua: { name: 'Rasa Kenari x Bank Kenari', short: 'the joint chat', group: true, bank: true, lead: 'citra', members: ['citra', 'dimas', 'lestari', 'anton'], org: 'Rasa Kenari and Bank Kenari' },
     me: { name: 'You', short: 'You', role: 'Junior Analyst', org: 'Rasa Kenari' }
   };
 
-  /* A team chat has no role: its line under the name says who is in it. */
-  for (const p of Object.values(PEOPLE)) if (p.group) {
-    const names = p.members.map((k) => PEOPLE[k].short);
-    p.role = names.length > 4 ? names.slice(0, 3).join(', ') + ' and ' + (names.length - 2) + ' others' : names.join(', ') + ' and you';
+  /* A team chat has no role: its line under the name says who is in it, in the language of the chat. */
+  function whoIsIn(w) {
+    for (const p of Object.values(PEOPLE)) if (p.group) {
+      const names = p.members.map((k) => PEOPLE[k].short);
+      p.role = names.length > 4 ? names.slice(0, 3).join(', ') + ' ' + w.and + ' ' + (names.length - 2) + ' ' + w.others : names.join(', ') + ' ' + w.and + ' ' + w.you;
+    }
   }
+  whoIsIn({ and: 'and', you: 'you', others: 'others' });
 
   /* The pictures sit next to this script's folder, wherever the page is served from. */
   const here = root.document && root.document.currentScript && root.document.currentScript.src;
@@ -66,7 +70,10 @@
     return `<span class="av${o.dim ? ' dim' : ''}" style="--s:${size}px" ${said}>${face(key)}${o.on ? '<i class="on"></i>' : ''}</span>`;
   }
 
+  /* Stickers people made from each other's faces, with the words on them. */
+  const STICKERS = { siap: 'SIAP BOS', angka: 'ANGKANYA?', restart: 'UDAH COBA RESTART?', makan: 'POSISI MAKAN', makasih: 'TERIMA KASIH', tika: 'TIKA.', mantap: 'MANTAP...', maaf: 'maaf kak', ngopi: 'NGOPI DULU', final: 'FINAL BANGET', dikit: 'DIKIT LAGI BU', tempo: 'JATUH TEMPO' };
+  const sticker = (name) => DIR.replace(/people\/$/, 'stickers/') + name + '.webp';
   /* me is the learner's name, set by the app. */
-  const api = { PEOPLE, face, avatar, picture, me: '' };
+  const api = { PEOPLE, STICKERS, sticker, face, avatar, picture, whoIsIn, me: '' };
   root.KicauPeople = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

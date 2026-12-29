@@ -6,7 +6,9 @@ Try it here: https://jeremysubiakto.github.io/kenari-excel-lab/
 
 You answer on a practice sheet, then the chat checks your formula again on a second sheet with different numbers. Typing the answer in by hand won't get you past that.
 
-It goes from SUM up to PivotTables, Power Query, loans and macros, in 103 requests over 11 chapters. Most chapters end with one done in real Excel, so you download the file, do the work and upload it back. After the first week the rest of the office starts asking too: 12 smaller requests you can do in any order, like splitting a lunch bill or finding meeting rooms that clash. There are also 500 separate practice problems, sorted by difficulty.
+The chats and lessons are in Indonesian, the way people in Jakarta really type at work. If you'd rather read English, pick it on the first screen. The buttons and the practice problems are in English either way.
+
+It goes from SUM up to PivotTables, Power Query, loans and macros, in 103 requests over 11 chapters. Most chapters end with one done in real Excel, so you download the file, do the work and upload it back. After the first week the rest of the office starts asking too: 12 smaller requests you can do in any order, like splitting a lunch bill or finding meeting rooms that clash. There are also 500 separate practice problems, sorted by difficulty. And the office groups keep chatting while you work, mostly about lunch.
 
 It works on a phone or a laptop. There's no account, and your progress stays in your browser.
 
@@ -26,10 +28,10 @@ Then open http://localhost:8766/
 
 ```sh
 node --no-warnings scripts/verify.mjs
-node --no-warnings scripts/dev/kicau-e2e.mjs   # plays the course in headless Chrome, KENARI_PART=phone runs one part
+node --no-warnings scripts/dev/kicau-e2e.mjs   # plays the course in headless Chrome, KENARI_PART=phone runs one part, KENARI_LANG=en the English version
 ```
 
-The requests are in `assets/js/kicau/missions.js`. Formulas run on [Formualizer](https://www.npmjs.com/package/formualizer), and `docs/ENGINE.md` lists where it differs from real Excel.
+The requests are in `assets/js/kicau/missions.js`, their Indonesian version in `talk-id.js` and `sari-id.js` next to it. Formulas run on [Formualizer](https://www.npmjs.com/package/formualizer), and `docs/ENGINE.md` lists where it differs from real Excel.
 
 Something wrong? [Open an issue](https://github.com/JeremySubiakto/kenari-excel-lab/issues/new?template=problem.md).
 

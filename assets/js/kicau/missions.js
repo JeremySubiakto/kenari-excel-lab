@@ -98,12 +98,12 @@
 
     formula({
       id: '1.2', from: 'bayu', due: '10:15', title: 'Count the deliveries',
-      intro: ['halo {name}. bayu, gudang', 'tika\'s file says october but nobody can tell me how many drops that was', '@file', '1 line = 1 drop. how many lines, put it in <b>B2</b> ya', 'i have 3 drivers asking about overtime so the number matters hehe'],
+      intro: ['halo {name}. bayu, gudang', 'tika\'s file says october but nobody can tell me how many drops that was', '@file', '1 line = 1 drop. how many lines, put it in <b>B2</b> ya', '3 drivers have been standing here a while, asking about their overtime'],
       ask: 'How many invoice lines, in <b>B2</b>.',
       top: { A1: 'October 2026', A2: 'Invoice lines' },
       lesson: {
         idea: 'COUNT counts the cells that hold numbers.',
-        teach: '<p><code>COUNT</code> counts cells with numbers and skips blanks. <code>COUNTA</code> counts every cell that is not empty, words included.</p><p>So <code>=COUNT(D5:D24)</code> and <code>=COUNTA(B5:B24)</code> both count the lines here.</p>',
+        teach: '<p><code>COUNT</code> counts cells with numbers and skips blanks and words. <code>COUNTA</code> counts every cell that is not empty, words included.</p><p>So <code>=COUNT(D5:D24)</code> and <code>=COUNTA(B5:B24)</code> both count the lines here.</p>',
         ex: [['=COUNT(', 'Count the numbers'], ['D5:D14', 'in the first ten rows of Cartons'], [')', 'and close.']],
         exFormula: '=COUNT(D5:D14)', exLabel: 'lines in the first ten rows',
         bridge: 'Like counting vouchers in a batch before you post them.'
@@ -113,7 +113,7 @@
       alts: ['=COUNTA(' + R('B') + ')', '=COUNTA(' + R('C') + ')', '=COUNT(' + R('E') + ')'],
       traps: [{ code: 'summed', formula: '=SUM(' + R('D') + ')', title: 'That adds them up', plain: 'SUM adds the numbers. COUNT says how many there are.', reply: '{value} drops? my trucks would need wings. looks like you added the cartons. i need how many <b>lines</b>' }],
       requires: [{ re: /COUNTA?\s*\(/i, title: 'Right number, other tool', plain: 'This mission practices COUNT or COUNTA.', reply: 'number\'s right. but mbak sari says practice COUNT on this one, don\'t ask me why' }],
-      replies: { pass: ['{value} drops. siap', 'now i can say no with data'], frozen: '2 lines got cancelled so i deleted them. your count still says {value}. it should only count what\'s there', typed: 'you counted with your finger? respect. but the file changes every day, needs a formula' },
+      replies: { pass: ['{value} drops. siap, the overtime goes in today', 'turns out the drivers knew the number all along', 'they said nobody asked'], frozen: '2 lines got cancelled so i deleted them. your count still says {value}. it should only count what\'s there', typed: 'you counted with your finger? respect. but the file changes every day, needs a formula' },
       note: { fn: 'COUNT, COUNTA', what: 'COUNT counts numbers. COUNTA counts anything that is not blank.', shape: '=COUNT(D5:D24)' },
       hints: ['You want how many lines, not their total.', 'COUNT counts the cells with numbers in a range, like the Cartons column.', 'It looks like =COUNT(D5:D24).']
     }),
@@ -184,7 +184,7 @@
       alts: ['=COUNTIFS(' + R('B') + ',B1)', '=COUNTIF($B$5:$B$24,$B$1)'],
       traps: [{ code: 'everyone', formula: '=COUNTA(' + R('B') + ')', title: 'That counts every distributor', plain: 'This counts all the lines. COUNTIF counts only the ones that match B1.', reply: '{value} is every line in the file. only <b>{target}</b>, the one in B1' }],
       requires: [{ re: /COUNTIFS?\s*\(/i, title: 'Right number, other tool', plain: 'This mission practices COUNTIF.', reply: 'number\'s right. try COUNTIF though, mbak sari says you\'ll need it every day here' }],
-      replies: { pass: ['{value} drops for {target}', { who: 'joko', vn: '0:05', t: 'Siap. One truck. Going now, before the rain.' }], frozen: 'i changed B1 to {other} and it still says {value}. you typed the name, right? point at <b>B1</b>', typed: 'counted by hand? i change B1 all day bos, needs a formula' },
+      replies: { pass: ['{value} drops for {target}', { who: 'joko', vn: '0:05', t: 'Siap. One truck. Going now, before the rain.' }, { sys: '40 minutes later' }, 'posisi pak?', { who: 'joko', vn: '0:03', t: 'Posisi makan. My position is lunch.' }], frozen: 'i changed B1 to {other} and it still says {value}. you typed the name, right? point at <b>B1</b>', typed: 'counted by hand? i change B1 all day bos, needs a formula' },
       note: { fn: 'COUNTIF', what: 'Counts the cells in a range that match one condition.', shape: '=COUNTIF(B5:B24,B1)' },
       hints: ['COUNTIF needs two things: where to look, and what to look for.', 'Look in the Distributor column, B5 to B24. What to look for is in B1.', 'It looks like =COUNTIF(B5:B24,B1).']
     }),
@@ -209,7 +209,7 @@
         { code: 'all', formula: '=SUM(' + R('E') + ')', title: 'That is every distributor', plain: 'This adds the whole column. Use SUMIFS, so only the rows for B1 count.', reply: 'Rp {value} is all of them together. only <b>{target}</b> please' }
       ],
       requires: [{ re: /SUMIFS?\s*\(/i, title: 'Right number, older tool', plain: 'This total is correct. This mission practices SUMIFS.', reply: 'number\'s right! Mbak Sari says learn SUMIFS though, it can take more conditions later' }],
-      replies: { pass: ['it works. I changed B1 to {other} and it followed by itself', { who: 'ratna', t: 'ok' }, 'she said ok. SHE SAID OK. that used to take me an hour every month'], frozen: 'I changed B1 to {other} and nothing moved. did you type the name inside the formula? point at <b>B1</b>', typed: 'is that typed in? I change B1 every thirty seconds, it has to be a formula' },
+      replies: { pass: ['it works. I changed B1 to {other} and it followed by itself', { who: 'ratna', idle: true }, { who: 'ratna', t: 'ok' }, 'she said ok. SHE SAID OK', { who: 'maria', t: 'She is still in this group.' }], frozen: 'I changed B1 to {other} and nothing moved. did you type the name inside the formula? point at <b>B1</b>', typed: 'is that typed in? I change B1 every thirty seconds, it has to be a formula' },
       note: { fn: 'SUMIFS', what: 'Adds the rows that match. Column to add, column to test, what to look for.', shape: '=SUMIFS(E5:E24,B5:B24,B1)' },
       hints: ['SUMIFS wants three things here: what to add, where to look, and what to look for.', 'What to add is column E. Where to look is column B. What to look for sits in B1.', 'It looks like =SUMIFS(E5:E24,B5:B24,B1).']
     }),
@@ -337,7 +337,7 @@
       top: (v) => ({ A1: 'Provision rate', B1: v === 'alt' ? 0.015 : 0.01 }),
       lesson: {
         idea: 'A $ pins a reference so it does not move when copied.',
-        teach: '<p>Copied down, <code>B1</code> would become B2, B3 and so on, which are empty. <code>$B$1</code> stays on B1 in every row. That is an <b>absolute</b> reference.</p><p>On a laptop, put the caret on B1 and press F4 to add the $ signs. On a phone, tap the $ key.</p>',
+        teach: '<p>Copied down, <code>B1</code> would become B2, then B3, which are empty, and after that the header and the distributor names. <code>$B$1</code> stays on B1 in every row. That is an <b>absolute</b> reference.</p><p>On a laptop, put the caret on B1 and press F4 to add the $ signs. If nothing happens, try Fn+F4. On a phone, tap the $ key.</p>',
         ex: [['=E5', 'Outstanding on this row,'], ['*$B$1', 'times the rate in B1, pinned.']],
         exFormula: '=E5*$B$1', exLabel: 'set aside for ' + FAC[0].facility_id,
         bridge: 'Like one tax rate in a cell at the top of a schedule, used by every line.'
@@ -346,18 +346,18 @@
       solution: '=E5*$B$1',
       alts: ['=$B$1*E5', '=E5*B$1'],
       frozenTry: '=E5*0.01',
-      traps: [{ code: 'nodollar', formula: '=E5*B1', title: 'B1 slid down the column', plain: 'Copied down, B1 became B2, B3 and so on, which are empty. Pin it as $B$1.', reply: 'Only the first loan has a provision. The rest are 0. When the formula is copied, B1 becomes B2, then B3. Pin it with <b>$B$1</b>.' }],
+      traps: [{ code: 'nodollar', formula: '=E5*B1', title: 'B1 slid down the column', plain: 'Copied down, B1 became B2, then B3, which are empty. After that it hit the words in the Distributor column, so those rows show an error. Pin it as $B$1.', reply: 'Only the first loan has a provision. Below it I see 0, then #VALUE! all the way down. When the formula is copied, B1 becomes B2, then B3. Pin it with <b>$B$1</b>.' }],
       replies: { pass: ['One rate, every row. Good.', 'When they change the policy again, and they will, I only touch B1.'], frozen: 'The policy changed already. B1 is 1.5% now, and your column still says 1%. Point at <b>$B$1</b>.', typed: 'Typed numbers do not read policy updates. A formula, please.' },
       note: { fn: '$ absolute references', what: '$B$1 stays on B1 when copied. F4 adds the $ signs.', shape: '=E5*$B$1' },
       hints: ['Every row needs the same rate, from B1.', 'Copied down, B1 would move. A $ before the letter and the number stops that.', 'It looks like =E5*$B$1.']
     }),
     bank({
       id: '2.3', from: 'citra', due: '11:00', title: 'Review list with OR', ansLabel: 'Status',
-      intro: ['On Mondays I sit down with my team and we go through the loans that worry us. I would like that list to stop depending on my mood.', 'So, a rule. <b>Review</b> if a facility is <b>more than 30 days late</b>, OR it uses <b>more than 90% of its limit</b>. Otherwise <b>OK</b>.', '@file', 'Column I, every row.'],
+      intro: ['Every Monday my team and I go through the loans that worry us.', 'Last week there was a name on the list that surprised me. I asked why it was there. "A feeling, Bu."', 'So now there is a rule. <b>Review</b> if a facility is <b>more than 30 days late</b>, OR it uses <b>more than 90% of its limit</b>. Otherwise <b>OK</b>.', '@file', 'Column I, every row.'],
       ask: '<b>Review</b> if days late &gt; 30 OR utilization &gt; 90%, else <b>OK</b>.',
       lesson: {
         idea: 'OR is true when at least one of its tests is true.',
-        teach: '<p><code>OR(F5&gt;30, E5/D5&gt;0.9)</code> is TRUE if the loan is late, or nearly maxed out, or both.</p><p>Put it inside IF as the test: <code>=IF(OR(…),"Review","OK")</code>.</p>',
+        teach: '<p><code>OR(F5&gt;30, E5/D5&gt;0.9)</code> is TRUE if the loan is more than 30 days late, or uses more than 90% of its limit, or both.</p><p>Put it inside IF as the test: <code>=IF(OR(…),"Review","OK")</code>.</p>',
         ex: [['=OR(', 'Is at least one true:'], ['F5>30,', 'more than 30 days late,'], ['E5/D5>0.9)', 'or more than 90% used?']],
         exFormula: '=OR(F5>30,E5/D5>0.9)', exLabel: 'for ' + FAC[0].facility_id,
         bridge: 'Like an audit flag: any one red flag puts the file on the list.'
@@ -367,7 +367,7 @@
       alts: ['=IF(OR(E5/D5>0.9,F5>30),"Review","OK")', '=IF(AND(F5<=30,E5/D5<=0.9),"OK","Review")'],
       traps: [{ code: 'and', formula: '=IF(AND(F5>30,E5/D5>0.9),"Review","OK")', title: 'AND needs both', plain: 'AND is only true when both tests are true. Citra wants either one, which is OR.', reply: 'CV Kepodang is 94 days late and your sheet says {value}. One reason is enough. That is <b>OR</b>, not AND.' }],
       requires: [{ re: /IF\s*\(/i, title: 'Use IF', plain: 'Write Review or OK with IF.', reply: 'I need the two words, Review and OK. IF can write them.' }],
-      replies: { pass: ['That is my Monday, then.', 'I will bring biscuits. It is that kind of list.'], frozen: 'Two loans changed overnight and your column did not. It has to read columns F and E on each row.', typed: 'Typed words do not change when the loans do.' },
+      replies: { pass: ['Good. Seven say Review. We will go through them on Monday.', 'The name from last week is one of them.'], frozen: 'Two loans changed overnight and your column did not. It has to read columns F and E on each row.', typed: 'Typed words do not change when the loans do.' },
       note: { fn: 'OR', what: 'TRUE when at least one test is true. Usually inside IF.', shape: '=IF(OR(F5>30,E5/D5>0.9),"Review","OK")' },
       hints: ['Either reason is enough, so the test is OR.', 'The two tests are F5>30 and E5/D5>0.9.', 'It looks like =IF(OR(F5>30,E5/D5>0.9),"Review","OK").']
     }),
@@ -393,11 +393,11 @@
     }),
     bank({
       id: '2.5', from: 'citra', due: '13:30', title: 'Collectibility grade with IFS', ansLabel: 'Kol',
-      intro: ['This one matters more than the others, so I will go slowly.', 'Every loan in this bank gets a grade from 1 to 5, by how many days late it is:', '0 days = <b>1</b> · up to 90 = <b>2</b> · up to 120 = <b>3</b> · up to 180 = <b>4</b> · more = <b>5</b>', '@file', 'Grade every row, in column I. "Up to 90" includes the 90th day. You would not believe the arguments I have had about that 90th day.'],
+      intro: ['Every loan in this bank gets a grade from 1 to 5, by how many days late it is:', '0 days = <b>1</b> · up to 90 = <b>2</b> · up to 120 = <b>3</b> · up to 180 = <b>4</b> · more = <b>5</b>', '@file', 'Grade every row, in column I. "Up to 90" includes the 90th day.'],
       ask: 'Grade 1 to 5 by days late, every row, in column I.',
       lesson: {
         idea: 'IFS checks tests in order and returns the answer for the first true one.',
-        teach: '<p><code>IFS(F5=0,1, F5&lt;=90,2, …)</code> reads pairs: a test, then its answer. The first true test wins, so put them in order.</p><p>End with <code>TRUE,5</code> to catch everything left. Older Excel uses nested IFs for the same job.</p>',
+        teach: '<p><code>IFS(F5=0,1, F5&lt;=90,2, …)</code> reads pairs: a test, then its answer. The first true test wins, so put them in order.</p><p>End with <code>TRUE,5</code> to catch everything left. Excel 2016 and older do not have IFS: there, nested IFs do the same job.</p>',
         ex: [['=IFS(F5=0,1,', 'not late: grade 1,'], ['F5<=90,2,', 'up to 90 days: grade 2,'], ['TRUE,"later")', 'anything else.']],
         exFormula: '=IFS(F5=0,1,F5<=90,2,TRUE,"later")', exLabel: 'for ' + FAC[0].facility_id,
         bridge: 'Like an aging schedule: current, 1 to 90, 91 to 120, and so on.'
@@ -407,7 +407,7 @@
       alts: ['=IF(F5=0,1,IF(F5<=90,2,IF(F5<=120,3,IF(F5<=180,4,5))))', '=IFS(F5>180,5,F5>120,4,F5>90,3,F5>0,2,TRUE,1)'],
       traps: [{ code: 'strict', formula: '=IFS(F5=0,1,F5<90,2,F5<120,3,F5<180,4,TRUE,5)', title: 'Exactly 90 days is grade 2', plain: 'The rule says up to 90, which includes 90. Use <= instead of <.', reply: 'Close. UD Cucak Berkah is exactly 90 days late, and the rule says <b>up to 90</b> is grade 2. Use <b>&lt;=</b>.' }],
       requires: [{ re: /\bIFS?\s*\(/i, title: 'Use IFS or IF', plain: 'Grade it with IFS, or nested IFs.', reply: 'Would you write it with IFS? It reads like the policy, line by line, and auditors enjoy that.' }],
-      replies: { pass: ['Every grade is right, including the one on the 90th day.', 'You will meet this column in almost every credit report from now on. You have been warned.'], frozen: 'Two loans moved overnight. Their grades did not. It has to read the days late on each row.', typed: 'Typed grades are correct until tomorrow morning.' },
+      replies: { pass: ['Every grade is right, including the one on the 90th day.', 'We once had a two-hour meeting about that one day.'], frozen: 'Two loans moved overnight. Their grades did not. It has to read the days late on each row.', typed: 'Typed grades are correct until tomorrow morning.' },
       note: { fn: 'IFS', what: 'Pairs of test and answer. The first true test wins. TRUE catches the rest.', shape: '=IFS(F5=0,1,F5<=90,2,F5<=120,3,F5<=180,4,TRUE,5)' },
       hints: ['Five grades means five test-and-answer pairs, in order.', 'Start with F5=0,1 then F5<=90,2 and so on. Use <= so 90 counts as up to 90.', 'It looks like =IFS(F5=0,1,F5<=90,2,F5<=120,3,F5<=180,4,TRUE,5).']
     }),
@@ -425,7 +425,7 @@
       starter: '=IFERROR(', fnKey: 'IFERROR(', chips: ['E5/H5', '"No payment"'],
       solution: '=IFERROR(E5/H5,"No payment")',
       alts: ['=IF(H5=0,"No payment",E5/H5)', '=IF(H5>0,E5/H5,"No payment")'],
-      traps: [{ code: 'flipped', formula: '=IFERROR(H5/E5,"No payment")', title: 'Upside down', plain: 'Paid divided by Outstanding is a fraction of a month. Outstanding goes on top.', reply: 'clears in {value} months? I wish. it\'s upside down, <b>Outstanding</b> on top' }],
+      traps: [{ code: 'flipped', formula: '=IFERROR(H5/E5,"No payment")', title: 'Upside down', plain: 'Paid divided by Outstanding is the share of the debt paid this month, not the months left. Outstanding goes on top.', reply: 'clears in {value} months? I wish. it\'s upside down, <b>Outstanding</b> on top' }],
       replies: { pass: ['much calmer to look at', 'the ones that say No payment are going straight to Citra. sorry, whoever you are'], frozen: 'one distributor missed a payment overnight and your column didn\'t notice', typed: 'typed numbers won\'t follow the payments' },
       note: { fn: 'IFERROR', what: 'Shows the formula, or your fallback when it fails. Use it for errors you expect.', shape: '=IFERROR(E5/H5,"No payment")' },
       hints: ['First the division, then what to show if it fails.', 'Outstanding is E5 and Paid is H5. The fallback is "No payment".', 'It looks like =IFERROR(E5/H5,"No payment").']
@@ -435,7 +435,7 @@
       intro: ['Hi {name}! Felix, relationship manager. I\'m the one who actually has to sit across from these people hehe', 'the billing letters go out today and the printer downstairs closes at three', 'monthly interest = <b>Outstanding × Rate % ÷ 100 ÷ 12</b>, for every row, column I. rounded to the nearest <b>thousand</b> rupiah please, nobody wants a letter with cents on it', '@file'],
       ask: 'Outstanding × Rate ÷ 100 ÷ 12, rounded to thousands, every row.',
       lesson: {
-        idea: 'ROUND cuts a number to the digits you choose.',
+        idea: 'ROUND rounds a number to the digits you choose.',
         teach: '<p><code>ROUND(x, 2)</code> keeps two decimals. <code>ROUND(x, 0)</code> rounds to whole rupiah. Negative digits round to the left of the point: <code>ROUND(x, -3)</code> is the nearest thousand.</p><p>Formatting only changes how a number looks. ROUND changes the number itself, so totals add up.</p>',
         ex: [['=ROUND(', 'Round'], ['E5*G5/100/12,', 'this month\'s interest'], ['-3)', 'to the nearest thousand.']],
         exFormula: '=ROUND(E5*G5/100/12,-3)', exLabel: 'rupiah for ' + FAC[0].facility_id,
@@ -460,7 +460,7 @@
       top: (v) => ({ A1: 'Type', B1: v === 'alt' ? 'TL' : 'WC', A2: 'Late facilities' }),
       lesson: {
         idea: 'COUNTIFS counts rows that pass every condition.',
-        teach: '<p><code>COUNTIFS</code> takes pairs: a range, then what it must match. A row counts only when every pair matches.</p><p>A condition can be a comparison in quotes, like <code>"&gt;30"</code>. AVERAGEIFS, SUMIFS, MINIFS and MAXIFS work the same way.</p>',
+        teach: '<p><code>COUNTIFS</code> takes pairs: a range, then what it must match. A row counts only when every pair matches.</p><p>A condition can be a comparison in quotes, like <code>"&gt;30"</code>. AVERAGEIFS, SUMIFS, MINIFS and MAXIFS take the same pairs, but one range comes before them: the column with the numbers.</p>',
         ex: [['=COUNTIFS(', 'Count the rows where'], [BR('C') + ',"TL",', 'the type is TL,'], [BR('F') + ',">0")', 'and days late is above 0.']],
         exFormula: '=COUNTIFS(' + BR('C') + ',"TL",' + BR('F') + ',">0")', exLabel: 'late term loans',
         bridge: 'Like counting vouchers that match two fields in a batch.'
@@ -482,7 +482,7 @@
       top: { A1: 'Late = more than 30 days', A2: 'Biggest late (Rp)' },
       lesson: {
         idea: 'MAXIFS finds the biggest number among the rows that match.',
-        teach: '<p><code>MAXIFS(what, range, condition)</code> works like SUMIFS: the column to look at first, then the conditions.</p><p>MINIFS finds the smallest, AVERAGEIFS the average.</p>',
+        teach: '<p><code>MAXIFS(what, range, condition)</code> works like SUMIFS: the column to look at first, then the conditions.</p><p>MINIFS finds the smallest, AVERAGEIFS the average. MAXIFS and MINIFS are in Excel 365 and Excel 2019 and later.</p>',
         ex: [['=AVERAGEIFS(', 'Average'], [BR('E') + ',', 'the outstanding'], [BR('F') + ',">30")', 'of the late loans.']],
         exFormula: '=AVERAGEIFS(' + BR('E') + ',' + BR('F') + ',">30")', exLabel: 'rupiah average for late loans',
         bridge: 'Like finding the single largest past-due balance in an aging list.'
@@ -506,7 +506,7 @@
       lesson: {
         idea: 'SUMPRODUCT multiplies two columns row by row and adds the results.',
         teach: '<p><code>SUMPRODUCT(E5:E21, G5:G21)</code> is E5×G5 + E6×G6 + … in one step.</p><p>Divide by the total outstanding and you have a weighted average: big loans pull it more.</p>',
-        ex: [['=SUMPRODUCT(', 'Multiply row by row and add:'], [BR('E') + ',', 'outstanding'], [BR('H') + ')', 'times paid.']],
+        ex: [['=SUMPRODUCT(', 'Multiply row by row and add:'], [BR('D') + ',' + BR('G') + ')', 'limit times rate,'], ['/SUM(' + BR('D') + ')', 'then divide by the total limit.']],
         exFormula: '=SUMPRODUCT(' + BR('D') + ',' + BR('G') + ')/SUM(' + BR('D') + ')', exLabel: '% rate weighted by limit',
         bridge: 'Like a weighted average cost: each line counts by its size.'
       },
@@ -516,7 +516,7 @@
       traps: [{ code: 'simple', formula: '=AVERAGE(' + BR('G') + ')', title: 'Every loan counts the same', plain: 'AVERAGE treats a small loan like a big one. Weight each rate by its outstanding.', reply: '{value}% is the plain average, the one that got me the question mark. a Rp 50 juta loan shouldn\'t count as much as a big one. <b>Weighted</b> please' }],
       requires: [{ re: /SUMPRODUCT\s*\(/i, title: 'Use SUMPRODUCT', plain: 'This mission practices SUMPRODUCT.', reply: 'number\'s right. with SUMPRODUCT please, treasury will open the formula, they always do' }],
       replies: { pass: ['{value}%. sent it', 'they replied with a full stop. I think that\'s good?'], frozen: 'a balance was corrected overnight and the rate didn\'t move', typed: 'typed? it has to follow the balances' },
-      note: { fn: 'SUMPRODUCT', what: 'Multiplies ranges row by row and adds. Divide by the total for a weighted average.', shape: '=SUMPRODUCT(E5:E21,G5:G21)/SUM(E5:E21)' },
+      note: { fn: 'SUMPRODUCT', what: 'Multiplies ranges row by row and adds. Divide by the total of the weights for a weighted average.', shape: '=SUMPRODUCT(E5:E21,G5:G21)/SUM(E5:E21)' },
       hints: ['Weighted average = sum of outstanding × rate, divided by total outstanding.', 'SUMPRODUCT(E5:E21,G5:G21) does the multiply and add.', 'It looks like =SUMPRODUCT(E5:E21,G5:G21)/SUM(E5:E21).']
     })
   );
@@ -601,7 +601,7 @@
         { code: 'col', formula: '=VLOOKUP(C5,' + TABLE + ',3,FALSE)', title: 'Column 3 is the category', plain: 'Count from the table\'s first column: SKU is 1, Product is 2.', reply: '{value}? that\'s the category. i need the <b>product name</b>, column 2 of the price list' },
         { code: 'nodollar', formula: '=VLOOKUP(C5,G5:K16,2,FALSE)', title: 'The table slid down', plain: 'Copied down, G5:K16 became G6:K17 and so on, and the top products fell out. Pin it as $G$5:$K$16.', reply: 'top ones are fine, further down it\'s all #N/A. when you copy, the price list slides down too. pin it with <b>$</b>' }
       ],
-      replies: { pass: ['names everywhere. aman', 'he still took the wrong exit but that one\'s on him'], frozen: '2 orders changed this morning, the names stayed the old ones', typed: 'typed names don\'t follow the SKU bos' },
+      replies: { pass: ['names everywhere. aman', 'same driver again. he wants to know where the address is', 'fair. i never gave him one'], frozen: '2 orders changed this morning, the names stayed the old ones', typed: 'typed names don\'t follow the SKU bos' },
       note: { fn: 'VLOOKUP', what: 'Find a value in the first column of a table, return a column from that row. End with FALSE.', shape: '=VLOOKUP(C5,$G$5:$K$16,2,FALSE)' },
       hints: ['Look up the SKU in C5 in the price list, and bring back the name.', 'The table is $G$5:$K$16. The name is its 2nd column. End with FALSE.', 'It looks like =VLOOKUP(C5,$G$5:$K$16,2,FALSE).']
     }),
@@ -629,7 +629,7 @@
     }),
     shop({
       id: '3.3', from: 'yoga', due: '10:30', title: 'Category with XLOOKUP', ansLabel: 'Category',
-      intro: ['Hey {name}, Yoga from brand. Kopi Sekejap is my baby', 'I\'m building a deck and I need to see which orders are mine. Right now it\'s all SKU codes, zero storytelling', '@file', 'The <b>category</b> of every order, column <b>E</b>: Noodles, Coffee, Sambal or Soap. Mbak Sari says do it with <b>XLOOKUP</b>, apparently that\'s the modern one'],
+      intro: ['Hey {name}, Yoga from brand. Kopi Sekejap is my baby', 'I\'m building a deck and I need to see which orders are mine. Right now it\'s all SKU codes, zero storytelling', 'I think KSJ is me', '@file', 'The <b>category</b> of every order, column <b>E</b>: Noodles, Coffee, Sambal or Soap. Mbak Sari says do it with <b>XLOOKUP</b>, apparently that\'s the modern one'],
       ask: 'Category for every order, with XLOOKUP, in column E.',
       lesson: {
         idea: 'XLOOKUP looks in one column and returns from another, in any direction.',
@@ -643,7 +643,7 @@
       alts: ['=XLOOKUP(C5,$G$5:$G$16,$I$5:$I$16,"")', '=XLOOKUP($C5,' + PR('G') + ',' + PR('I') + ')'],
       traps: [{ code: 'col', formula: '=XLOOKUP(C5,' + PR('G') + ',' + PR('H') + ')', title: 'That returns the name', plain: 'The third part says what to return. Category is column I.', reply: '{value} is the product name. I need the <b>category</b>, column I' }],
       requires: [{ re: /XLOOKUP\s*\(/i, title: 'Try XLOOKUP', plain: 'This request practices XLOOKUP.', reply: 'The answers land. Sari wants XLOOKUP on this one though, can we align on that' }],
-      replies: { pass: ['Love it. Filtering to Coffee, ignoring everything else', 'Deck is now called Category_Story_v3_FINAL. There will be a v4'], frozen: 'Orders changed this morning and the categories stayed. We need this to be alive', typed: 'Is this hardcoded? My last agency did that to me. Formula please' },
+      replies: { pass: ['Love it. Filtering to Coffee. Deck is saved, Category_Story_v3_FINAL', 'I was right, KSJ is me'], frozen: 'Orders changed this morning and the categories stayed. We need this to be alive', typed: 'Is this hardcoded? My last agency did that to me. Formula please' },
       note: { fn: 'XLOOKUP', what: 'XLOOKUP(what, where to look, what to return). Any direction, exact match by default.', shape: '=XLOOKUP(C5,$G$5:$G$16,$I$5:$I$16)' },
       hints: ['Look for the SKU in the SKU column and return the category column.', 'Where to look is $G$5:$G$16, what to return is $I$5:$I$16.', 'It looks like =XLOOKUP(C5,$G$5:$G$16,$I$5:$I$16).']
     }),
@@ -653,7 +653,7 @@
       ask: 'Product name for every order, <b>Not in list</b> when the SKU is missing.',
       lesson: {
         idea: 'XLOOKUP has a fourth part: what to show when nothing is found.',
-        teach: '<p><code>XLOOKUP(what, where, return, "Not in list")</code> shows your words instead of <code>#N/A</code>.</p><p>With VLOOKUP you would wrap it in IFNA or IFERROR to do the same.</p>',
+        teach: '<p><code>XLOOKUP(what, where, return, "Not in list")</code> shows your words instead of <code>#N/A</code>.</p><p>With VLOOKUP you would wrap it in IFNA. IFERROR works too, but it also hides every other error.</p>',
         ex: [['=XLOOKUP("ABC",', 'Look for a SKU that does not exist'], [PR('G') + ',' + PR('H') + ',', 'in the price list,'], ['"Not in list")', 'and say so.']],
         exFormula: '=XLOOKUP("ABC",' + PR('G') + ',' + PR('H') + ',"Not in list")', exLabel: '',
         bridge: 'Like marking an unmatched item in a reconciliation instead of leaving it blank.'
@@ -662,7 +662,7 @@
       solution: '=XLOOKUP(C5,' + PR('G') + ',' + PR('H') + ',"Not in list")',
       alts: ['=IFNA(VLOOKUP(C5,' + TABLE + ',2,FALSE),"Not in list")', '=IFERROR(XLOOKUP(C5,' + PR('G') + ',' + PR('H') + '),"Not in list")'],
       traps: [{ code: 'nofound', formula: '=XLOOKUP(C5,' + PR('G') + ',' + PR('H') + ')', title: 'The new SKU shows #N/A', plain: 'Add a fourth part to XLOOKUP: what to show when nothing matches.', reply: 'row 9 says #N/A. make it say <b>Not in list</b>, XLOOKUP has a spot for that' }],
-      replies: { pass: [{ who: 'nadia', t: 'oh it says Not in list, so it wasn\'t me' }, 'it was never you nad'], frozen: 'orders changed this morning and the names didn\'t', typed: 'typed names don\'t follow the SKU' },
+      replies: { pass: [{ who: 'nadia', t: 'oh it says Not in list, so it wasn\'t me' }, 'it was never you nad', { sys: '1 hour later' }, 'posisi pak?', { who: 'joko', st: 'makan' }], frozen: 'orders changed this morning and the names didn\'t', typed: 'typed names don\'t follow the SKU' },
       note: { fn: 'XLOOKUP if_not_found', what: 'The fourth part of XLOOKUP is shown when nothing matches. IFNA does the same for VLOOKUP.', shape: '=XLOOKUP(C5,$G$5:$G$16,$H$5:$H$16,"Not in list")' },
       hints: ['Same lookup as before, plus what to show when the SKU is missing.', 'Add ,"Not in list" as the fourth part of XLOOKUP.', 'It looks like =XLOOKUP(C5,$G$5:$G$16,$H$5:$H$16,"Not in list").']
     }),
@@ -673,7 +673,7 @@
       top: (v) => ({ A1: 'Product', B1: v === 'alt' ? D.PRODUCTS[9].name : D.PRODUCTS[4].name, A2: 'SKU' }),
       lesson: {
         idea: 'MATCH finds the position. INDEX returns what is at that position.',
-        teach: '<p><code>MATCH(B1, names, 0)</code> says which row the name is on, like 5. <code>INDEX(SKUs, 5)</code> returns the 5th SKU.</p><p>Together they look left, right, anywhere. This pair works in every Excel version.</p>',
+        teach: '<p><code>MATCH(B1, names, 0)</code> gives the position of the name in the list, like 5. <code>INDEX(SKUs, 5)</code> returns the 5th SKU.</p><p>Together they look left, right, anywhere. This pair works in every Excel version.</p>',
         ex: [['=MATCH(B1,', 'Where is this name'], [PR('H') + ',', 'in the name column,'], ['0)', 'exact match?']],
         exFormula: '=MATCH(B1,' + PR('H') + ',0)', exLabel: 'is the position of the name in B1',
         bridge: 'Like finding a line number in a register, then reading across to another column.'
@@ -681,11 +681,11 @@
       starter: '=INDEX(', fnKey: 'INDEX(', chips: [PR('G'), 'MATCH(', 'B1', PR('H'), ',0))'],
       solution: '=INDEX(' + PR('G') + ',MATCH(B1,' + PR('H') + ',0))',
       alts: ['=INDEX(G5:G16,MATCH(B1,H5:H16,0))'],
-      traps: [{ code: 'position', formula: '=MATCH(B1,' + PR('H') + ',0)', title: 'That is the position', plain: 'MATCH gives the position. Wrap it in INDEX to get the SKU at that position.', reply: '{value}? that\'s a row number not a SKU. put it inside <b>INDEX</b> and it picks the SKU' }],
+      traps: [{ code: 'position', formula: '=MATCH(B1,' + PR('H') + ',0)', title: 'That is the position', plain: 'MATCH gives the position. Wrap it in INDEX to get the SKU at that position.', reply: '{value}? that\'s a position in the list not a SKU. put it inside <b>INDEX</b> and it picks the SKU' }],
       requires: [{ re: /INDEX\s*\(/i, title: 'Try INDEX and MATCH', plain: 'This request practices INDEX with MATCH.', reply: 'right, but XLOOKUP doesn\'t exist on the laptop here. it\'s older than nadia\'s whole career. INDEX/MATCH pls' }],
-      replies: { pass: ['{value}. found it before he finished shouting'], frozen: 'changed B1 to another product, SKU stayed. typed?', typed: 'typed? they shout a different product every 10 minutes' },
+      replies: { pass: ['{value}. found it before he finished shouting', 'i asked marketing why nobody told us about the new coffee. they said they emailed the warehouse', 'i didn\'t know the warehouse had an email'], frozen: 'changed B1 to another product, SKU stayed. typed?', typed: 'typed? they shout a different product every 10 minutes' },
       note: { fn: 'INDEX and MATCH', what: 'MATCH finds the position, INDEX returns the value there. Looks in any direction.', shape: '=INDEX($G$5:$G$16,MATCH(B1,$H$5:$H$16,0))' },
-      hints: ['First find which row the name is on, then read the SKU on that row.', 'MATCH(B1,$H$5:$H$16,0) gives the row. INDEX($G$5:$G$16, that row) gives the SKU.', 'It looks like =INDEX($G$5:$G$16,MATCH(B1,$H$5:$H$16,0)).']
+      hints: ['First find the position of the name in the list, then read the SKU at the same position.', 'MATCH(B1,$H$5:$H$16,0) gives the position. INDEX($G$5:$G$16, that position) gives the SKU.', 'It looks like =INDEX($G$5:$G$16,MATCH(B1,$H$5:$H$16,0)).']
     }),
     shop({
       id: '3.6', from: 'reza', due: '14:00', title: 'Discount with HLOOKUP',
@@ -694,7 +694,7 @@
       top: (v) => ({ A1: 'Category', B1: v === 'alt' ? 'Sambal' : 'Coffee', A2: 'Discount %' }),
       lesson: {
         idea: 'HLOOKUP is VLOOKUP turned sideways: it searches the top row.',
-        teach: '<p><code>HLOOKUP(what, table, row number, FALSE)</code> looks across the first row of the table and returns the row you ask for.</p><p>XLOOKUP does this too, with a row to look in and a row to return.</p>',
+        teach: '<p><code>HLOOKUP(what, table, row number, FALSE)</code> looks across the first row of the table, then goes down to the row number you give and returns what is there.</p><p>XLOOKUP does this too, with a row to look in and a row to return.</p>',
         ex: [['=HLOOKUP("Soap",', 'Find Soap'], ['$H$1:$K$2,', 'across the top table,'], ['2,FALSE)', 'and return row 2.']],
         exFormula: '=HLOOKUP("Soap",$H$1:$K$2,2,FALSE)', exLabel: '% discount for Soap',
         bridge: 'Like reading a rate off a table with the headings across the top.'
@@ -704,7 +704,7 @@
       alts: ['=XLOOKUP(B1,$H$1:$K$1,$H$2:$K$2)', '=INDEX($H$2:$K$2,MATCH(B1,$H$1:$K$1,0))'],
       traps: [{ code: 'row', formula: '=HLOOKUP(B1,$H$1:$K$2,1,FALSE)', title: 'Row 1 is the category', plain: 'Row 1 of the table is the category itself. The discount is row 2.', reply: '{value}? that\'s the category again, he already knows that part. the discount is <b>row 2</b>' }],
       replies: { pass: ['{value}%! told him. he nodded. he NODDED', 'I owe you a coffee. I know I say that to everyone'], frozen: 'now he\'s asking about Sambal, I changed B1 and it still says the same discount', typed: 'is it typed? the discounts change every quarter kak' },
-      note: { fn: 'HLOOKUP', what: 'Like VLOOKUP, but searches the top row and returns a row number.', shape: '=HLOOKUP(B1,$H$1:$K$2,2,FALSE)' },
+      note: { fn: 'HLOOKUP', what: 'Like VLOOKUP, but searches the top row and returns the value from the row number you give.', shape: '=HLOOKUP(B1,$H$1:$K$2,2,FALSE)' },
       hints: ['The table runs across: categories in row 1, discounts in row 2.', 'Look for B1 in $H$1:$K$2 and return row 2, exact match.', 'It looks like =HLOOKUP(B1,$H$1:$K$2,2,FALSE).']
     }),
     shop({
@@ -714,7 +714,7 @@
       top: (v) => ({ A1: 'SKU', B1: v === 'alt' ? 'SRW-SER' : 'SNY-IJO', A2: 'Shelf position' }),
       lesson: {
         idea: 'XMATCH returns where a value sits in a list.',
-        teach: '<p><code>XMATCH(what, list)</code> returns 1 for the first item, 2 for the second, and so on. It is exact by default.</p><p>The older <code>MATCH(what, list, 0)</code> does the same. Do not forget the 0.</p>',
+        teach: '<p><code>XMATCH(what, list)</code> returns 1 for the first item, 2 for the second, and so on. It is exact by default.</p><p>XMATCH is in Excel 365 and Excel 2021 and later. The older <code>MATCH(what, list, 0)</code> does the same in every version. Do not forget the 0.</p>',
         ex: [['=XMATCH("MLK-KAR",', 'Where is this SKU'], [PR('G') + ')', 'in the SKU list?']],
         exFormula: '=XMATCH("MLK-KAR",' + PR('G') + ')', exLabel: 'for MLK-KAR',
         bridge: 'Like the line number of an entry in a register.'
@@ -744,7 +744,7 @@
       alts: ['=CHOOSE(B1,SUM(' + R('D') + '),COUNTA(' + R('D') + '),AVERAGE(' + R('D') + '))', '=CHOOSE($B$1,SUM($D$5:$D$24),COUNT($D$5:$D$24),AVERAGE($D$5:$D$24))'],
       traps: [{ code: 'order', formula: '=CHOOSE(B1,COUNT(' + R('D') + '),SUM(' + R('D') + '),AVERAGE(' + R('D') + '))', title: 'The order is mixed up', plain: 'The first answer is for 1, the second for 2. Total cartons comes first.', reply: '{value} for option 1... I think they are mixed up. <b>1 is total cartons</b>.' }],
       requires: [{ re: /CHOOSE\s*\(/i, title: 'Try CHOOSE', plain: 'This request practices CHOOSE.', reply: 'It works... but Sari says CHOOSE is made for this. So, CHOOSE please.' }],
-      replies: { pass: ['It works... I pressed 1, 2, 3, 1, 2, 3 for about five minutes.', 'Do not tell Tika.'], frozen: 'I typed 3 in B1... still the first answer. It has to follow B1.', typed: 'Typed... then the button does nothing. Like the one in our lift.' },
+      replies: { pass: ['It works... I pressed 1, 2, 3, 1, 2, 3...', 'I sent my son a video... he wrote back, "how do you win"...'], frozen: 'I typed 3 in B1... still the first answer. It has to follow B1.', typed: 'Typed... then the button does nothing. Like the one in our lift.' },
       note: { fn: 'CHOOSE', what: 'CHOOSE(n, answer 1, answer 2, …) returns the answer at position n.', shape: '=CHOOSE(B1,SUM(D5:D24),COUNT(D5:D24),AVERAGE(D5:D24))' },
       hints: ['B1 says which answer. CHOOSE lists the answers in order.', 'The three answers are SUM, COUNT and AVERAGE of D5:D24.', 'It looks like =CHOOSE(B1,SUM(D5:D24),COUNT(D5:D24),AVERAGE(D5:D24)).']
     })
@@ -755,7 +755,7 @@
     ask: 'In Excel: product name for every order in column E, then upload.',
     lesson: {
       idea: 'Lookups, in real Excel.',
-      teach: '<p>Tap <b>Download for Excel</b>, type your lookup in E5, double-click the fill handle, save and upload.</p><p>Excel 365 suggests the table range as you drag. Check that the $ signs are there before you copy down.</p>',
+      teach: '<p>Tap <b>Download for Excel</b>, type your lookup in E5, double-click the fill handle, save and upload.</p><p>When you drag over a range, Excel writes it without $ signs. Add them to the price list range before you copy down.</p>',
       bridge: 'The same job you will do with any master file at work.'
     },
     starter: '=XLOOKUP(', fnKey: 'XLOOKUP(', chips: [],
@@ -828,7 +828,7 @@
     }),
     inv({
       id: '4.2', from: 'maria', due: '09:15', title: 'Invoice number with MID', ansLabel: 'Number',
-      intro: ['Same file. Now the number.', 'INV-1023-BKS. The <b>4 digits in the middle</b> are the invoice number. The rest is decoration.', '@file', 'Only the digits, column <b>F</b>.'],
+      intro: ['I sent the branch codes to the closing group. Pak Anton wrote "Very good...". Bayu wrote "looks great bu".', 'I had not attached the file yet.', 'Now the number. Same file.', 'INV-1023-BKS. The <b>4 digits in the middle</b> are the invoice number. The rest is decoration.', '@file', 'Only the digits, column <b>F</b>.'],
       ask: 'The 4 digits in the middle of each reference, in column F.',
       lesson: {
         idea: 'MID takes characters from the middle, from a start position.',
@@ -879,7 +879,7 @@
       starter: '="Rp "&', fnKey: 'TEXT(', chips: ['E5', ',"#,##0")', '&'],
       solution: '="Rp "&TEXT(E5,"#,##0")', alts: ['=CONCAT("Rp ",TEXT(E5,"#,##0"))'], exactCase: true,
       traps: [{ code: 'notext', formula: '="Rp "&E5', title: 'No commas', plain: 'Joining a number gives the raw digits. TEXT adds the commas.', reply: 'it says {value}, no commas. that\'s exactly the photo he sent. use TEXT with "#,##0"' }],
-      replies: { pass: ['now it looks like it came from a company', 'nobody is framing this one'], frozen: 'an amount got corrected and your text kept the old one', typed: 'typed amounts won\'t follow, and these change right up until we print' },
+      replies: { pass: ['now it looks like it came from a company', 'nobody is framing this one', { sys: '20 minutes later' }, { st: 'tika' }, 'who keeps making these', 'Maria must never see this one'], frozen: 'an amount got corrected and your text kept the old one', typed: 'typed amounts won\'t follow, and these change right up until we print' },
       note: { fn: 'TEXT, &', what: 'TEXT(number, format) writes a number as text. & joins texts.', shape: '="Rp "&TEXT(E5,"#,##0")' },
       hints: ['"Rp " joined with the amount, formatted.', 'TEXT(E5,"#,##0") gives the commas. Join with &.', 'It looks like ="Rp "&TEXT(E5,"#,##0").']
     }),
@@ -889,7 +889,7 @@
       ask: 'KNR-number-branch for every invoice, in column F.',
       lesson: {
         idea: 'Join pieces of text with &, CONCAT or TEXTJOIN.',
-        teach: '<p><code>"KNR-"&amp;MID(A5,5,4)</code> joins the pieces. <code>CONCAT</code> does the same with commas between the parts.</p><p><code>TEXTJOIN("-", TRUE, …)</code> puts a dash between every part for you.</p>',
+        teach: '<p><code>"KNR-"&amp;MID(A5,5,4)</code> joins the pieces. <code>CONCAT</code> does the same: the parts go inside its brackets, separated by commas that do not show in the result.</p><p><code>TEXTJOIN("-", TRUE, …)</code> puts a dash between every part for you. CONCAT and TEXTJOIN are in Excel 365 and Excel 2019 and later. Joining with &amp; works in every version.</p>',
         ex: [['=TEXTJOIN("/",TRUE,', 'Join with slashes:'], ['RIGHT(A5,3),D5)', 'the branch and the terms.']],
         exFormula: '=TEXTJOIN("/",TRUE,RIGHT(A5,3),D5)', exLabel: '',
         bridge: 'Like building a journal reference from its parts.'
@@ -904,7 +904,7 @@
     }),
     inv({
       id: '4.6', from: 'lestari', due: '13:00', title: 'Due date by adding days', ansLabel: 'Due date', ansDate: true,
-      intro: ['Selamat pagi, {name}. A distributor told me yesterday, very politely, that his invoice was not due yet. He was right. I was not pleased.', 'Each invoice is due a number of days after its date. That number is in the <b>Terms</b> column.', '@file', 'The due date in column <b>F</b> for every row, please. I would like to be the one who knows.'],
+      intro: ['Selamat siang, {name}. A distributor told me yesterday, very politely, that his invoice was not due yet. He was right. I was not pleased.', 'Pak Anton had given him more days. I heard that from the distributor.', 'Each invoice is due a number of days after its date. That number is in the <b>Terms</b> column.', '@file', 'The due date in column <b>F</b> for every row, please. I would like to be the one who knows.'],
       ask: 'Invoice date + terms, every row, in column F.',
       lesson: {
         idea: 'A date is a number of days, so you can add days to it.',
@@ -934,20 +934,20 @@
       starter: '=EOMONTH(', fnKey: 'EOMONTH(', chips: ['C5', ',0)'],
       solution: '=EOMONTH(C5,0)', alts: [],
       traps: [{ code: 'nextmonth', formula: '=EOMONTH(C5,1)', title: 'That is next month', plain: '1 means one month later. This month is 0.', reply: '{value} is the end of next month. This month is <b>0</b>. That is how last year happened.' }],
-      replies: { pass: ['Every invoice is in its own month. As nature intended.'], frozen: 'A date was corrected and your month end stayed.', typed: 'Typed dates don\'t follow corrections.' },
+      replies: { pass: ['Every invoice is in its own month. As nature intended.', 'Yesterday we were one short. Tika said it got deleted.', 'I asked, did it get deleted, or did someone delete it.', 'Someone deleted it.'], frozen: 'A date was corrected and your month end stayed.', typed: 'Typed dates don\'t follow corrections.' },
       note: { fn: 'EOMONTH', what: 'EOMONTH(date, months): the last day of the month, months later or earlier.', shape: '=EOMONTH(C5,0)' },
       hints: ['You want the last day of the same month.', 'EOMONTH with 0 months.', 'It looks like =EOMONTH(C5,0).']
     }),
     inv({
       id: '4.8', from: 'citra', due: '14:30', title: 'Days past due', ansLabel: 'Days late', top: asOf,
-      intro: ['If you only learn one column from me, let it be this one.', 'As of the date in <b>B1</b>: how many days is each invoice <b>past its due date</b>? If it is not due yet, show <b>0</b>. Nobody is minus four days late.', '@file', 'Column <b>F</b>. I open this file every morning before I open my email.'],
+      intro: ['In the old report, one invoice was minus four days late.', 'That is called not due yet.', 'As of the date in <b>B1</b>: how many days is each invoice <b>past its due date</b>? If it is not due yet, show <b>0</b>.', '@file', 'Column <b>F</b>.'],
       ask: 'Days past due as of <b>B1</b>, 0 if not due yet, every row.',
       lesson: {
         idea: 'Subtract dates to count days. MAX(0, …) stops negatives.',
         teach: '<p>Days late = as-of date − due date, and the due date is <code>C5+D5</code>. Pin B1 with $ for copying.</p><p>Invoices not due yet give a negative number. <code>MAX(0, …)</code> turns those into 0.</p>',
         ex: [['=$B$1', 'The as-of date'], ['-C5', 'minus the invoice date: the invoice\'s age.']],
         exFormula: '=$B$1-C5', exLabel: 'days old for row 5',
-        bridge: 'Exactly the aging buckets on a receivables report.'
+        bridge: 'Like the number that decides which aging bucket an invoice goes into on a receivables report.'
       },
       starter: '=MAX(0,', fnKey: '$B$1', chips: ['-(C5+D5)', ')'],
       solution: '=MAX(0,$B$1-(C5+D5))', alts: ['=MAX(0,$B$1-C5-D5)', '=IF($B$1>C5+D5,$B$1-C5-D5,0)'],
@@ -955,7 +955,7 @@
         { code: 'negative', formula: '=$B$1-(C5+D5)', title: 'Negative for invoices not due', plain: 'An invoice not due yet comes out negative. Wrap it in MAX(0, …).', reply: 'Some say {value}. Negative late is called early, and we do not chase early. Show <b>0</b>, with MAX.' },
         { code: 'nodollar', formula: '=MAX(0,B1-(C5+D5))', title: 'B1 slid down the column', plain: 'Copied down, B1 became B2, B3 and so on. Pin it as $B$1.', reply: 'Only the first invoice has a number. B1 slides when you copy it down. Pin it with <b>$B$1</b>.' }
       ],
-      replies: { pass: ['That is my morning, then. Thank you.'], frozen: 'I moved B1 to tomorrow and nobody got a day older. Did you type the date? Point at <b>$B$1</b>.', typed: 'Typed days are right until midnight.' },
+      replies: { pass: ['Thank you, the minus is gone. I open this file every morning, before my email.'], frozen: 'I moved B1 to tomorrow and nobody got a day older. Did you type the date? Point at <b>$B$1</b>.', typed: 'Typed days are right until midnight.' },
       note: { fn: 'Days between dates', what: 'Later date − earlier date = days. MAX(0, …) stops negatives.', shape: '=MAX(0,$B$1-(C5+D5))' },
       hints: ['Days late = as-of date − due date, never below 0.', 'The due date is C5+D5. The as-of date is $B$1.', 'It looks like =MAX(0,$B$1-(C5+D5)).']
     }),
@@ -965,7 +965,7 @@
       ask: 'Working days from the invoice date to <b>B1</b>, every row.',
       lesson: {
         idea: 'NETWORKDAYS counts Monday to Friday between two dates.',
-        teach: '<p><code>NETWORKDAYS(start, end)</code> counts working days, counting both ends. A third part can list holidays.</p><p>Plain subtraction counts calendar days, weekends included.</p>',
+        teach: '<p><code>NETWORKDAYS(start, end)</code> counts working days. The first and the last day count too, if they are working days. A third part can list holidays.</p><p>Plain subtraction counts calendar days, weekends included.</p>',
         ex: [['=NETWORKDAYS(C5,', 'From the invoice date'], ['C5+14)', 'to two weeks later.']],
         exFormula: '=NETWORKDAYS(C5,C5+14)', exLabel: 'working days in two weeks',
         bridge: 'Like counting business days for a payment SLA.'
@@ -974,7 +974,7 @@
       solution: '=NETWORKDAYS(C5,$B$1)', alts: ['=NETWORKDAYS(C5,B$1)'],
       traps: [{ code: 'calendar', formula: '=$B$1-C5', title: 'Those are calendar days', plain: 'Subtraction counts weekends too. NETWORKDAYS skips them.', reply: '{value} includes the weekends. That is the number we started arguing about. <b>Working</b> days, please.' }],
       replies: { pass: ['He agreed. He also asked who made the sheet. I gave him your name. Sorry.'], frozen: 'B1 moved and your days did not. Point at <b>$B$1</b>.', typed: 'Typed? It has to follow B1.' },
-      note: { fn: 'NETWORKDAYS', what: 'Working days between two dates, both ends counted. Add holidays as a third part.', shape: '=NETWORKDAYS(C5,$B$1)' },
+      note: { fn: 'NETWORKDAYS', what: 'Working days between two dates. The first and the last day count too, if they are working days. Add holidays as a third part.', shape: '=NETWORKDAYS(C5,$B$1)' },
       hints: ['Working days, not calendar days.', 'NETWORKDAYS from C5 to $B$1.', 'It looks like =NETWORKDAYS(C5,$B$1).']
     }),
     inv({
@@ -983,14 +983,14 @@
       ask: 'The invoice date plus 3 months, every row.',
       lesson: {
         idea: 'EDATE moves a date by whole months.',
-        teach: '<p><code>EDATE(C5, 3)</code> is the same day, 3 months later. Months have different lengths, so adding 90 days drifts.</p><p>Negative months go back in time.</p>',
+        teach: '<p><code>EDATE(C5, 3)</code> is the same day, 3 months later. Months have different lengths, so adding 90 days can drift.</p><p>Negative months go back in time. If the new month has no such day, like day 31 in November, EDATE gives the last day of that month.</p>',
         ex: [['=EDATE(C5,', 'From the invoice date,'], ['-1)', 'one month earlier.']],
         exFormula: '=EDATE(C5,-1)', exLabel: '', exDate: true,
         bridge: 'Like a quarterly review cycle.'
       },
       starter: '=EDATE(', fnKey: 'EDATE(', chips: ['C5', ',3)'],
       solution: '=EDATE(C5,3)', alts: [],
-      traps: [{ code: 'days90', formula: '=C5+90', title: '90 days is not 3 months', plain: 'Months are 28 to 31 days long. EDATE keeps the same day of the month.', reply: '{value} has drifted off the day. It should be 3 <b>months</b>, not 90 days. I am told EDATE does this.' }],
+      traps: [{ code: 'days90', formula: '=C5+90', title: '90 days is not always 3 months', plain: 'Months are 28 to 31 days long. EDATE keeps the same day of the month.', reply: '{value} has drifted off the day. It should be 3 <b>months</b>, not 90 days. I am told EDATE does this.' }],
       replies: { pass: ['All of them are in the calendar. In pencil, in case they pay.'], frozen: 'One date changed and its review date did not.', typed: 'Typed dates do not follow. I would arrive on the wrong day, with questions.' },
       note: { fn: 'EDATE', what: 'EDATE(date, months): the same day of the month, months later.', shape: '=EDATE(C5,3)' },
       hints: ['Move the date by 3 whole months.', 'EDATE from C5, 3 months.', 'It looks like =EDATE(C5,3).']
@@ -999,7 +999,7 @@
   LIST.push(Object.assign(inv({
     id: '4.11', from: 'citra', due: '17:00', title: 'Aging in real Excel', ansLabel: 'Days late', top: asOf,
     intro: ['The column I open before my email has become popular. My whole team wants it, and they live in <b>real Excel</b>.', 'Download the register, work out the days past due as of <b>B1</b> in column F, <b>0</b> when it is not due yet, and send it back.', '@file'],
-    ask: 'In Excel: days past due as of B1, every row, then upload.',
+    ask: 'In Excel: days past due as of B1, 0 if not due yet, every row, then upload.',
     lesson: {
       idea: 'Dates in real Excel.',
       teach: '<p>Download, type your formula in F5, copy it down, save, upload.</p><p>If Excel shows a date instead of a number in column F, change the format to Number. The value is still right.</p>',
@@ -1008,7 +1008,7 @@
     starter: '=MAX(0,', fnKey: '', chips: [],
     solution: '=MAX(0,$B$1-(C5+D5))', alts: [],
     rowReply: 'Row {row} says {got}, but invoice {key} is {want} days past due as of B1.', keyCol: 'A',
-    replies: { pass: ['Received. Every invoice has aged correctly. Better than I have.', 'That is Chapter 4. Text and dates, done.'], wrong: '', typed: 'The days are typed in, not formulas. Tomorrow every one of them will be wrong by exactly one.' },
+    replies: { pass: ['Received. Every row is right, and that is Chapter 4, text and dates. The file is in our team folder now.', 'I went to open it again. Excel says somebody else is using it.'], wrong: '', typed: 'The days are typed in, not formulas. Tomorrow every one of them will be wrong by exactly one.' },
     after: 'Next is Chapter 5, dynamic arrays: FILTER, SORT, UNIQUE, SEQUENCE and LET.',
     note: { fn: 'Aging in real Excel', what: 'One formula, copied down, as of a date you can change.', shape: '=MAX(0,$B$1-(C5+D5))' }
   }), { kind: 'excel' }));
@@ -1039,11 +1039,11 @@
   LIST.push(
     arr({
       id: '5.1', from: 'dimas', due: '09:00', title: 'Every distributor once, with UNIQUE', heads: ['Distributor'], spillSize: [1, 20],
-      intro: ['silly question. how many distributors do we have in October? I heard three different answers in one meeting', '@file', 'give me every name <b>once</b>, from one formula in <b>G5</b>. let it spill down by itself'],
+      intro: ['silly question. how many distributors do we have in October? I heard three different answers in one meeting', 'from two people', '@file', 'give me every name <b>once</b>, from one formula in <b>G5</b>. let it spill down by itself'],
       ask: 'Each distributor once, from one formula in <b>G5</b>.',
       lesson: {
         idea: 'Some formulas return many values, and they spill into the cells below.',
-        teach: '<p><code>UNIQUE(B5:B24)</code> returns each name once. Type it in one cell and the list spills down by itself.</p><p>If something blocks the cells it needs, Excel shows <code>#SPILL!</code>. Clear the way and it comes back.</p>',
+        teach: '<p><code>UNIQUE(B5:B24)</code> returns each name once. Type it in one cell and the list spills down by itself.</p><p>If something blocks the cells it needs, Excel shows <code>#SPILL!</code>. Clear the way and it comes back.</p><p>UNIQUE is in Excel 365 and Excel 2021 and later.</p>',
         ex: [['=UNIQUE(', 'Each value once'], [R('C') + ')', 'from the Product column.']],
         exFormula: '=ROWS(UNIQUE(' + R('C') + '))', exLabel: 'different products',
         bridge: 'Like the list of accounts in a trial balance: each one once.'
@@ -1052,7 +1052,7 @@
       solution: '=UNIQUE(' + R('B') + ')', alts: ['=UNIQUE($B$5:$B$24)'],
       traps: [{ code: 'dupes', formula: '=' + R('B'), title: 'Every row, duplicates and all', plain: 'That copies the whole column. UNIQUE keeps each name once.', reply: 'some of them are here three or four times. each name <b>once</b> please, this is how we got three different answers' }],
       requires: [{ re: /UNIQUE\s*\(/i, title: 'Use UNIQUE', plain: 'This request practices UNIQUE.', reply: 'the list is right. UNIQUE does it in one word though, Mbak Sari would like you two to meet' }],
-      replies: { pass: ['one formula. ONE. I used to do this with Remove Duplicates and a prayer'], frozen: 'a distributor changed this morning and your list didn\'t', typed: 'typed names won\'t follow the sales' },
+      replies: { pass: ['one formula. ONE. I used to do this with Remove Duplicates and a prayer', 'taking it to the meeting', { sys: '1 hour later' }, 'I said five', 'both of them said "yes, that\'s what I meant"'], frozen: 'a distributor changed this morning and your list didn\'t', typed: 'typed names won\'t follow the sales' },
       note: { fn: 'UNIQUE, spilling', what: 'UNIQUE(range) returns each value once. One formula spills into the cells below.', shape: '=UNIQUE(B5:B24)' },
       hints: ['One function returns each value once.', 'UNIQUE on the Distributor column, B5:B24.', 'It looks like =UNIQUE(B5:B24).']
     }),
@@ -1062,7 +1062,7 @@
       ask: 'Each distributor once, A to Z, from one formula in <b>G5</b>.',
       lesson: {
         idea: 'SORT puts a list in order. Formulas can go inside each other.',
-        teach: '<p><code>SORT(list)</code> sorts A to Z, or smallest first. <code>SORT(list, 1, -1)</code> sorts the other way.</p><p><code>SORT(UNIQUE(B5:B24))</code> first removes duplicates, then sorts.</p>',
+        teach: '<p><code>SORT(list)</code> sorts A to Z, or smallest first. <code>SORT(list, 1, -1)</code> sorts the other way.</p><p><code>SORT(UNIQUE(B5:B24))</code> first removes duplicates, then sorts. SORT is in Excel 365 and Excel 2021 and later.</p>',
         ex: [['=SORT(', 'Sort'], [R('D') + ',1,-1)', 'the cartons, biggest first.']],
         exFormula: '=INDEX(SORT(' + R('D') + ',1,-1),1)', exLabel: 'is the biggest order, the top of that sorted list',
         bridge: 'Like sorting a ledger by account name.'
@@ -1081,9 +1081,9 @@
       ask: 'Product, cartons and net for the distributor in <b>B1</b>, from one formula in <b>G5</b>.',
       lesson: {
         idea: 'FILTER keeps only the rows that pass a test.',
-        teach: '<p><code>FILTER(C5:E24, B5:B24=B1)</code> returns columns C to E, only for rows where the distributor is B1.</p><p>It is like an AutoFilter that lives in a formula and updates by itself.</p>',
-        ex: [['=FILTER(' + R('C') + ',', 'The products'], [R('D') + '>40)', 'of orders over 40 cartons.']],
-        exFormula: '=ROWS(FILTER(' + R('C') + ',' + R('D') + '>40))', exLabel: 'orders over 40 cartons',
+        teach: '<p><code>FILTER(C5:E24, B5:B24=B1)</code> returns columns C to E, only for rows where the distributor is B1.</p><p>It is like an AutoFilter that lives in a formula and updates by itself. FILTER is in Excel 365 and Excel 2021 and later.</p>',
+        ex: [['=FILTER(' + R('C') + ',', 'The products'], [R('D') + '>30)', 'of orders over 30 cartons.']],
+        exFormula: '=ROWS(FILTER(' + R('C') + ',' + R('D') + '>30))', exLabel: 'orders over 30 cartons',
         bridge: 'Like filtering a ledger to one account, but the filter is a formula.'
       },
       starter: '=FILTER(', fnKey: 'FILTER(', chips: ['C5:E24', ',B5:B24=B1', ')'],
@@ -1115,11 +1115,11 @@
     }),
     arr({
       id: '5.5', from: 'yoga', due: '13:00', title: 'Biggest sales first with SORTBY', heads: ['Product'], spillSize: [1, 20],
-      intro: ['Need a ranking for the all-hands. People love a ranking', 'The <b>products</b> of every sale, sorted by <b>net</b>, biggest first', '@file', 'Only the names, one formula in <b>G5</b>. Numbers would distract from the narrative'],
+      intro: ['Need a ranking for the all-hands. People love a ranking, especially whoever wins', 'The <b>products</b> of every sale, sorted by <b>net</b>, biggest first', '@file', 'Only the names, one formula in <b>G5</b>. Numbers would distract from the narrative'],
       ask: 'Products, sorted by net, biggest first, from G5.',
       lesson: {
         idea: 'SORTBY sorts one list by another column.',
-        teach: '<p><code>SORTBY(C5:C24, E5:E24, -1)</code> returns the products in order of their net, biggest first. The column you sort by does not have to be shown.</p><p>1 is smallest first, -1 biggest first.</p>',
+        teach: '<p><code>SORTBY(C5:C24, E5:E24, -1)</code> returns the products in order of their net, biggest first. The column you sort by does not have to be shown.</p><p>1 is smallest first, -1 biggest first. SORTBY is in Excel 365 and Excel 2021 and later.</p>',
         ex: [['=SORTBY(' + R('B') + ',', 'The distributors,'], [R('D') + ',1)', 'by cartons, smallest first.']],
         exFormula: '=INDEX(SORTBY(' + R('B') + ',' + R('D') + ',1),1)', exLabel: 'placed the smallest order',
         bridge: 'Like ranking invoices by amount.'
@@ -1128,7 +1128,7 @@
       solution: '=SORTBY(' + R('C') + ',' + R('E') + ',-1)', alts: ['=SORTBY($C$5:$C$24,$E$5:$E$24,-1)'],
       traps: [{ code: 'asc', formula: '=SORTBY(' + R('C') + ',' + R('E') + ',1)', title: 'Smallest first', plain: '1 sorts smallest first. Biggest first is -1.', reply: 'That\'s the smallest sale on top. Not the story I want to tell. <b>Biggest first</b>, so -1' }],
       requires: [{ re: /SORT(BY)?\s*\(/i, title: 'Use SORTBY', plain: 'This request practices SORTBY.', reply: 'The order is right. Could we do it with SORTBY, Sari is watching this one' }],
-      replies: { pass: ['Number one gets a slide by itself. Full bleed'], frozen: 'A sale was corrected and the ranking didn\'t react', typed: 'Hardcoded? A ranking has to be alive' },
+      replies: { pass: ['Number one gets a slide by itself. Full bleed', 'Number one is sambal', 'Coffee is number 5', 'OK the slide is called Top 5'], frozen: 'A sale was corrected and the ranking didn\'t react', typed: 'Hardcoded? A ranking has to be alive' },
       note: { fn: 'SORTBY', what: 'SORTBY(list, sort by, 1 or -1). Sort by a column you do not show.', shape: '=SORTBY(C5:C24,E5:E24,-1)' },
       hints: ['Sort the products by another column.', 'SORTBY(C5:C24, by E5:E24, biggest first is -1).', 'It looks like =SORTBY(C5:C24,E5:E24,-1).']
     }),
@@ -1138,16 +1138,16 @@
       ask: 'Numbers 1 to the last line, from one formula in G5.',
       lesson: {
         idea: 'SEQUENCE makes a list of numbers.',
-        teach: '<p><code>SEQUENCE(20)</code> spills 1 to 20 down. <code>SEQUENCE(ROWS(A5:A24))</code> counts the rows for you, so it follows if the table grows.</p><p>SEQUENCE(rows, columns, start, step) can also go across or count by 5.</p>',
+        teach: '<p><code>SEQUENCE(20)</code> spills 1 to 20 down. <code>SEQUENCE(ROWS(A5:A24))</code> counts the rows for you, so it follows when a row is inserted inside the table.</p><p>SEQUENCE(rows, columns, start, step) can also go across or count by 5. It is in Excel 365 and Excel 2021 and later.</p>',
         ex: [['=SEQUENCE(3,1,', 'Three numbers,'], ['10,5)', 'from 10, counting by 5.']],
-        exFormula: '=SUM(SEQUENCE(3,1,10,5))', exLabel: 'is 10 + 15 + 20',
+        exFormula: '=SUM(SEQUENCE(3,1,10,5))', exLabel: 'when you add them up: 10 + 15 + 20',
         bridge: 'Like voucher numbers on a batch.'
       },
       starter: '=SEQUENCE(', fnKey: 'SEQUENCE(', chips: ['ROWS(' + R('A') + ')', '20', ')'],
       solution: '=SEQUENCE(ROWS(' + R('A') + '))', alts: ['=SEQUENCE(20)', '=SEQUENCE(COUNTA(' + R('B') + '))'],
       traps: [{ code: 'row', formula: '=ROW(' + R('A') + ')', title: 'Those are row numbers', plain: 'ROW gives the sheet\'s row numbers, 5 to 24. SEQUENCE starts at 1.', reply: 'IT STARTS AT {value}, NOT 1. I THINK THOSE ARE THE <b>SHEET\'S</b> ROW NUMBERS' }],
       requires: [{ re: /SEQUENCE\s*\(/i, title: 'Use SEQUENCE', plain: 'This request practices SEQUENCE.', reply: 'NUMBERS ARE CORRECT. MBAK SARI SAYS PLEASE USE SEQUENCE. I DO NOT KNOW WHAT THAT IS BUT IT SOUNDS ORGANISED' }],
-      replies: { pass: ['ALL NUMBERED. THANK YOU', 'IF THEY FALL AGAIN I AM NOT AFRAID'], frozen: 'THE SHEET CHANGED AND THE NUMBERS DID NOT FOLLOW', typed: 'IF THEY ARE TYPED THEY WILL BE WRONG WHEN SOMEBODY ADDS A LINE. SOMEBODY ALWAYS ADDS A LINE' },
+      replies: { pass: ['ALL NUMBERED', 'IF THEY FALL AGAIN I AM NOT AFRAID', { st: 'makasih' }], frozen: 'THE SHEET CHANGED AND THE NUMBERS DID NOT FOLLOW', typed: 'IF THEY ARE TYPED THEY WILL BE WRONG WHEN SOMEBODY ADDS A LINE. SOMEBODY ALWAYS ADDS A LINE' },
       note: { fn: 'SEQUENCE', what: 'SEQUENCE(rows, columns, start, step) spills a list of numbers.', shape: '=SEQUENCE(ROWS(A5:A24))' },
       hints: ['One function makes 1, 2, 3…', 'SEQUENCE with the number of rows, ROWS(A5:A24).', 'It looks like =SEQUENCE(ROWS(A5:A24)).']
     }),
@@ -1157,17 +1157,17 @@
       ask: 'Average sale for the distributor in <b>B1</b>, written with LET, in <b>B2</b>.',
       lesson: {
         idea: 'LET gives names to parts of a formula.',
-        teach: '<p><code>LET(total, SUMIFS(…), count, COUNTIFS(…), total/count)</code>: name a value, use the name later. The last part is the answer.</p><p>Long formulas become readable, and each part is worked out once.</p>',
+        teach: '<p><code>LET(total, SUMIFS(…), count, COUNTIFS(…), total/count)</code>: name a value, use the name later. The last part is the answer.</p><p>Long formulas become readable, and each part is worked out once. LET is in Excel 365 and Excel 2021 and later.</p>',
         ex: [['=LET(x,', 'Call it x:'], ['SUM(' + R('D') + '),', 'the total cartons,'], ['x/1000)', 'then use x.']],
         exFormula: '=LET(x,SUM(' + R('D') + '),x/1000)', exLabel: 'thousand cartons',
         bridge: 'Like labelling the subtotals on a working paper before the final line.'
       },
       starter: '=LET(', fnKey: 'LET(', chips: ['total,', 'SUMIFS(E5:E24,B5:B24,B1),', 'count,', 'COUNTIFS(B5:B24,B1),', 'total/count)'],
       solution: '=LET(total,SUMIFS(E5:E24,B5:B24,B1),count,COUNTIFS(B5:B24,B1),total/count)',
-      alts: ['=LET(c,COUNTIFS(B5:B24,B1),t,SUMIFS(E5:E24,B5:B24,B1),t/c)'],
+      alts: ['=LET(n,COUNTIFS(B5:B24,B1),t,SUMIFS(E5:E24,B5:B24,B1),t/n)'],
       traps: [{ code: 'total', formula: '=LET(total,SUMIFS(E5:E24,B5:B24,B1),total)', title: 'That is the total', plain: 'Divide the total by the count.', reply: 'Rp {value} is their total. The <b>average</b>, please: divided by the number of sales.' }],
       requires: [{ re: /LET\s*\(/i, title: 'Use LET', plain: 'This request practices LET.', reply: 'The number is right. Reading it was the point, though. With LET, please.' }],
-      replies: { pass: ['Rp {value}. And I understood the formula without asking anyone.'], frozen: 'I changed B1 and the average stayed. Point at <b>B1</b>.', typed: 'Typed? Then there is nothing for me to read.' },
+      replies: { pass: ['Rp {value}. And I understood the formula without asking anyone.', 'Dimas added a chart to his report, "as directed by Bu Citra". That was in the lift, he says.', 'In the lift I was on the phone.'], frozen: 'I changed B1 and the average stayed. Point at <b>B1</b>.', typed: 'Typed? Then there is nothing for me to read.' },
       note: { fn: 'LET', what: 'LET(name, value, …, result) names parts of a formula.', shape: '=LET(total,SUMIFS(…),count,COUNTIFS(…),total/count)' },
       hints: ['Name the total, name the count, then divide.', 'total is SUMIFS(E5:E24,B5:B24,B1). count is COUNTIFS(B5:B24,B1).', 'It looks like =LET(total,SUMIFS(E5:E24,B5:B24,B1),count,COUNTIFS(B5:B24,B1),total/count).']
     })
@@ -1176,13 +1176,13 @@
     id: '5.8', from: 'tika', due: '16:00', title: 'FILTER in real Excel', heads: ['Product', 'Cartons', 'Net (Rp)'], spillSize: [3, 20], top: pick,
     intro: ['so I showed the FILTER thing to my team and now they ALL want it. in <b>real Excel</b>. by 4', 'download, put a FILTER in <b>G5</b> for the distributor in <b>B1</b> (product, cartons, net), save, send it back', '@file'],
     ask: 'In Excel: FILTER in G5 for the distributor in B1, then upload.',
-    lesson: { idea: 'Spilling, in real Excel.', teach: '<p>Type the FILTER in G5 only. Excel fills the rest. Save and upload.</p><p>Excel 2019 and older do not spill. You need Excel 365 or 2021.</p>', bridge: 'A live report in one cell.' },
+    lesson: { idea: 'Spilling, in real Excel.', teach: '<p>Type the FILTER in G5 only. Excel fills the rest. Save and upload.</p><p>Excel 2019 and older do not spill. You need Excel 365, or Excel 2021 and later.</p>', bridge: 'A live report in one cell.' },
     starter: '=FILTER(', fnKey: '', chips: [],
     solution: '=FILTER(C5:E24,B5:B24=B1)', alts: [],
     rowReply: 'Row {row} of your FILTER shows {got}, but it should be {want}.',
-    replies: { pass: ['it spills!! someone clapped. an adult clapped at a spreadsheet', 'That\'s Chapter 5. one formula, whole lists'], wrong: '', typed: 'G5 has no formula, the rows are typed in. put the FILTER in G5 and let it do the work' },
+    replies: { pass: ['it spills!! sent it to everyone', 'That\'s Chapter 5. one formula, whole lists', { sys: '2 hours later' }, 'so far I\'m the only one who opened it'], wrong: '', typed: 'G5 has no formula, the rows are typed in. put the FILTER in G5 and let it do the work' },
     after: 'Next is Chapter 6, reporting: PivotTables, charts, conditional formatting and data validation.',
-    note: { fn: 'Spilling in real Excel', what: 'One formula in one cell, and Excel 365 fills the rest.', shape: '=FILTER(C5:E24,B5:B24=B1)' }
+    note: { fn: 'Spilling in real Excel', what: 'One formula in one cell, and Excel fills the rest.', shape: '=FILTER(C5:E24,B5:B24=B1)' }
   }), { kind: 'excel' }));
 
   /* ---------- Chapter 6: Reporting ----------
@@ -1213,11 +1213,11 @@
   LIST.push(
     report({
       id: '6.1', kind: 'pivot', from: 'tika', due: '09:00', title: 'First PivotTable', noCols: false,
-      intro: ['pagi {name}, deep breath, it\'s reporting week', 'I need total <b>net per distributor</b> for October. no formulas this time, do it with a <b>PivotTable</b>. you drag things and it adds them up, I promise it\'s not a trick', '@file', 'distributors down the side, sum of Net next to them'],
+      intro: ['pagi {name}, deep breath, it\'s reporting week', 'everyone will ask for October. it\'s one file, and they all want something different from it', 'I need total <b>net per distributor</b> for October. no formulas this time, do it with a <b>PivotTable</b>. you drag things and it adds them up, I promise it\'s not a trick', '@file', 'distributors down the side, sum of Net next to them'],
       ask: 'PivotTable: Distributor in Rows, Sum of Net in Values.',
       lesson: { idea: 'A PivotTable groups rows and adds them up, without a single formula.', teach: '<p>Drag a field into <b>Rows</b> to list each value once, and a number field into <b>Values</b> to add it up. Excel does the SUMIFS for you.</p><p>Here: tap a field, then tap where it goes.</p>', bridge: 'Like a trial balance from the general ledger: one line per account, with the total.' },
       want: { rows: 'Distributor', cols: null, val: 'Net', agg: 'Sum' },
-      replies: { pass: ['October, done, in ten seconds', 'I\'ve been making this by hand on Sundays. every month. please don\'t tell anyone'], rows: 'I need the <b>distributors</b> down the side', cols: 'nothing across the top yet please, it\'s Monday', val: 'those numbers are not rupiah. I need <b>Net</b>', agg: 'I need the <b>total</b>, so Sum', other: 'not quite what I had in my head. distributors down the side, sum of Net' },
+      replies: { pass: ['October, done, in ten seconds', 'I make this by hand every month, from after lunch until it gets dark', 'on a Sunday'], rows: 'I need the <b>distributors</b> down the side', cols: 'nothing across the top yet please, it\'s Monday', val: 'those numbers are not rupiah. I need <b>Net</b>', agg: 'I need the <b>total</b>, so Sum', other: 'not quite what I had in my head. distributors down the side, sum of Net' },
       hints: ['Distributor goes in Rows, Net in Values.', 'Tap Distributor, then Rows. Tap Net, then Values.', 'Values should say Sum of Net.'],
       note: { fn: 'PivotTable', what: 'Rows list each value once, Values add up a number field. No formulas needed.', shape: 'Rows: Distributor · Values: Sum of Net' }
     }),
@@ -1225,9 +1225,9 @@
       id: '6.2', kind: 'pivot', from: 'bayu', due: '09:45', title: 'Cartons by category',
       intro: ['we\'re moving the racks on saturday. the whole gudang. send help', 'how many <b>cartons</b> per <b>category</b>? noodles coffee sambal soap. the biggest one goes near the door', '@file'],
       ask: 'PivotTable: Category in Rows, Sum of Cartons.',
-      lesson: { idea: 'Change one field and the same PivotTable answers a new question.', teach: '<p>Swap Distributor for Category in Rows, and Net for Cartons in Values.</p><p>A PivotTable never changes the data. It only changes the view.</p>', bridge: 'Like the same ledger summarised by department instead of by account.' },
+      lesson: { idea: 'Change one field and the same PivotTable answers a new question.', teach: '<p>This time Category goes in Rows, not Distributor, and Cartons in Values, not Net.</p><p>A PivotTable never changes the data. It only changes the view.</p>', bridge: 'Like the same ledger summarised by department instead of by account.' },
       want: { rows: 'Category', cols: null, val: 'Cartons', agg: 'Sum' },
-      replies: { pass: ['ok now i know what goes near the door', 'if you\'re free saturday there\'s nasi box'], rows: 'by <b>category</b> pls', cols: 'nothing across the top', val: '<b>cartons</b> bos, i don\'t lift rupiah', agg: 'total cartons, so Sum', other: 'not that one. category down the side, sum of cartons' },
+      replies: { pass: ['ok so it\'s sambal. sambal goes near the door, coffee gets rack 4', 'if you\'re free saturday there\'s nasi box'], rows: 'by <b>category</b> pls', cols: 'nothing across the top', val: '<b>cartons</b> bos, i don\'t lift rupiah', agg: 'total cartons, so Sum', other: 'not that one. category down the side, sum of cartons' },
       hints: ['Category in Rows, Cartons in Values.', 'Values should be Sum of Cartons.', 'Remove anything in Columns.'],
       note: { fn: 'PivotTable rows', what: 'Any field can go in Rows. Change it to answer a new question.', shape: 'Rows: Category · Values: Sum of Cartons' }
     }),
@@ -1245,7 +1245,7 @@
       id: '6.4', kind: 'pivot', from: 'joko', due: '11:15', title: 'Count of deliveries',
       intro: [{ vn: '0:14', t: 'Siang {name}, this is Joko, I look after the drivers. I\'m parked, don\'t worry. My daughter says my typing is dangerous, so I talk.' }, { vn: '0:16', t: 'I want to know where we go the most. Not the money. Not the cartons. How many <b>deliveries</b> each distributor got. Every line in the list is one delivery.' }, '@file', { vn: '0:06', t: 'So per distributor, <b>count the rows</b>. That\'s all. Thank you ya.' }],
       ask: 'Rows: Distributor, Values: Count.',
-      lesson: { idea: 'Values can count instead of add.', teach: '<p>Switch Values from <b>Sum</b> to <b>Count</b> and the PivotTable counts rows, like COUNTIF for every distributor at once.</p><p>Average works the same way.</p>', bridge: 'Like counting vouchers per account.' },
+      lesson: { idea: 'Values can count instead of add.', teach: '<p>Switch Values from <b>Sum</b> to <b>Count</b> and the PivotTable counts the filled cells of that field, here one per row, like COUNTIF for every distributor at once.</p><p>Average works the same way.</p>', bridge: 'Like counting vouchers per account.' },
       want: { rows: 'Distributor', cols: null, agg: 'Count' },
       replies: { pass: [{ vn: '0:10', t: 'Ah, I knew it. I told them we go there too often. The truck knows the way by itself now.' }], rows: { vn: '0:03', t: 'Per <b>distributor</b>, please.' }, cols: { vn: '0:04', t: 'Nothing across the top. It doesn\'t fit on my phone.' }, agg: { vn: '0:06', t: 'Those are totals. I asked how <b>many</b> times. Switch it to Count.' }, other: { vn: '0:05', t: 'No, no. Distributors down the side, and count the rows.' } },
       hints: ['You want how many, not how much.', 'Put Distributor in Rows and anything in Values, then pick Count.', 'Values should say Count.'],
@@ -1257,17 +1257,17 @@
       ask: 'Rows: Distributor, Sum of Net, shown as % of grand total.',
       lesson: { idea: 'Show Values As changes how a number is shown.', teach: '<p>In Excel, right-click a value, <b>Show Values As</b>, <b>% of Grand Total</b>. The totals become shares that add up to 100%.</p><p>Here: tap <b>% of grand total</b>.</p>', bridge: 'Like a common-size income statement: every line as a % of revenue.' },
       want: { rows: 'Distributor', cols: null, val: 'Net', agg: 'Sum', pct: true },
-      replies: { pass: [{ who: 'maria', t: '100.0%. I checked.' }, { who: 'ratna', t: 'Good.' }, 'GOOD. with a capital G. screenshot taken'], rows: 'per distributor please', cols: 'nothing across the top', val: 'shares of <b>net</b> please', agg: 'shares of the total, so Sum', pct: 'those are rupiah, she\'ll send it straight back. <b>% of the grand total</b>', other: 'not quite. distributors, with their % of total net' },
+      replies: { pass: [{ who: 'maria', t: '100.0%. I checked.' }, { who: 'ratna', t: 'Good.' }, { sys: '10 minutes later' }, 'ma can you take the laundry in, it looks like rain', { who: 'maria', st: 'tika' }, 'sorry Bu, wrong chat', { who: 'ratna', t: 'Is it in.' }], rows: 'per distributor please', cols: 'nothing across the top', val: 'shares of <b>net</b> please', agg: 'shares of the total, so Sum', pct: 'those are rupiah, she\'ll send it straight back. <b>% of the grand total</b>', other: 'not quite. distributors, with their % of total net' },
       hints: ['Same as the first PivotTable, shown as percentages.', 'Distributor in Rows, Sum of Net in Values.', 'Tap % of grand total.'],
       note: { fn: 'Show Values As', what: '% of grand total turns totals into shares.', shape: 'Sum of Net · % of grand total' }
     }),
     report({
       id: '6.6', kind: 'pivot', from: 'yoga', due: '13:45', title: 'Average order by product',
-      intro: ['Hypothesis: people who buy sambal go big or go home', 'Can we look at the <b>average net per sale, by product</b>? Not the total. The total only tells you who\'s loud', '@file'],
+      intro: ['Heard that coffee gets rack 4. The spot near the door went to sambal', 'Hypothesis: people who buy sambal go big or go home', 'Can we look at the <b>average net per sale, by product</b>? Not the total. The total only tells you who\'s loud', '@file'],
       ask: 'Rows: Product, Values: Average of Net.',
       lesson: { idea: 'Average in a PivotTable gives the mean per group.', teach: '<p>Switch Values to <b>Average</b>: each product shows its average net per sale.</p>', bridge: 'Like average ticket size by product line.' },
       want: { rows: 'Product', cols: null, val: 'Net', agg: 'Average' },
-      replies: { pass: ['Called it. Sambal orders are big', 'Putting "called it" in the speaker notes'], rows: 'By <b>product</b> please', cols: 'Nothing across the top, let it breathe', val: 'Average of <b>net</b>', agg: 'That\'s not the average. I need the <b>average</b> per sale', other: 'Not landing yet. Product down the side, average of Net' },
+      replies: { pass: ['Called it. Sambal orders are big', 'Putting "called it" in the speaker notes', 'Soap is even bigger. That part I\'m not writing down'], rows: 'By <b>product</b> please', cols: 'Nothing across the top, let it breathe', val: 'Average of <b>net</b>', agg: 'That\'s not the average. I need the <b>average</b> per sale', other: 'Not landing yet. Product down the side, average of Net' },
       hints: ['By product, an average.', 'Product in Rows, Net in Values.', 'Switch Sum to Average.'],
       note: { fn: 'Average in a PivotTable', what: 'Average shows the mean per group.', shape: 'Rows: Product · Values: Average of Net' }
     }),
@@ -1275,9 +1275,9 @@
       id: '6.7', kind: 'chart', from: 'anton', due: '14:30', title: 'A column chart',
       intro: ['My slides have too many numbers... last time somebody fell asleep. It was me...', 'One chart please, <b>net by distributor</b>... a <b>column</b> chart, so people can compare without reading. Thx, Anton', '@file'],
       ask: 'A column chart of Net by Distributor.',
-      lesson: { idea: 'Pick the chart that fits the question.', teach: '<p><b>Column or bar</b>: compare amounts between groups. <b>Line</b>: change over time. <b>Pie</b>: parts of one whole, only with a few slices.</p><p>In Excel: select the data or a PivotTable, Insert, then the chart.</p>', bridge: 'Like choosing the right exhibit for an audit report.' },
+      lesson: { idea: 'Pick the chart that fits the question.', teach: '<p><b>Column or bar</b>: compare amounts between groups. <b>Line</b>: change over time. <b>Pie</b>: parts of one whole, only with a few slices.</p><p>In Excel: select the data or a PivotTable, Insert, then the chart. Excel draws exactly what you select, so if the data has no total per group yet, build the PivotTable first.</p>', bridge: 'Like choosing the right exhibit for an audit report.' },
       want: { type: 'Column', cat: 'Distributor', val: 'Net' },
-      nudges: { type: 'Comparing amounts between groups is a <b>Column</b> chart.', cat: 'The groups along the bottom are the <b>distributors</b>.', val: 'The heights should be <b>Net</b>.', other: 'Check the type, the categories and the values.' },
+      nudges: { type: 'Column and Bar both compare groups. This request asks for <b>Column</b>, with the bars standing up.', cat: 'The groups along the bottom are the <b>distributors</b>.', val: 'The heights should be <b>Net</b>.', other: 'Check the type, the categories and the values.' },
       replies: { pass: ['I can read it from the back of the room... that is the test.'], type: 'Hard to compare like this... a <b>column</b> chart please.', cat: 'I need the <b>distributors</b> along the bottom...', val: 'In rupiah... <b>Net</b>.', other: 'Not quite... columns, one per distributor, net.' },
       hints: ['Comparing groups: column chart.', 'Categories: Distributor. Values: Net.', 'Column, Distributor, Net.'],
       note: { fn: 'Column charts', what: 'Column or bar to compare groups, line for time, pie for a few parts of a whole.', shape: 'Column · Net by Distributor' }
@@ -1289,7 +1289,7 @@
       lesson: { idea: 'A pie shows parts of one whole.', teach: '<p>Use a pie only for a few parts that add up to 100%. Four categories is fine. Twenty products is not.</p>', bridge: 'Like a revenue mix chart in an annual report.' },
       want: { type: 'Pie', cat: 'Category', val: 'Net' },
       nudges: { type: 'Parts of one whole, with only four parts, is a <b>Pie</b>.', cat: 'The slices are the <b>categories</b>.', val: 'The slices should be sized by <b>Net</b>.', other: 'Check the type, the categories and the values.' },
-      replies: { pass: ['Four slices, one story. Locking the deck', '(it is not locked)'], type: 'It has to feel like one whole. A <b>pie</b> please', cat: 'Split by <b>category</b> please', val: 'Sized by rupiah, so <b>Net</b>', other: 'Close, but not the story. Pie, category, net' },
+      replies: { pass: ['Four slices, one story. Locking the deck', { st: 'final' }, { sys: '3 minutes later' }, 'Unlocking it for a second. Coffee is 22%. Rounded up a bit that\'s 25, right', 'Typed 25 on the label. The slice didn\'t get any bigger', 'Put it back. I only changed the title, "Coffee, one of four"'], type: 'It has to feel like one whole. A <b>pie</b> please', cat: 'Split by <b>category</b> please', val: 'Sized by rupiah, so <b>Net</b>', other: 'Close, but not the story. Pie, category, net' },
       hints: ['Parts of a whole: pie.', 'Categories: Category. Values: Net.', 'Pie, Category, Net.'],
       note: { fn: 'Pie charts', what: 'Parts of one whole, only for a few slices.', shape: 'Pie · Net by Category' }
     }),
@@ -1297,7 +1297,7 @@
       id: '6.9', kind: 'rule', rule: 'cf', from: 'lestari', due: '16:00', title: 'Highlight big sales', startCfg: { style: 'green' },
       intro: ['My eyes are not what they were, and this list is long.', 'Would you make every <b>Net above 5,000,000</b> stand out in <b>green</b>? I would like to see the big ones without looking for them.', '@file'],
       ask: 'Conditional formatting: Net greater than 5,000,000, green fill.',
-      lesson: { idea: 'Conditional formatting colors cells by their value.', teach: '<p>In Excel: select the column, Home, <b>Conditional Formatting</b>, Highlight Cells Rules, Greater Than. The color follows the numbers when they change.</p>', bridge: 'Like ticking the big items on a listing for review.' },
+      lesson: { idea: 'Conditional formatting colors cells by their value.', teach: '<p>In Excel: select the numbers, not the header. To Excel any text is greater than any number, so the header would be colored too. Then Home, <b>Conditional Formatting</b>, Highlight Cells Rules, Greater Than. The color follows the numbers when they change.</p>', bridge: 'Like ticking the big items on a listing for review.' },
       want: { col: 'Net', op: '>', a: 5000000, style: 'green' },
       nudges: { col: 'The rule goes on the <b>Net</b> column.', op: 'Above means <b>greater than</b>.', a: 'The threshold is <b>5000000</b>.', style: 'Pick <b>Green fill</b>.', other: 'Check the column, the condition, the number and the color.' },
       replies: { pass: ['There they are. Thank you, that is very restful.'], col: 'The rule should look at <b>Net</b>, not at cartons.', op: 'Above 5 million, so <b>greater than</b>, please.', a: 'The line is <b>5,000,000</b>.', style: 'Green, please. Red makes me think something has happened.', other: 'That is not quite it. Net, greater than 5,000,000, green.' },
@@ -1307,8 +1307,8 @@
     report({
       id: '6.10', kind: 'rule', rule: 'dv', from: 'g_gudang', due: '16:30', title: 'Stop bad entries with validation', startCfg: { op: 'between' },
       intro: [{ who: 'joko', vn: '0:07', t: 'Who ordered one thousand cartons? I have one truck. ONE.' }, { who: 'nadia', t: 'maaf maaf maaf it was supposed to be 10.00' }, { who: 'nadia', t: 'the dot didn\'t come out' }, 'ok ok. <b>@{name}</b> can the sheet stop us? the <b>Cartons</b> column should only take <b>whole numbers from 1 to 100</b>', '@file'],
-      ask: 'Data validation on Cartons: between 1 and 100.',
-      lesson: { idea: 'Data validation refuses entries that break a rule.', teach: '<p>In Excel: select the column, Data, <b>Data Validation</b>, Allow: Whole number, between 1 and 100. A wrong entry gets an error message.</p><p>It also powers dropdown lists, with Allow: List.</p>', bridge: 'Like an input control in a system: wrong values never get in.' },
+      ask: 'Data validation on Cartons: a whole number between 1 and 100.',
+      lesson: { idea: 'Data validation refuses entries that break a rule.', teach: '<p>In Excel: select the column, Data, <b>Data Validation</b>, Allow: Whole number, between 1 and 100. A wrong entry gets an error message. Only typing is checked: a pasted value can still get in.</p><p>It also powers dropdown lists, with Allow: List.</p>', bridge: 'Like an input control in a system: type a wrong value and it is refused.' },
       want: { col: 'Cartons', op: 'between', a: 1, b: 100 },
       nudges: { col: 'The rule goes on <b>Cartons</b>.', op: 'Pick <b>between</b>.', a: 'The lowest allowed is <b>1</b>.', b: 'The highest allowed is <b>100</b>.', other: 'Check the column and the two limits.' },
       replies: { pass: [{ who: 'nadia', t: 'I tried 1000 again on purpose and it told me off' }, 'best colleague we have, that sheet'], col: 'it\'s the <b>Cartons</b> column that gets the typos', op: 'between 1 and 100 bos', a: 'lowest is <b>1</b>', b: 'highest is <b>100</b>', other: 'not that one. Cartons, whole number, 1 to 100' },
@@ -1320,8 +1320,8 @@
     id: '6.11', kind: 'excel', pivotCheck: true, from: 'tika', due: '17:00', title: 'A real PivotTable in Excel',
     intro: ['so the PivotTable in here is nice, but Bu Ratna wants the actual file, from <b>real Excel</b>, because she opens things and clicks on them', 'download the sales, insert a <b>PivotTable</b> with total net per distributor, save it, send it back', '@file'],
     ask: 'In Excel: a PivotTable of Sum of Net by Distributor, then upload.',
-    lesson: { idea: 'A PivotTable in real Excel.', teach: '<p>Click inside the data, Insert, <b>PivotTable</b>, OK. Tick Distributor and Net in the field list. Save and upload.</p><p>Kicau finds your PivotTable on any sheet and checks every distributor\'s total.</p>', bridge: 'The report you will build every month-end.' },
-    replies: { pass: ['every total matches. she clicked on it for a full minute and found nothing'], typed: '', wrong: '' },
+    lesson: { idea: 'A PivotTable in real Excel.', teach: '<p>Click inside the data, Insert, <b>PivotTable</b>, OK. Tick Distributor and Net (Rp) in the field list. Save and upload.</p><p>Kicau finds your PivotTable on any sheet and checks every distributor\'s total.</p>', bridge: 'The report you will build every month-end.' },
+    replies: { pass: ['every total matches. she clicked on it for a full minute and found nothing', 'then she said "Who made this."', 'I said "we did, Bu"', 'she looked at the chair next to me. it was empty'], typed: '', wrong: '' },
     note: { fn: 'PivotTable in real Excel', what: 'Insert PivotTable, tick the fields, done.', shape: 'Rows: Distributor · Values: Sum of Net' }
   }));
   /* A slicer filters the PivotTable. The totals it saves are Sambal-only, which is what Kicau checks. Sambal is
@@ -1335,7 +1335,7 @@
       xstep: 'Insert a PivotTable (Distributor in Rows, Sum of Net in Values), add a <b>slicer</b> for Category, click <b>Sambal</b>, then save',
       intro: ['I put that PivotTable on the big screen... then someone said "and only sambal?"... and I had nothing.', 'I want to <b>click</b> a category and see each distributor\'s net change... Tika says that is called a <b>slicer</b>. Leave it on <b>Sambal</b> when you save. Thx, Anton', '@file'],
       ask: 'In Excel: net by distributor, with a Category slicer set to Sambal, then upload.',
-      lesson: { idea: 'A slicer is a row of buttons that filters a PivotTable.', teach: '<p>Click inside the PivotTable, then <b>PivotTable Analyze</b>, <b>Insert Slicer</b>, tick <b>Category</b>, OK. Click <b>Sambal</b> on the slicer: the PivotTable shows Sambal sales only.</p><p>Kicau reads the totals your PivotTable saved, so it checks they are the Sambal ones. The filter arrow gives the same numbers; the slicer is the one Anton can click in a meeting.</p>', bridge: 'Like the filter buttons on a dashboard.' },
+      lesson: { idea: 'A slicer is a set of buttons that filters a PivotTable.', teach: '<p>Click inside the PivotTable, then <b>PivotTable Analyze</b>, <b>Insert Slicer</b>, tick <b>Category</b>, OK. Click <b>Sambal</b> on the slicer: the PivotTable shows Sambal sales only.</p><p>Kicau reads the totals your PivotTable saved, so it checks they are the Sambal ones. Category in the Filters box, set to Sambal, gives the same numbers; the slicer is the one Anton can click in a meeting.</p>', bridge: 'Like the filter buttons on a dashboard.' },
       replies: { pass: ['Click... Sambal only. Kepodang and Kutilang carry it.', 'Now I wait for him to ask again... I hope he asks again.'], typed: '', wrong: '' },
       pivotAll: 'I can still see sales that are <b>not Sambal</b>... he will notice. Sambal only please.',
       pivotMiss: 'I cannot find the Sambal net for <b>{miss}</b>...',
@@ -1348,16 +1348,16 @@
       gpd: {
         want: KEP,
         hint: 'Build the PivotTable, then in an empty cell type <b>=</b> and click CV Kepodang Niaga\'s total. Excel writes GETPIVOTDATA for you.',
-        link: { reply: 'right number, but it\'s a plain cell address, and that\'s exactly what broke my slide', hint: 'Turn on <b>Generate GetPivotData</b> (PivotTable Analyze, the arrow next to Options) and click the total again. Or type it: <code>=GETPIVOTDATA("Net (Rp)",A3,"Distributor","CV Kepodang Niaga")</code>, where A3 is any cell of your PivotTable.' },
+        link: { reply: 'right number, but it\'s a plain cell address, and that\'s exactly what broke my slide', hint: 'Turn on <b>Generate GetPivotData</b> (PivotTable Analyze, the arrow next to Options), then type = in that cell again and click the total. Or type it all: <code>=GETPIVOTDATA("Net (Rp)",A3,"Distributor","CV Kepodang Niaga")</code>, where A3 is any cell of your PivotTable.' },
         calc: { reply: 'right number, but it\'s worked out from the data, not taken from the PivotTable. the slide has to follow the PivotTable', hint: 'Build the PivotTable, then in an empty cell type <b>=</b> and click CV Kepodang Niaga\'s total in it. Excel writes GETPIVOTDATA for you. Save, then upload again.' },
         other: { reply: 'there\'s a GETPIVOTDATA in there, but it gives another number. it should be <b>CV Kepodang Niaga</b>\'s net', hint: 'Check the item at the end: "Distributor","CV Kepodang Niaga". And the value field is Net (Rp). If a slicer or filter is still on, like Sambal from the last request, clear it and save again: the number has to cover every category.' },
         none: { reply: 'I can\'t find a GETPIVOTDATA formula in the file. did it get saved?', hint: 'Build the PivotTable, then in an empty cell type <b>=</b> and click CV Kepodang Niaga\'s total. Excel writes GETPIVOTDATA for you. Save, then upload again.' }
       },
       intro: ['one thing before you go, and it\'s a bit embarrassing', 'my summary slide has CV Kepodang Niaga\'s net on it. I linked it with =B6. then someone sorted the PivotTable, and for two weeks my slide showed a completely different distributor and NOBODY noticed', 'can you put <b>CV Kepodang Niaga\'s net</b> in one cell, so it stays Kepodang no matter what people do to the PivotTable?', '@file'],
       ask: 'In Excel: a PivotTable, then a GETPIVOTDATA cell with CV Kepodang Niaga\'s net, then upload.',
-      lesson: { idea: 'GETPIVOTDATA asks the PivotTable for a number by name, not by position.', teach: '<p>Build the PivotTable. In an empty cell type <code>=</code> and click Kepodang\'s total. Excel writes something like <code>=GETPIVOTDATA("Net (Rp)",$A$3,"Distributor","CV Kepodang Niaga")</code>.</p><p>It finds the number by field and item name, so sorting or refreshing the PivotTable does not break it. If Excel writes a plain address like <code>=B6</code>, Generate GetPivotData is off: it is under PivotTable Analyze, the arrow next to Options. You can also type the formula yourself.</p>', bridge: 'Like quoting a figure by its account name, not its line number.' },
-      replies: { pass: ['I sorted it five different ways. still Kepodang. I love it', 'That\'s Chapter 6. you make reports now, proper ones'], typed: '', wrong: '' },
-      after: 'Next is Chapter 7, Power Query: import, clean, merge and unpivot.',
+      lesson: { idea: 'GETPIVOTDATA asks the PivotTable for a number by name, not by position.', teach: '<p>Build the PivotTable. In an empty cell type <code>=</code> and click Kepodang\'s total. Excel writes something like <code>=GETPIVOTDATA("Net (Rp)",$A$3,"Distributor","CV Kepodang Niaga")</code>.</p><p>It finds the number by field and item name, so sorting or refreshing the PivotTable does not break it, as long as Kepodang still shows in it. If Excel writes a plain address like <code>=B6</code>, Generate GetPivotData is off: it is under PivotTable Analyze, the arrow next to Options. You can also type the formula yourself.</p>', bridge: 'Like quoting a figure by its account name, not its line number.' },
+      replies: { pass: ['I sorted it five different ways. still Kepodang. I love it', 'That\'s Chapter 6. Bu Ratna says "November too." so next month I\'m coming straight to you'], typed: '', wrong: '' },
+      after: 'Keep that file. I have a folder called In Case, with two thousand emails in it. I have needed one of them so far. It was a recipe for steamed cake. Next is Chapter 7, Power Query: import, clean, merge and unpivot.',
       note: { fn: 'GETPIVOTDATA', what: 'Takes a number out of a PivotTable by field and item name.', shape: '=GETPIVOTDATA("Net (Rp)",$A$3,"Distributor","CV Kepodang Niaga")' }
     })
   );
@@ -1379,8 +1379,8 @@
       ops: ['promote', 'blank', 'trim', 'remove'], solutionSteps: [{ op: 'promote' }, { op: 'blank' }],
       intro: ['hi {name}. gilang, IT', 'the old system still exports a csv every morning. nobody knows how to turn it off', 'it puts the headers in as the first row and leaves blank lines everywhere. i have tried restarting it', '@file', 'clean it with power query: <b>proper headers, no blank rows</b>'],
       ask: 'Use the first row as headers, then remove blank rows.',
-      lesson: { idea: 'Power Query cleans data in steps, and replays them every time.', teach: '<p>Each thing you do becomes an <b>applied step</b>. Next month, click Refresh and every step runs again on the new file.</p><p>In Excel: Data, <b>From Text/CSV</b>, then Transform Data.</p>', bridge: 'Like a written procedure for preparing a ledger extract, done by the machine.' },
-      replies: { pass: ['clean. and tomorrow it\'s one refresh', 'closing the ticket. it was opened in 2019'], cols: 'headers still say Column1, Column2', rows: 'there are still empty lines in it', values: 'some values changed. that wasn\'t in the ticket', other: 'not yet. headers first, then the blank rows' },
+      lesson: { idea: 'Power Query cleans data in steps, and replays them every time.', teach: '<p>Each thing you do becomes an <b>applied step</b>. When a new file comes, save it over the old one, with the same name in the same folder, and click Refresh: every step runs again.</p><p>In Excel: Data, <b>From Text/CSV</b>, then Transform Data.</p>', bridge: 'Like a written procedure for preparing a ledger extract, done by the machine.' },
+      replies: { pass: ['clean. and tomorrow it\'s one refresh', 'closing the ticket. it was opened in 2019', { sys: '10 minutes later' }, { fwd: true, t: 'mas gilang my laptop won\'t turn on' }, { st: 'restart' }], cols: 'headers still say Column1, Column2', rows: 'there are still empty lines in it', values: 'some values changed. that wasn\'t in the ticket', other: 'not yet. headers first, then the blank rows' },
       hints: ['Two steps: headers, then blanks.', 'Add "Use first row as headers".', 'Then add "Remove blank rows".'],
       note: { fn: 'Power Query basics', what: 'Every action is an applied step that replays on Refresh.', shape: 'Use first row as headers → Remove blank rows' }
     }),
@@ -1390,19 +1390,19 @@
       ops: ['trim', 'number', 'remove', 'blank'], solutionSteps: [{ op: 'trim', col: 'Distributor' }, { op: 'number', col: 'Net' }],
       intro: ['a branch sent me their file. I opened it and said a word out loud', 'the <b>distributor names have extra spaces</b>, and <b>Net is text</b>, like "Rp 4.351.200", so when I add it up I get zero. ZERO', '@file', 'can you fix both? I\'d like Net to be a number again'],
       ask: 'Trim Distributor, and change Net to a number.',
-      lesson: { idea: 'Clean text and set the right data type.', teach: '<p><b>Trim</b> removes extra spaces. <b>Change type</b> to a whole number makes Net add up again.</p><p>A dot shows each space here, so you can see them.</p>', bridge: 'Like re-keying amounts from a printout into proper numbers.' },
+      lesson: { idea: 'Clean text and set the right data type.', teach: '<p><b>Trim</b> removes extra spaces. <b>Change type</b> to a whole number makes Net add up again. A dot marks each extra space here, so you can see it.</p><p>Real Excel differs in two ways. Trim in Power Query removes the spaces at the start and the end only, not the double ones in the middle. And text like "Rp 4.351.200" needs Change Type, Using Locale, Indonesian, so the dots are read as thousands separators. If it still gives an error, take "Rp" out first with Replace Values.</p>', bridge: 'Like re-keying amounts from a printout into proper numbers.' },
       replies: { pass: ['it adds up!! to something that isn\'t zero'], cols: 'some columns are gone or renamed, and I still need them', rows: 'the number of rows changed, I didn\'t ask for that', values: 'still messy. check the spaces in Distributor and the text in Net', other: 'not quite. trim the names, and make Net a number' },
       hints: ['Two columns need fixing.', 'Trim on Distributor.', 'Change type to number on Net.'],
-      note: { fn: 'Trim and change type', what: 'Trim removes extra spaces. Change type makes text into numbers.', shape: 'Trim Distributor → Change type Net' }
+      note: { fn: 'Trim and change type', what: 'Trim removes the spaces at the start and the end of a text. Change type makes text into numbers.', shape: 'Trim Distributor → Change type Net' }
     }),
     query({
       id: '7.3', from: 'yoga', due: '10:00', title: 'Filter rows, remove a column',
       sources: { main: { name: 'penjualan_kategori.xlsx', head: ['Date', 'Distributor', 'Product', 'Category', 'Cartons', 'Net'], rows: rows.map((r) => [r.date.slice(8) + ' ' + MONS[+r.date.slice(5, 7) - 1], r.distributor, r.product, r.category, r.cartons, r.net]) } },
       ops: ['filter', 'remove', 'trim'], solutionSteps: [{ op: 'filter', col: 'Category', val: 'Coffee' }, { op: 'remove', col: 'Date' }],
-      intro: ['Today I only want to look at Coffee. Self-care', 'Keep <b>only the Coffee rows</b> and <b>remove the Date column</b>. Dates make people ask questions', '@file'],
+      intro: ['The pie slide has a new title again. Maria asked "One of four what?"', 'So on slide 4 I only want to look at Coffee. Self-care', 'Keep <b>only the Coffee rows</b> and <b>remove the Date column</b>. Dates make people ask questions', '@file'],
       ask: 'Keep only Category = Coffee, and remove the Date column.',
       lesson: { idea: 'Filter rows and remove columns, as steps.', teach: '<p>A filter in Power Query is a step: it keeps working when new rows arrive. Removing a column is a step too.</p>', bridge: 'Like a standing report that only shows one cost centre.' },
-      replies: { pass: ['Nothing but coffee. This is my favourite file'], cols: 'The Date column is still there, or another one went missing', rows: 'I\'m seeing things that are not coffee', values: 'Something shifted in the values', other: 'Not yet. Coffee rows only, no Date' },
+      replies: { pass: ['Nothing but coffee. This is my favourite file', { sys: '15 minutes later' }, 'Slide 4 got a compliment. I said it was a team effort', 'Then someone asked what date the first row is', 'I said I\'d have to check with the analyst'], cols: 'The Date column is still there, or another one went missing', rows: 'I\'m seeing things that are not coffee', values: 'Something shifted in the values', other: 'Not yet. Coffee rows only, no Date' },
       hints: ['One filter, one column removed.', 'Keep rows where Category is Coffee.', 'Remove column Date.'],
       note: { fn: 'Filter and remove', what: 'Filters and removed columns are steps that keep working on new data.', shape: 'Keep Category = Coffee → Remove Date' }
     }),
@@ -1412,7 +1412,7 @@
       ops: ['append', 'remove', 'blank'], solutionSteps: [{ op: 'append' }],
       intro: ['Jakarta and Bandung closed their books. Separately. In two files. With the same columns, so there is hope.', '<b>Stack them into one table.</b> Bandung under Jakarta.', '@file'],
       ask: 'Append bandung.xlsx under jakarta.xlsx.',
-      lesson: { idea: 'Append stacks tables with the same columns, one under the other.', teach: '<p>Home, <b>Append Queries</b>. Next month, new branch files stack automatically.</p><p>Merge is different: it adds columns side by side.</p>', bridge: 'Like consolidating two branch ledgers into one.' },
+      lesson: { idea: 'Append stacks tables with the same columns, one under the other.', teach: '<p>Home, <b>Append Queries</b>. Next month, save the new files over these two and click Refresh: they stack again. A new branch has to be added to the Append first.</p><p>Merge is different: it adds columns side by side.</p>', bridge: 'Like consolidating two branch ledgers into one.' },
       replies: { pass: ['One table, both branches. They should try it sometime.'], cols: 'The columns changed. I asked for a stack.', rows: 'I see one branch.', values: 'Some values are off. I notice these things.', other: 'No. Append one under the other.' },
       hints: ['Stack the second file under the first.', 'Add the Append step.', 'Append adds bandung.xlsx.'],
       note: { fn: 'Append', what: 'Stacks tables with the same columns.', shape: 'jakarta.xlsx + bandung.xlsx' }
@@ -1421,9 +1421,9 @@
       id: '7.5', from: 'bayu', due: '11:30', title: 'Merge in the category',
       sources: { main: { name: 'pesanan.xlsx', head: ['Date', 'Distributor', 'SKU', 'Cartons'], rows: rows.map((r) => [r.date.slice(8) + ' ' + MONS[+r.date.slice(5, 7) - 1], r.distributor, r.sku, r.cartons]) }, lookup: { name: 'daftar_harga.xlsx', head: ['SKU', 'Product', 'Category'], rows: D.PRODUCTS.map((x) => [x.sku, x.name, x.category]) } },
       ops: ['merge', 'remove', 'trim'], solutionSteps: [{ op: 'merge', col: 'SKU' }],
-      intro: ['racks are done. every aisle has a category sign now, looks great', 'problem: the orders only have SKUs so nobody knows which sign to walk to', '@file', 'bring in each order\'s <b>Category</b> from the price list. match on <b>SKU</b>'],
+      intro: ['racks are done. every aisle has a category sign now, looks great', 'the coffee one is the biggest. yoga made it himself', 'problem: the orders only have SKUs so nobody knows which sign to walk to', '@file', 'bring in each order\'s <b>Category</b> from the price list. match on <b>SKU</b>'],
       ask: 'Merge with the price list on SKU, bringing in Category.',
-      lesson: { idea: 'Merge is a lookup for whole tables.', teach: '<p>Home, <b>Merge Queries</b>: pick the matching column in both tables, then expand the column you need. It is VLOOKUP for an entire table.</p>', bridge: 'Like matching a sub-ledger to the master file by code.' },
+      lesson: { idea: 'Merge is a lookup for whole tables.', teach: '<p>Home, <b>Merge Queries</b>: pick the matching column in both tables, then expand the column you need. It works like VLOOKUP for an entire table.</p>', bridge: 'Like matching a sub-ledger to the master file by code.' },
       replies: { pass: ['every order knows its sign now. siap'], cols: 'need a <b>Category</b> column next to the orders', rows: 'some orders disappeared bos', values: 'some categories look wrong. matched on SKU?', other: 'not yet. merge with the price list, on SKU' },
       hints: ['Match on the code both tables share.', 'Merge, matching on SKU.', 'Merge on SKU brings in Category.'],
       note: { fn: 'Merge', what: 'Joins two tables on a matching column, like VLOOKUP for a whole table.', shape: 'Merge pesanan with daftar_harga on SKU' }
@@ -1434,7 +1434,7 @@
       ops: ['unpivot', 'remove', 'filter'], solutionSteps: [{ op: 'unpivot', col: 'Distributor' }],
       intro: ['Our days-late report has one column per month. It was designed by someone who owns a very wide printer.', 'Charts and PivotTables need it long: <b>Distributor, Month, Days late</b>, one row each.', '@file', 'I believe the word is unpivot.'],
       ask: 'Unpivot every month column into Month and Days late rows.',
-      lesson: { idea: 'Unpivot turns columns into rows.', teach: '<p>Select the column to keep, then <b>Unpivot Other Columns</b>. Each month becomes its own row, with the month name in one column and the number in another.</p><p>Long data is what PivotTables love.</p>', bridge: 'Like turning a monthly schedule into a journal with one line per month.' },
+      lesson: { idea: 'Unpivot turns columns into rows.', teach: '<p>Select the column to keep, then <b>Unpivot Other Columns</b>. Each month becomes its own row, with the month name in one column and the number in another. Real Excel calls those columns Attribute and Value, and you rename them.</p><p>Long data is what PivotTables love.</p>', bridge: 'Like turning a monthly schedule into a journal with one line per month.' },
       replies: { pass: ['Now a computer can read it. So can I, with coffee.'], cols: 'I need three columns: <b>Distributor, Month, Days late</b>.', rows: 'There should be one row per distributor per month.', values: 'Some values do not match the original.', other: 'Not quite. Unpivot the month columns.' },
       hints: ['Keep Distributor, turn the months into rows.', 'Unpivot other columns, keeping Distributor.', 'Pick Unpivot, then Distributor.'],
       note: { fn: 'Unpivot', what: 'Turns month columns into Month and value rows: long data for PivotTables.', shape: 'Unpivot other columns than Distributor' }
@@ -1446,7 +1446,7 @@
       intro: ['learned today that some distributors have TWO facilities with us. I\'d been counting them as two different people', 'so: <b>one line per distributor</b>, with their <b>total outstanding</b>', '@file'],
       ask: 'Group by Distributor, summing Outstanding.',
       lesson: { idea: 'Group By summarises rows into one line per group.', teach: '<p>Transform, <b>Group By</b>: pick the column to group on, and Sum for the number. Like a PivotTable, but as a clean table you can load anywhere.</p>', bridge: 'Like exposure per borrower, adding up every facility.' },
-      replies: { pass: ['total exposure per distributor. this is the view I should\'ve had from day one', 'please don\'t tell Citra I said that'], cols: 'only <b>Distributor</b> and the total, nothing else', rows: 'one line per distributor please', values: 'some totals look off', other: 'not quite. group by Distributor, sum Outstanding' },
+      replies: { pass: ['there it is, 14 distributors. 17 was the number of lines', 'I\'ve been looking for the other 3 since Tuesday'], cols: 'only <b>Distributor</b> and the total, nothing else', rows: 'one line per distributor please', values: 'some totals look off', other: 'not quite. group by Distributor, sum Outstanding' },
       hints: ['One line per distributor.', 'Group By Distributor.', 'It sums Outstanding for you.'],
       note: { fn: 'Group By', what: 'One row per group, with a total. A PivotTable as a clean table.', shape: 'Group by Distributor, Sum of Outstanding' }
     }), { groupSum: 'Outstanding' })
@@ -1455,11 +1455,11 @@
     id: '7.8', chapter: 7, kind: 'excel', pivotCheck: true, from: 'tika', due: '16:30', title: 'Power Query in real Excel', file: 'penjualan_oktober.xlsx',
     xstep: 'Load the data into Power Query, <b>Group By</b> Distributor with Sum of Net, Close &amp; Load, then save',
     pivotMiss: 'I can\'t find the right total for <b>{miss}</b>. is it grouped by Distributor, with Net summed?',
-    pivotHint: 'In Power Query: Transform, <b>Group By</b> Distributor, operation Sum, column Net. Close &amp; Load, save, then upload again.',
-    intro: ['here\'s my dream: I press Refresh, the report updates, I go and get coffee', 'can you build that in <b>real Excel</b>? load the sales into Power Query, <b>Group By Distributor</b> with Sum of Net, Close &amp; Load, save it and send it back', '@file'],
+    pivotHint: 'In Power Query: Transform, <b>Group By</b> Distributor, Operation Sum, Column Net (Rp). Close &amp; Load, save, then upload again.',
+    intro: ['so I made a second closing group, one without Bu Ratna, so we can ask each other things first', { fwd: true, t: 'tik bu ratna wasn\'t in here yet. i added her, aman' }, 'her first message was "Any questions."', 'we all said "no Bu"', 'here\'s my dream: I press Refresh, the report updates, I go and get coffee', 'can you build that in <b>real Excel</b>? load the sales into Power Query, <b>Group By Distributor</b> with Sum of Net, Close &amp; Load, save it and send it back', '@file'],
     ask: 'In Excel: Power Query Group By Distributor, Sum of Net, then upload.',
-    lesson: { idea: 'Power Query in real Excel.', teach: '<p>Click in the data, Data, <b>From Table/Range</b>. In the editor: Transform, <b>Group By</b> Distributor, Sum of Net. Close &amp; Load puts the result on a new sheet.</p><p>On a Mac, Power Query works in Excel 365, with fewer buttons than on Windows.</p>', bridge: 'The same steps, every month, with one Refresh.' },
-    replies: { pass: ['I pressed Refresh. I got coffee. it was done when I came back', 'That\'s Chapter 7. bring me your worst file, I\'m not scared any more'], typed: '', wrong: '' },
+    lesson: { idea: 'Power Query in real Excel.', teach: '<p>Click in the data, Data, <b>From Table/Range</b>. In the editor: Transform, <b>Group By</b> Distributor, Operation Sum, Column Net (Rp). Close &amp; Load puts the result on a new sheet.</p><p>On a Mac, Power Query works in Excel 365, with fewer buttons than on Windows.</p>', bridge: 'The same steps, every month, with one Refresh.' },
+    replies: { pass: ['I pressed Refresh. I got coffee. it was done when I came back', 'the November one I\'ll do myself', 'That\'s Chapter 7. bring me your worst file, I\'m not scared any more'], typed: '', wrong: '' },
     after: 'Next is Chapter 8, what-if and loans: Goal Seek, Data Tables, PMT, IPMT, NPV and IRR.',
     note: { fn: 'Power Query in Excel', what: 'From Table/Range, Group By, Close & Load.', shape: 'Group By Distributor, Sum of Net' }
   }));
@@ -1500,8 +1500,8 @@
     loan({
       id: '8.2', from: 'dimas', due: '09:45', title: 'Interest in month 1 with IPMT', top: ans('Interest, month 1 (Rp)', 'B4'),
       intro: ['people are always surprised by how much of the first installment is interest. I\'d like to surprise them properly, with a number', '@file', 'how much of <b>installment 1</b> is <b>interest</b>? in <b>B4</b>, positive'],
-      ask: 'The interest part of installment 1, in <b>B4</b>.',
-      lesson: { idea: 'IPMT gives the interest part of one installment.', teach: '<p><code>IPMT(rate, period, periods, -loan)</code>. Early installments are mostly interest, later ones mostly principal. <code>PPMT</code> gives the principal part.</p>', ex: [['=IPMT(0.12/12,', '1% a month,'], ['1,12,', 'month 1 of 12,'], ['-12000000)', 'on 12 million.']], exFormula: '=IPMT(0.12/12,1,12,-12000000)', exLabel: 'rupiah of interest in month 1', bridge: 'Like the first line of an amortization schedule.' },
+      ask: 'The interest part of installment 1, positive, in <b>B4</b>.',
+      lesson: { idea: 'IPMT gives the interest part of one installment.', teach: '<p><code>IPMT(rate, period, periods, -loan)</code>. The interest part is biggest in the first installment and shrinks every month, while the principal part grows. <code>PPMT</code> gives the principal part.</p>', ex: [['=IPMT(0.12/12,', '1% a month,'], ['1,12,', 'month 1 of 12,'], ['-12000000)', 'on 12 million.']], exFormula: '=IPMT(0.12/12,1,12,-12000000)', exLabel: 'rupiah of interest in month 1', bridge: 'Like the first line of an amortization schedule.' },
       starter: '=IPMT(', fnKey: 'IPMT(', chips: ['B2/12', ',1', ',B3', ',-B1)'],
       solution: '=IPMT(B2/12,1,B3,-B1)', alts: ['=-IPMT(B2/12,1,B3,B1)', '=B1*B2/12'],
       traps: [{ code: 'pmt', formula: '=PMT(B2/12,B3,-B1)', title: 'That is the whole installment', plain: 'PMT is interest plus principal. IPMT is the interest part only.', reply: 'that\'s the whole installment. only the <b>interest</b> part please' }],
@@ -1525,7 +1525,7 @@
       id: '8.4', from: 'dimas', due: '11:15', title: 'Is the project worth it? NPV', extra: 'cash', answerCell: 'B4', top: ans('NPV (Rp)', 'B4'),
       intro: ['Felix\'s client wants to build a warehouse. Felix has already picked the paint', 'it costs <b>Rp 400 juta now</b> (year 0) and brings in cash for 5 years, all in <b>B8:B13</b>. our discount rate is in <b>B5</b>', '@file', 'what is it worth in today\'s money? <b>NPV</b> in <b>B4</b>'],
       ask: 'NPV of the cash flows at the rate in B5, year 0 included, in <b>B4</b>.',
-      lesson: { idea: 'NPV discounts future cash to today.', teach: '<p><code>NPV(rate, year 1 to year 5)</code> discounts each year back to today. Excel\'s NPV assumes the first value is one year away, so add year 0 on its own: <code>NPV(…)+B8</code>.</p><p>Above 0 means the project earns more than the rate.</p>', ex: [['=NPV(B5,', 'Discount at B5'], ['B9:B13)', 'years 1 to 5.']], exFormula: '=NPV(B5,B9:B13)', exLabel: 'rupiah: the future cash, in today\'s money', bridge: 'Like the present value of a lease liability.' },
+      lesson: { idea: 'NPV discounts future cash to today.', teach: '<p><code>NPV(rate, year 1 to year 5)</code> discounts each year back to today. Excel\'s NPV assumes the first value comes one period from now, here one year, so add year 0 on its own: <code>NPV(…)+B8</code>.</p><p>Above 0 means the project earns more than the rate.</p>', ex: [['=NPV(B5,', 'Discount at B5'], ['B9:B13)', 'years 1 to 5.']], exFormula: '=NPV(B5,B9:B13)', exLabel: 'rupiah: the future cash, in today\'s money', bridge: 'Like the present value of a lease liability.' },
       starter: '=NPV(', fnKey: 'NPV(', chips: ['B5', ',B9:B13)', '+B8'],
       solution: '=NPV(B5,B9:B13)+B8', alts: ['=B8+NPV(B5,B9:B13)'],
       traps: [{ code: 'year0', formula: '=NPV(B5,B8:B13)', title: 'Year 0 was discounted too', plain: 'NPV treats its first value as one year away. Leave year 0 out and add it after.', reply: 'so close. but the Rp 400 juta is paid <b>now</b>, so it shouldn\'t be discounted. add <b>B8</b> after the NPV' }],
@@ -1535,20 +1535,20 @@
     }),
     loan({
       id: '8.5', from: 'citra', due: '13:00', title: 'Its return with IRR', extra: 'cash', answerCell: 'B4', top: ans('IRR', 'B4'),
-      intro: ['I have read the note about the warehouse. It is four pages long and it has a drawing.', 'What does it <b>return per year</b>? <b>IRR</b> in <b>B4</b>, from the same cash flows.', '@file', 'If it beats our 10%, I will stop asking questions.'],
+      intro: ['I have read Dimas\'s note about the warehouse. It is four pages long and it has a drawing. In the drawing the warehouse is already painted.', 'Under it, it says "as directed by Bu Citra". I have never directed a colour.', 'What does it <b>return per year</b>? <b>IRR</b> in <b>B4</b>, from the same cash flows.', '@file', 'If it beats our 10%, I will stop asking questions.'],
       ask: 'The IRR of the cash flows in B8:B13, in <b>B4</b>.',
-      lesson: { idea: 'IRR is the rate where NPV is zero.', teach: '<p><code>IRR(all cash flows)</code>, year 0 included. If IRR is above our discount rate, the project is worth doing.</p><p>It needs at least one negative and one positive value.</p>', ex: [['=IRR(', 'The return of'], ['B8:B12)', 'the first four years only.']], exFormula: '=IRR(B8:B12)', exLabel: 'a year, if it stopped after year 4', bridge: 'Like the effective rate of a bond.' },
+      lesson: { idea: 'IRR is the rate where NPV is zero.', teach: '<p><code>IRR(all cash flows)</code>, year 0 included. If IRR is above our discount rate, the project is worth doing.</p><p>It needs at least one negative and one positive value.</p>', ex: [['=IRR(', 'The return of'], ['B8:B12)', 'year 0 to year 4 only.']], exFormula: '=IRR(B8:B12)', exLabel: 'a year, if it stopped after year 4', bridge: 'Like the effective rate of a bond.' },
       starter: '=IRR(', fnKey: 'IRR(', chips: ['B8:B13', ')'],
       solution: '=IRR(B8:B13)', alts: ['=IRR(B8:B13,0.1)'], precision: 4,
       traps: [{ code: 'noinvest', formula: '=IRR(B9:B13)', title: 'Year 0 is missing', plain: 'IRR needs the investment too, year 0, as a negative value.', reply: 'It says #NUM!. IRR needs the Rp 400 juta at the start. Include <b>B8</b>.' }],
-      replies: { pass: ['{value}, above our 10%. Approved in principle.', 'That is as excited as I get.'], frozen: 'Year 5 changed. The return did not.', typed: 'Typed? Then it is an opinion.' },
+      replies: { pass: ['{value}, above our 10%. Approved in principle.', 'That is as excited as I get.', 'I am keeping the drawing.'], frozen: 'Year 5 changed. The return did not.', typed: 'Typed? Then it is an opinion.' },
       note: { fn: 'IRR', what: 'IRR(all cash flows, year 0 included): the rate where NPV is zero.', shape: '=IRR(B8:B13)' },
       hints: ['All cash flows, year 0 included.', 'IRR of B8:B13.', 'It looks like =IRR(B8:B13).']
     }),
     Object.assign(loan({
       id: '8.6', from: 'felix', due: '13:45', title: 'Installments for every rate', extra: 'rates',
       intro: ['so he said "what if the rate is 8?" and then "what if it\'s 9?" and I could see where this was going', 'can you do the installment for <b>every rate from 8% to 14%</b>? column <b>B</b>, next to each rate in <b>A8:A14</b>. same loan, same months for all of them', '@file'],
-      ask: 'Installment for each rate in A8:A14, in B8, copied down.',
+      ask: 'Installment for each rate in A8:A14, positive, in B8, copied down.',
       lesson: { idea: 'A what-if table: one formula, copied down, each row trying a different input.', teach: '<p>Point at the rate on the row (A8, which moves) and pin the loan and months ($B$1, $B$3).</p><p>Excel also has a built-in <b>Data Table</b> (Data, What-If Analysis) that does the same from one formula.</p>', ex: [['=PMT(A8/12,', 'The rate on this row,'], ['$B$3,-$B$1)', 'the same months and loan.']], exFormula: '=PMT(A8/12,$B$3,-$B$1)', exLabel: 'rupiah at 8%', bridge: 'Like a sensitivity table in a valuation.' },
       starter: '=PMT(', fnKey: 'PMT(', chips: ['A8/12', ',$B$3', ',-$B$1)'],
       solution: '=PMT(A8/12,$B$3,-$B$1)', alts: ['=-PMT(A8/12,$B$3,$B$1)'],
@@ -1561,19 +1561,19 @@
   LIST.push({
     id: '8.7', chapter: 8, kind: 'goal', from: 'felix', due: '14:30', title: 'Goal Seek the loan size', file: 'kalkulator_kredit.xlsx',
     cells: loanSheet({ A4: 'Installment (Rp)', B4: '=PMT(B2/12,B3,-B1)' }, false), cols: LCOLS, num: ['B'], dateCols: [], first: 1, last: 6, answerCell: 'B4',
-    intro: ['plot twist. he can only pay <b>Rp 15,000,000 a month</b>', 'so we go backwards. B4 already has the PMT formula. <b>how big a loan</b> can he take? they tell me the tool is called <b>Goal Seek</b>', '@file'],
+    intro: ['hold on, he\'s calling his wife', { sys: '12 minutes later' }, 'ok. he can pay <b>Rp 15,000,000 a month</b>', 'so we go backwards. B4 already has the PMT formula. <b>how big a loan</b> can he take? they tell me the tool is called <b>Goal Seek</b>', '@file'],
     ask: 'Goal Seek: set B4 to 15,000,000 by changing B1.',
     lesson: { idea: 'Goal Seek works a formula backwards.', teach: '<p>Data, What-If Analysis, <b>Goal Seek</b>: set the cell with the formula, to the value you want, by changing one input. Excel tries values until it fits.</p>', bridge: 'Like working out the gross amount from a net payment.' },
     want: { set: 'B4', to: 15000000, change: 'B1' }, startCfg: {},
     nudges: { set: 'Set the cell with the installment formula, <b>B4</b>.', to: 'The target is <b>15000000</b>.', change: 'The loan size is in <b>B1</b>.', other: 'Check all three boxes.' },
-    replies: { pass: ['so that\'s the most he can borrow, it\'s in B1 now', 'I told him. he shook my hand with both hands'], set: 'the installment is in <b>B4</b>', to: 'he can pay <b>15,000,000</b> a month', change: 'we\'re looking for the <b>loan size</b>, so B1 is the one that moves', other: 'not quite. B4 to 15,000,000 by changing B1' },
+    replies: { pass: ['so that\'s the most he can borrow, it\'s in B1 now. I\'ll tell him', 'hold on, he\'s calling his wife again'], set: 'the installment is in <b>B4</b>', to: 'he can pay <b>15,000,000</b> a month', change: 'we\'re looking for the <b>loan size</b>, so B1 is the one that moves', other: 'not quite. B4 to 15,000,000 by changing B1' },
     hints: ['Set B4, to 15000000, by changing B1.', 'Set cell is the formula cell, B4.', 'By changing B1, the loan.'],
     note: { fn: 'Goal Seek', what: 'Set a formula cell to a value by changing one input.', shape: 'Set B4 to 15,000,000 by changing B1' }
   });
   LIST.push(Object.assign(loan({
     id: '8.8', from: 'citra', due: '16:00', title: 'PMT in real Excel', top: ans('Installment (Rp)', 'B4'),
     intro: ['Before this goes to the committee I want to open it in <b>real Excel</b> and press on the cell myself. It is nothing personal.', 'Download the calculator, put the monthly installment in <b>B4</b> with <b>PMT</b>, save it and send it back.', '@file'],
-    ask: 'In Excel: PMT in B4, then upload.',
+    ask: 'In Excel: PMT in B4, positive, then upload.',
     lesson: { idea: 'PMT in real Excel.', teach: '<p>Type the PMT in B4, save, upload. Excel may show it in red with brackets if the sign is negative. Use -B1.</p>', bridge: 'The calculator you will use in every credit meeting.' },
     starter: '=PMT(', fnKey: '', chips: [], solution: '=PMT(B2/12,B3,-B1)', alts: [],
     rowReply: 'B4 says {got}, but the installment should be {want}.',
@@ -1599,10 +1599,10 @@
       id: '9.1', due: '09:00', title: 'Add up with a variable', macroName: 'TotalOutstanding',
       code: ['Sub TotalOutstanding()', '    Dim r As Long, total As Double', '    For r = 2 To ' + LAST_M, '        ___', '    Next r', '    Range("F1").Value = total', 'End Sub'],
       solutionLine: 'total = total + Cells(r, 2).Value', choices: ['total = Cells(r, 2).Value', 'total = total + Cells(r, 2).Value', 'total = total + Cells(r, 3).Value'],
-      intro: ['Selamat pagi, {name}. Do you remember the macro you explained to me? I ran it. Nothing caught fire.', 'So I have started writing one of my own. It should add up all the <b>outstanding</b> balances into <b>F1</b>. One line is missing, and I have been looking at it since seven.', '@file'],
+      intro: ['Selamat pagi, {name}. I ran the macro you explained to me, by myself. The printer on the fourth floor is fine.', 'So I have started writing one of my own. It should add up all the <b>outstanding</b> balances into <b>F1</b>. One line is missing, and I have been looking at it since seven.', '@file'],
       ask: 'Write the line that adds each row\'s outstanding to total.',
       lesson: { idea: 'A variable remembers a value while the macro runs.', teach: '<p><code>total = total + Cells(r, 2).Value</code> takes the old total, adds this row\'s number, and stores it back. Run the loop and total grows row by row.</p><p>Without <code>total +</code>, each row would replace the last one.</p>', bridge: 'Like a running balance column, kept in the macro\'s head.' },
-      replies: { pass: ['That is the total. I wrote a macro.', 'We wrote a macro. Thank you.'], wrong: 'F1 does not show the total of every balance. I checked with my calculator.' },
+      replies: { pass: ['That is the total. I wrote a macro.', 'I mean, we did.'], wrong: 'F1 does not show the total of every balance. I checked with my calculator.' },
       hints: ['Add this row\'s balance to what total already has.', 'Outstanding is column 2.', 'total = total + Cells(r, 2).Value'],
       note: { fn: 'VBA variables', what: 'A running total: total = total + value, inside a loop.', shape: 'total = total + Cells(r, 2).Value' }
     }),
@@ -1632,10 +1632,10 @@
       id: '9.4', due: '11:15', title: 'Write text with &', macroName: 'ReviewNotes',
       code: ['Sub ReviewNotes()', '    Dim r As Long', '    For r = 2 To ' + LAST_M, '        If Cells(r, 3).Value > 30 Then', '            ___', '        End If', '    Next r', 'End Sub'],
       solutionLine: 'Cells(r, 4).Value = Cells(r, 1).Value & " - REVIEW"', choices: ['Cells(r, 4).Value = "REVIEW"', 'Cells(r, 4).Value = Cells(r, 1).Value & " - REVIEW"', 'Cells(r, 1).Value = Cells(r, 1).Value & " - REVIEW"'],
-      intro: ['When I say "please review the late ones", people ask me which ones. A day later they ask me again.', 'For the late rows, column D should say the <b>name</b> and then "- REVIEW", like <b>CV Kepodang Niaga - REVIEW</b>.', '@file'],
+      intro: ['When I say "please review the late ones", they always ask me, "which ones, Bu?"', 'For the late rows, column D should say the <b>name</b> and then "- REVIEW", like <b>CV Kepodang Niaga - REVIEW</b>.', '@file'],
       ask: 'Write the line that puts the name & " - REVIEW" in column 4.',
       lesson: { idea: '& joins text in VBA too.', teach: '<p><code>Cells(r, 1).Value &amp; " - REVIEW"</code> joins the name with the words. Put the result in column 4 so the name in column 1 stays clean.</p>', bridge: 'Like writing a note next to each exception.' },
-      replies: { pass: ['Now the sheet says it for me, and the names in column A are untouched.'], wrong: 'Column D does not look right, or the names in column A have changed. Please be careful with the names.' },
+      replies: { pass: ['Column D is complete, and the names in column A are untouched. Thank you.', 'I have sent it. Now they ask me, "by when, Bu?"'], wrong: 'Column D does not look right, or the names in column A have changed. Please be careful with the names.' },
       hints: ['Column 4 gets the name joined with " - REVIEW".', 'Join with &: Cells(r, 1).Value & " - REVIEW".', 'Cells(r, 4).Value = Cells(r, 1).Value & " - REVIEW"'],
       note: { fn: 'Joining text in VBA', what: '& joins texts. Write to another column so the source stays clean.', shape: 'Cells(r, 4).Value = Cells(r, 1).Value & " - REVIEW"' }
     }),
@@ -1651,7 +1651,7 @@
       note: { fn: 'Do While … Loop', what: 'Repeats while a test is true. Move forward inside the loop.', shape: 'Do While Cells(r, 1).Value <> ""' }
     }),
     vba({
-      id: '9.6', due: '13:45', title: 'Color the risky rows', macroName: 'ColorRisk',
+      id: '9.6', due: '13:45', title: 'Color the risky names', macroName: 'ColorRisk',
       code: ['Sub ColorRisk()', '    Dim r As Long', '    For r = 2 To ' + LAST_M, '        If Cells(r, 3).Value > 90 Then', '            ___', '        End If', '    Next r', 'End Sub'],
       solutionLine: 'Cells(r, 1).Interior.Color = vbYellow', choices: ['Cells(r, 1).Interior.Color = vbYellow', 'Cells(r, 3).Value = vbYellow', 'Cells(1, 1).Interior.Color = vbYellow'],
       intro: ['I used to do this with a yellow marker, on paper. Then somebody tidied my desk.', 'Please make the <b>name</b> of every loan more than 90 days late stand out in <b>yellow</b>.', '@file'],
@@ -1669,7 +1669,7 @@
     intro: ['I have been practising in here. I would like to see it work on my own computer, in <b>real Excel</b>.', 'Please download the list, add the <b>MarkLate</b> macro (LATE above 30 days, otherwise OK, in column D), run it, save it and send it back.', '@file'],
     ask: 'In Excel: run MarkLate so column D says LATE or OK, then upload.',
     xstep: 'With <b>Sheet1</b> showing, add <b>MarkLate</b> in the Visual Basic Editor, run it with F5, then save',
-    lesson: { idea: 'A macro in real Excel.', teach: '<p>Windows: Alt+F11. Mac: Tools, Macro, Visual Basic Editor. Insert, Module, paste this macro, run it with F5. It works on the sheet that is showing, so have Sheet1 in front when you run it.</p>' + macroCode('9.2') + '<p>Save as .xlsx: the macro is dropped, its results stay, and that is what Kicau checks. Keep an .xlsm copy to reuse it.</p>', bridge: 'Your Monday job, done in one click.' },
+    lesson: { idea: 'A macro in real Excel.', teach: '<p>Windows: Alt+F11. Mac: Tools, Macro, Visual Basic Editor. Insert, Module, paste this macro, run it with F5. It works on the sheet that is showing, so have Sheet1 in front when you run it.</p>' + macroCode('9.2') + '<p>To use the macro again later, save an .xlsm copy first. Then save as .xlsx for Kicau: the macro is dropped, its results stay, and that is what Kicau checks. If Excel asks about a macro-free workbook, click Yes.</p>', bridge: 'Your Monday job, done in one click.' },
     replies: { pass: ['Received. Every status is right. I may have said "wah" out loud.'], wrong: '', typed: '' },
     note: { fn: 'Macros in real Excel', what: 'VBA editor, Module, F5. Save .xlsm to keep the macro.', shape: 'Sub MarkLate() … End Sub' }
   });
@@ -1684,24 +1684,24 @@
   LIST.push(
     me({
       id: '9.8', due: '16:00', title: 'Ask for the limit with InputBox', macroName: 'MarkLateBy', inputs: ['60'], altInputs: ['90'],
-      code: ['Sub MarkLateBy()', '    Dim r As Long, limit As Long', '    ___', '    For r = 2 To ' + LAST_E, '        If Cells(r, 3).Value > limit Then', '            Cells(r, 4).Value = "LATE"', '        Else', '            Cells(r, 4).Value = "OK"', '        End If', '    Next r', 'End Sub'],
+      code: ['Sub MarkLateBy()', '    Dim r As Long, lastRow As Long, limit As Long', '    lastRow = Cells(Rows.Count, 1).End(xlUp).Row', '    ___', '    For r = 2 To lastRow', '        If Cells(r, 3).Value > limit Then', '            Cells(r, 4).Value = "LATE"', '        Else', '            Cells(r, 4).Value = "OK"', '        End If', '    Next r', 'End Sub'],
       solutionLine: 'limit = InputBox("Mark as LATE above how many days?")', choices: ['limit = 30', 'limit = InputBox("Mark as LATE above how many days?")', 'MsgBox "Mark as LATE above how many days?"'],
       intro: ['Month-end. I have used your macro eleven times today, and changed the same number eleven times.', 'Collections uses 30 days, the auditors want 60, and the bank asks for 90. Each of them is certain.', 'Can the macro <b>ask me</b> for the limit each time? I will type <b>60</b> now, for the auditors.', '@file'],
       ask: 'Write the line that asks for the limit with InputBox and keeps the answer in limit.',
-      lesson: { idea: 'InputBox asks the person running the macro for a value.', teach: '<p><code>limit = InputBox("Mark as LATE above how many days?")</code> opens a box with your question, and what is typed goes into limit.</p><p>InputBox always gives text. limit is declared <code>As Long</code>, so VBA turns "60" into the number 60. MsgBox only tells; InputBox asks.</p>', bridge: 'Like a form field a colleague fills in before you run the report.' },
-      replies: { pass: ['60 days, marked. I only had to type it. In a minute I will do 90 for the bank.'], wrong: 'These statuses do not match the 60 I typed.', noask: 'It never asked me for the limit. I was sitting here, ready to type.', fixed: 'It works for 60. But when I typed <b>90</b>, nothing changed. The limit has to come from what I type.' },
+      lesson: { idea: 'InputBox asks the person running the macro for a value.', teach: '<p><code>limit = InputBox("Mark as LATE above how many days?")</code> opens a box with your question, and what is typed goes into limit.</p><p>InputBox always gives text. limit is declared <code>As Long</code>, so VBA turns "60" into the number 60. Cancel gives empty text, which is not a number, and the macro stops with Type mismatch. MsgBox has no place to type an answer; InputBox has.</p>', bridge: 'Like a form field a colleague fills in before you run the report.' },
+      replies: { pass: ['60 days, marked. I only had to type it.', 'Pak Anton suggested 120. I tried it, and nobody was late.', 'He thought that was very good.', 'In a minute I will do 90, for the bank.'], wrong: 'These statuses do not match the 60 I typed.', noask: 'It never asked me for the limit. I was sitting here, ready to type.', fixed: 'It works for 60. But when I typed <b>90</b>, nothing changed. The limit has to come from what I type.' },
       hints: ['The macro must ask, then keep the answer in limit.', 'InputBox("…") asks. Put limit = in front of it.', 'limit = InputBox("Mark as LATE above how many days?")'],
       note: { fn: 'InputBox', what: 'Asks for a value while the macro runs. It gives text; a Long variable turns it into a number.', shape: 'limit = InputBox("Mark as LATE above how many days?")' }
     }),
     me({
-      id: '9.9', due: '16:30', title: 'Skip what is not a number', macroName: 'MarkLateSafe', sheet: ESHEET_NA,
+      id: '9.9', due: '16:30', title: 'Check what is not a number', macroName: 'MarkLateSafe', sheet: ESHEET_NA,
       code: ['Sub MarkLateSafe()', '    Dim r As Long, days As Long', '    For r = 2 To ' + LAST_E, '        ___', '            days = Cells(r, 3).Value', '            If days > 30 Then', '                Cells(r, 4).Value = "LATE"', '            Else', '                Cells(r, 4).Value = "OK"', '            End If', '        Else', '            Cells(r, 4).Value = "CHECK"', '        End If', '    Next r', 'End Sub'],
       solutionLine: 'If IsNumeric(Cells(r, 3).Value) Then', choices: ['If Cells(r, 3).Value <> "" Then', 'If IsNumeric(Cells(r, 3).Value) Then', 'If IsNumeric(Cells(r, 2).Value) Then'],
       intro: ['Something happened, and I want you to know that I did not touch anything.', 'Someone typed <b>n/a</b> in the days-late column. The macro stopped in the middle and said "Type mismatch". It sounded annoyed.', 'When a value is not a number, please write <b>CHECK</b> in column D and <b>carry on with the rest</b>.', '@file'],
       ask: 'Write the If line: only when days late (column 3) is a number.',
-      lesson: { idea: 'IsNumeric tests a value before you use it as a number.', teach: '<p><code>IsNumeric(Cells(r, 3).Value)</code> is True for 45 or "45", and False for "n/a". Inside an If, only numbers reach <code>days = …</code>, and the Else branch writes CHECK.</p><p>Putting "n/a" into a Long is what raised Type mismatch, error 13.</p>', bridge: 'Like checking a form is filled in properly before you key it into the system.' },
-      replies: { pass: ['It carried on, and that row says CHECK.', 'I know who typed it. I will be kind.'], wrong: 'Column D is not right yet.', stopped: 'It crashed again. Excel says: <b>{stop}</b>' },
-      hints: ['Test the days-late value before it goes into days.', 'IsNumeric(…) is True only for numbers. Days late is column 3.', 'If IsNumeric(Cells(r, 3).Value) Then'],
+      lesson: { idea: 'IsNumeric tests a value before you use it as a number.', teach: '<p><code>IsNumeric(Cells(r, 3).Value)</code> is True for 45 or "45", and False for "n/a". Inside an If, only what can be used as a number reaches <code>days = …</code>, and the Else branch writes CHECK.</p><p>Putting "n/a" into a Long is what raised Type mismatch, error 13.</p>', bridge: 'Like checking a form is filled in properly before you key it into the system.' },
+      replies: { pass: ['It carried on, and that row says CHECK.', 'I know who typed it.'], wrong: 'Column D is not right yet.', stopped: 'It crashed again. Excel says: <b>{stop}</b>' },
+      hints: ['Test the days-late value before it goes into days.', 'IsNumeric(…) is True when the value can be used as a number. Days late is column 3.', 'If IsNumeric(Cells(r, 3).Value) Then'],
       note: { fn: 'IsNumeric', what: 'True when a value can be used as a number. Test before you calculate.', shape: 'If IsNumeric(Cells(r, 3).Value) Then' }
     }),
     me({
@@ -1723,7 +1723,7 @@
     xstep: 'Add <b>MarkLateBy</b>, put a <b>button</b> on <b>Sheet1</b> that runs it, click it and type <b>90</b>, then save',
     intro: ['I am taking three days of leave next week. My first in two years.', 'The team needs MarkLateBy while I am away, and none of them will open the VBA editor. Please put a <b>button</b> on the sheet that runs it, in <b>real Excel</b>.', 'Then test it for me: click the button, type <b>90</b> for the bank, save it and send it back.', '@file'],
     ask: 'In Excel: a button that runs MarkLateBy, clicked with 90, then upload.',
-    lesson: { idea: 'A button runs a macro with one click.', teach: '<p>Add MarkLateBy first: Alt+F11 (Mac: Tools, Macro, Visual Basic Editor), Insert, Module, paste this.</p>' + macroCode('9.8') + '<p>Show the <b>Developer</b> tab. Windows: File, Options, Customize Ribbon, tick Developer. Mac: Excel, Preferences, Ribbon &amp; Toolbar, tick Developer. Then Developer, Insert, <b>Button</b> under Form Controls (Mac: Developer, <b>Button</b>), draw it on Sheet1, pick <b>MarkLateBy</b> in Assign Macro, OK. Right-click it to rename it.</p><p>Save as .xlsx for Kicau: it checks the statuses in column D. Keep an .xlsm copy for the team: that one keeps the macro.</p>', bridge: 'Like a shortcut on the desktop: nobody needs to know what is behind it.' },
+    lesson: { idea: 'A button runs a macro with one click.', teach: '<p>Add MarkLateBy first: Alt+F11 (Mac: Tools, Macro, Visual Basic Editor), Insert, Module, paste this.</p>' + macroCode('9.8') + '<p>Show the <b>Developer</b> tab. Windows: File, Options, Customize Ribbon, tick Developer. Mac: Excel, Preferences, Ribbon &amp; Toolbar, tick Developer. Then Developer, Insert, <b>Button</b> under Form Controls (Mac: Developer, <b>Button</b>), draw it on Sheet1, pick <b>MarkLateBy</b> in Assign Macro, OK. Right-click it to rename it.</p><p>Click the button, type 90, then save twice. First as .xlsm for the team: that one keeps the macro. Then as .xlsx for Kicau: it checks the statuses in column D.</p>', bridge: 'Like a shortcut on the desktop: nobody needs to know what is behind it.' },
     replies: { pass: ['Received. Only Kepodang is past 90, which is what the bank said too.', 'That is Chapter 9. I am going to see my sister in Solo, and the laptop is staying here.'], wrong: '', typed: '' },
     after: 'Next is Chapter 10, the final report: join Rasa Kenari\'s falling sales with Bank Kenari\'s days late into an early-warning list.',
     note: { fn: 'A macro button', what: 'Developer, Insert, Button (Mac: Developer, Button), Assign Macro. One click for the whole team.', shape: 'Button → MarkLateBy' }
@@ -1761,12 +1761,12 @@
   LIST.push(
     ew({
       lead: 'citra', id: '10.1', from: 'g_dua', due: '09:00', title: 'Sales change, May to October', ansLabel: 'Sales change',
-      intro: [{ sys: 'Citra created Rasa Kenari x Bank Kenari' }, { who: 'anton', t: 'Is this the sales group...' }, { who: 'lestari', t: 'Pak Anton, this is the chat with the bank.' }, { who: 'anton', t: 'Ah... good afternoon, bank.' }, 'Good afternoon. Rasa Kenari has shared its sales with us, and we have the loans. I would like to know if they tell the same story.', '@file', '<b>@{name}</b>, the sales side first. For each distributor: how much did <b>net sales change from May to October, as a %</b>? Column <b>F</b>, every row. A fall shows as negative.'],
+      intro: [{ sys: 'Citra created Rasa Kenari x Bank Kenari' }, { who: 'anton', t: 'Is this the sales group...' }, { who: 'lestari', t: 'Pak Anton, this is the chat with the bank.' }, { who: 'anton', t: 'Ah... good morning, bank.' }, 'Good morning. Rasa Kenari has shared its sales with us, and we have the loans. I would like to know if they tell the same story.', '@file', '<b>@{name}</b>, the sales side first. For each distributor: how much did <b>net sales change from May to October, as a %</b>? Column <b>F</b>, every row. A fall shows as negative.'],
       ask: 'October ÷ May − 1, every row, in column F.',
       lesson: { idea: 'A change in % is new ÷ old − 1.', teach: '<p><code>C5/B5-1</code>: −0.35 means sales fell 35%. Format it as a percentage in Excel.</p>', ex: [['=C5', 'October'], ['/B5-1', 'over May, minus 1.']], exFormula: '=C5/B5-1', exLabel: 'for the first distributor', bridge: 'Like a variance analysis: actual over prior, minus one.' },
       starter: '=', fnKey: 'C5/B5-1', chips: ['C5', '/B5', '-1'],
       solution: '=C5/B5-1', alts: ['=(C5-B5)/B5'],
-      traps: [{ code: 'flipped', formula: '=B5/C5-1', title: 'Upside down', plain: 'New over old: October on top.', reply: 'Srigunting\'s sales <b>grew</b> by 400%? Pak Anton would have told us. October goes on top.' }, { code: 'rupiah', formula: '=C5-B5', title: 'That is rupiah', plain: 'That is the change in rupiah. Divide by May for a %.', reply: 'That is the change in rupiah. I need it as a <b>%</b> of May.' }],
+      traps: [{ code: 'flipped', formula: '=B5/C5-1', title: 'Upside down', plain: 'New over old: October on top.', reply: 'Srigunting\'s sales <b>grew</b> by 400%? Pak Anton would have told us. October goes on top.' }, { code: 'rupiah', formula: '=C5-B5', title: 'That is rupiah', plain: 'That is the change in rupiah. Put it in brackets, then divide by May for a %.', reply: 'That is the change in rupiah. I need it as a <b>%</b> of May.' }],
       replies: { pass: ['Three of them fell hard.', { who: 'anton', t: 'Season...' }, 'We will see.'], frozen: 'One distributor\'s October sales were corrected, and your % stayed where it was.', typed: 'Typed percentages will not survive next month.' },
       note: { fn: '% change', what: 'new ÷ old − 1. Negative means a fall.', shape: '=C5/B5-1' },
       hints: ['New divided by old, minus 1.', 'October is C5, May is B5.', 'It looks like =C5/B5-1.']
@@ -1779,7 +1779,7 @@
       starter: '=', fnKey: 'E5-D5', chips: ['E5', '-D5'],
       solution: '=E5-D5', alts: ['=-(D5-E5)'],
       traps: [{ code: 'flipped', formula: '=D5-E5', title: 'Upside down', plain: 'October minus May.', reply: 'they got <b>better</b> by 95 days? I\'d love that. it\'s October minus May' }],
-      replies: { pass: ['Kepodang, Pipit and Srigunting slipped badly. Kedasi Prima too, a little', { who: 'lestari', t: 'That was the name.' }], frozen: 'two distributors slipped this morning and your column didn\'t notice', typed: 'typed? these move every night' },
+      replies: { pass: ['Kepodang, Pipit and Srigunting slipped badly. Kedasi Prima too, a little', { who: 'lestari', t: 'Kepodang. That was the name.' }, { who: 'citra', t: 'Bu Lestari, how long have you known?' }, { who: 'lestari', t: 'Since early August. We have written the reminder letter.' }, { sys: '4 minutes later' }, { who: 'anton', t: 'It is still in my car...' }], frozen: 'two distributors slipped this morning and your column didn\'t notice', typed: 'typed? these move every night' },
       note: { fn: 'Change in days', what: 'October − May. Positive means worse.', shape: '=E5-D5' },
       hints: ['October minus May.', 'E5 minus D5.', 'It looks like =E5-D5.']
     }),
@@ -1797,21 +1797,21 @@
     }),
     ew({
       id: '10.4', from: 'dimas', due: '11:15', title: 'Count the warnings in one cell', top: { A2: 'Warnings' },
-      intro: ['first slide for the committee: one number, alone, on a white page. very dramatic. Citra\'s idea', '@file', '<b>how many</b> distributors are warnings? sales down more than 10%, and more than 30 days late. one formula in <b>B2</b>, no helper column, they like to click on things'],
+      intro: ['first slide for the committee: one number, alone, on a white page. very dramatic. Citra\'s idea', 'I offered a chart. she said that won\'t be needed', '@file', '<b>how many</b> distributors are warnings? sales down more than 10%, and more than 30 days late. one formula in <b>B2</b>, no helper column, they like to click on things'],
       ask: 'The number of warnings, in one formula, in <b>B2</b>.',
-      lesson: { idea: 'SUMPRODUCT can count rows that pass several tests at once.', teach: '<p>Each test gives TRUE or FALSE per row. Multiplying two lists gives 1 only where both are true, and SUMPRODUCT adds them.</p><p><code>SUMPRODUCT((test 1)*(test 2))</code>.</p>', ex: [['=SUMPRODUCT(', 'Add up'], ['(' + ER('E') + '>30)*1)', '1 for each late distributor.']], exFormula: '=SUMPRODUCT((' + ER('E') + '>30)*1)', exLabel: 'distributors are more than 30 days late', bridge: 'Like a count of exceptions that meet two criteria.' },
+      lesson: { idea: 'SUMPRODUCT can count rows that pass several tests at once.', teach: '<p>Each test gives TRUE or FALSE per row. Multiplying two lists gives 1 only where both are true, and SUMPRODUCT adds them.</p><p><code>SUMPRODUCT((test 1)*(test 2))</code>.</p>', ex: [['=SUMPRODUCT(', 'Add up'], ['(' + ER('E') + '>30)*1)', '1 for each distributor more than 30 days late.']], exFormula: '=SUMPRODUCT((' + ER('E') + '>30)*1)', exLabel: 'distributors are more than 30 days late', bridge: 'Like a count of exceptions that meet two criteria.' },
       starter: '=SUMPRODUCT(', fnKey: 'SUMPRODUCT(', chips: ['(' + ER('C') + '/' + ER('B') + '-1<-0.1)', '*(' + ER('E') + '>30)', ')'],
       solution: '=SUMPRODUCT(' + RULE + ')', alts: ['=ROWS(FILTER(' + ER('A') + ',' + RULE + '))', '=SUM(' + RULE + ')'],
-      traps: [{ code: 'onlylate', formula: '=COUNTIF(' + ER('E') + ',">30")', title: 'Only one signal', plain: 'That counts late distributors only. Add the sales test.', reply: '{value} is everyone who\'s late. a warning needs the <b>sales to fall too</b>' }],
-      replies: { pass: ['{value}. alone on a white page. it looks terrifying, which is correct'], frozen: 'two distributors changed this morning and the count didn\'t', typed: 'typed? someone WILL click on it' },
+      traps: [{ code: 'onlylate', formula: '=COUNTIF(' + ER('E') + ',">30")', title: 'Only one signal', plain: 'That counts every distributor more than 30 days late, whether sales fell or not. Add the sales test.', reply: '{value} is everyone who\'s late. a warning needs the <b>sales to fall too</b>' }],
+      replies: { pass: ['{value}. alone on a white page. it looks terrifying, which is correct', 'I put the chart on slide 2. it\'s small'], frozen: 'two distributors changed this morning and the count didn\'t', typed: 'typed? someone WILL click on it' },
       note: { fn: 'Counting with two tests', what: 'SUMPRODUCT((test 1)*(test 2)) counts the rows where both are true.', shape: '=SUMPRODUCT((C5:C18/B5:B18-1<-0.1)*(E5:E18>30))' },
       hints: ['Multiply two lists of TRUE/FALSE and add them.', '(C5:C18/B5:B18-1<-0.1)*(E5:E18>30) inside SUMPRODUCT.', 'It looks like =SUMPRODUCT((C5:C18/B5:B18-1<-0.1)*(E5:E18>30)).']
     }),
     ew({
       id: '10.5', from: 'anton', due: '13:00', title: 'List them with FILTER', spillRows: 14,
-      intro: ['Citra told me how many... not who. She said "ask the analyst".', 'I need the <b>names</b> of the warning distributors... as a list that stays correct. I would like to visit them before the bank does.', '@file', 'One formula in <b>G5</b>. If the list is ever empty, <b>"None"</b>... I look forward to that day. Thx, Anton'],
+      intro: ['Citra told me how many... not who. She said "ask the analyst".', 'I also asked if the column could say "needs a hello" instead of WARNING... she said it only knows two words...', 'Fine... then I will go and say hello first. Before the bank does...', 'I need the <b>names</b> of the warning distributors... as a list that stays correct.', '@file', 'One formula in <b>G5</b>. If the list is ever empty, <b>"None"</b>... I look forward to that day. Thx, Anton'],
       ask: 'FILTER the names of the warning distributors into G5, "None" if empty.',
-      lesson: { idea: 'The same two tests, used to filter a list.', teach: '<p><code>FILTER(names, (test 1)*(test 2), "None")</code> spills only the names that pass both tests.</p>', ex: [['=FILTER(' + ER('A') + ',', 'The names'], ['(' + ER('E') + '>30),"None")', 'of those late.']], exFormula: '=ROWS(FILTER(' + ER('A') + ',(' + ER('E') + '>30),"None"))', exLabel: 'names', bridge: 'Your watch list, always up to date.' },
+      lesson: { idea: 'The same two tests, used to filter a list.', teach: '<p><code>FILTER(names, (test 1)*(test 2), "None")</code> spills only the names that pass both tests. FILTER is in Excel 365 and Excel 2021 and later.</p>', ex: [['=FILTER(' + ER('A') + ',', 'The names'], ['(' + ER('E') + '>30),"None")', 'of those more than 30 days late, or None if there are none.']], exFormula: '=ROWS(FILTER(' + ER('A') + ',(' + ER('E') + '>30),"None"))', exLabel: 'names', bridge: 'Your watch list, always up to date.' },
       starter: '=FILTER(', fnKey: 'FILTER(', chips: [ER('A'), ',' + RULE, ',"None")'],
       solution: '=FILTER(' + ER('A') + ',' + RULE + ',"None")', alts: ['=FILTER(' + ER('A') + ',' + RULE + ')'],
       traps: [{ code: 'onlylate', formula: '=FILTER(' + ER('A') + ',' + ER('E') + '>30,"None")', title: 'Only one signal', plain: 'Add the sales test with *.', reply: 'That is everyone who is late... I only visit the ones whose <b>sales fell too</b>.' }],
@@ -1824,10 +1824,10 @@
     id: '10.6', from: 'citra', due: '16:00', title: 'The final report, in real Excel', ansLabel: 'Flag',
     intro: ['The committee meets at four. They will not read a chat. They want a file from <b>real Excel</b> that they can forward to each other.', 'Download the sheet, put the <b>WARNING / OK</b> flag in column <b>F</b> with one formula copied down, save it and send it back.', '@file'],
     ask: 'In Excel: the warning flag in F5:F18, then upload.',
-    lesson: { idea: 'Everything you learned, in one file.', teach: '<p>One formula in F5, the fill handle, save, upload. Add conditional formatting for WARNING if you like: it will survive the upload.</p>', bridge: 'This is the report a real analyst sends.' },
+    lesson: { idea: 'Everything you learned, in one file.', teach: '<p>One formula in F5, the fill handle, save, upload. Add conditional formatting for WARNING if you like: it does not affect the upload.</p>', bridge: 'This is the report a real analyst sends.' },
     starter: '', fnKey: '', chips: [], solution: '=IF(AND(C5/B5-1<-0.1,E5>30),"WARNING","OK")', alts: [],
     rowReply: 'Row {row} says {got}, but {key} should be {want}.', keyCol: 'A',
-    replies: { pass: ['The committee has it. They read past page one.', 'You started here by adding up cartons. Today a bank called three borrowers before it was too late, because of your column.'], wrong: '', typed: 'The flags are typed in, not a formula. They will be wrong next month, and the committee keeps everything.' },
+    replies: { pass: ['Thank you, the committee has it. I have telephoned the three on WARNING. All three answered, and all three can still be helped.', 'This time the committee read as far as page two. Under the chart it said "as directed by Bu Citra".', 'I have changed that to Dimas\'s name.'], wrong: '', typed: 'The flags are typed in, not a formula. They will be wrong next month, and the committee keeps everything.' },
     note: { fn: 'The early-warning report', what: 'Sales from one company, days late from another, one rule, one formula.', shape: '=IF(AND(C5/B5-1<-0.1,E5>30),"WARNING","OK")' }
   }), { kind: 'excel', final: true }));
 
@@ -1982,7 +1982,7 @@
         { code: 'col', formula: '=D5*VLOOKUP(C5,' + PROD('penjualan_q4.xlsx') + ',3,FALSE)', title: 'Column 3 is the category', plain: 'Count the columns of the product master from A: SKU 1, Product 2, Category 3, Carton price 4.', reply: '#VALUE! everywhere. column 3 of the master is the <b>category</b>, that\'s a word. the price is column <b>4</b>' },
         { code: 'nodollar', formula: '=D5*VLOOKUP(C5,[master_produk.xlsx]Produk!A5:D16,4,FALSE)', title: 'The product master slid down', plain: 'Copied down, A5:D16 became A6:D17 and so on, and the first products fell out of the table. Keep the $ Excel adds: $A$5:$D$16.', reply: 'further down it says #N/A. when you copy, the range in the other file slides too. keep the <b>$</b>' }
       ],
-      replies: { pass: ['every line has a value, straight from the master', 'marketing changes a price, i fix one box, done. ok the article had a point'], frozen: 'marketing updated three prices in the master this morning. your values didn\'t get the memo', typed: 'typed values won\'t follow the master file bos' },
+      replies: { pass: ['every line has a value, straight from the master', 'marketing changes a price, i fix one box, done. ok the article had a point', 'more than half the value is soap btw. told yoga, thought he\'d sulk', 'he said "Already on slide 1. Big font"'], frozen: 'marketing updated three prices in the master this morning. your values didn\'t get the memo', typed: 'typed values won\'t follow the master file bos' },
       note: { fn: 'Another workbook', what: 'Refer to an open workbook by tapping it. Excel writes [file.xlsx]Sheet!$A$1, pinned with $.', shape: '=D5*VLOOKUP(C5,[master_produk.xlsx]Produk!$A$5:$D$16,4,FALSE)' },
       hints: ['Cartons in D5 times the carton price of the SKU in C5. The price is in the other workbook.', 'Tap the master_produk.xlsx tab: the table is $A$5:$D$16 and the price is its 4th column.', 'It looks like =D5*VLOOKUP(C5,[master_produk.xlsx]Produk!$A$5:$D$16,4,FALSE).']
     })
@@ -2021,12 +2021,12 @@
           '=LET(price,' + PRICE + ',cat,' + CAT + ',disc,VLOOKUP(cat,' + DK + ',2,FALSE),D5*price*(1-disc/100))'
         ],
         traps: [
-          { code: 'nodiv', formula: '=D5*' + PRICE + '*(1-' + DISC + ')', title: 'The % was not divided by 100', plain: 'Diskon stores 3 for 3%. 1 − 3 is −2, so the lines turn negative. Divide the discount by 100 first: (1-…/100).', reply: 'Rp {value}? negative? the Diskon sheet says <b>3</b> for 3%, so it needs <b>÷ 100</b> before you take it off' },
+          { code: 'nodiv', formula: '=D5*' + PRICE + '*(1-' + DISC + ')', title: 'The % was not divided by 100', plain: 'Diskon stores 3 for 3%. 1 − 3 is −2, so every line with a discount turns negative. Divide the discount by 100 first: (1-…/100).', reply: 'Rp {value}? negative? the Diskon sheet says <b>3</b> for 3%, so it needs <b>÷ 100</b> before you take it off' },
           { code: 'gross', formula: '=D5*' + PRICE, title: 'That is the gross, before the discount', plain: 'Cartons × carton price is the gross. Take the category discount off: ×(1 − discount % ÷ 100).', reply: 'Rp {value} is the gross. that\'s last year\'s email. net is <b>after</b> the category discount from Diskon' },
           { code: 'sku', formula: '=D5*' + PRICE + '*(1-VLOOKUP(C5,' + DK + ',2,FALSE)/100)', title: 'Diskon found no match', plain: 'Diskon lists categories (Noodles, Coffee, Sambal, Soap), not SKU codes. Find the category first with VLOOKUP(C5,…,3,FALSE), then look that up in Diskon. End every VLOOKUP with FALSE so it matches exactly.', reply: '#N/A. the Diskon sheet only knows <b>categories</b> like Coffee, not SKU codes. is the category coming from Produk first?' },
           { code: 'brackets', formula: '=D5*' + PRICE + '*1-' + DISC + '/100', title: 'The brackets went missing', plain: 'Without brackets, Excel multiplies first and then subtracts the discount ÷ 100, a few hundredths of a rupiah, from the total. Wrap it: *(1-…/100).', reply: 'Rp {value}, that\'s the gross minus a few hundredths of a rupiah. put <b>(1 − discount ÷ 100)</b> in brackets so the whole line gets the discount' }
         ],
-        replies: { pass: ['the first line nets Rp {value} after the 3% Coffee discount, same as my calculator', 'no humble emails this year'], frozen: 'marketing moved Coffee to 4% and Sambal to 1% this morning, and your net didn\'t follow', typed: 'typed values won\'t follow the discounts, and there WILL be more discounts' },
+        replies: { pass: ['the first line nets Rp {value} after the 3% Coffee discount, same as my calculator', 'no humble emails this year', 'sent it. Bu Ratna wrote back "Who made this."', 'I said you did. and I confessed, all the old ones I added up by hand, on Sundays', 'she said "I know. They were always saved on a Sunday."'], frozen: 'marketing moved Coffee to 4% and Sambal to 1% this morning, and your net didn\'t follow', typed: 'typed values won\'t follow the discounts, and there WILL be more discounts' },
         note: { fn: 'Lookup inside a lookup', what: 'The inner VLOOKUP turns the SKU into a category. The outer one turns the category into its discount.', shape: SOL },
         hints: [
           'Three things multiply: the cartons, the carton price, and (1 − discount ÷ 100). The discount needs the category first.',
@@ -2099,7 +2099,7 @@
         ask: 'Commission in column C: Net Q4 × 5%, 3%, 1% or 0, for an achievement (Net Q4 ÷ Q4 target) of at least 120%, at least 100%, at least 80%, or below 80%.',
         lesson: {
           idea: 'A nested IF picks a tier. Test the highest tier first, because the first true test wins.',
-          teach: '<p><b>1. The achievement.</b> <code>B5/VLOOKUP(A5,' + T + ',4,FALSE)</code>: this file\'s net over the other file\'s target.</p><p><b>2. The rate, top tier first.</b> <code>IF(ach&gt;=1.2, 5%, IF(ach&gt;=1, 3%, IF(ach&gt;=0.8, 1%, 0)))</code>, with the achievement where it says ach. A distributor at 130% passes the first test and stops there. Start from 80% instead and everyone above it stops at 1%. "At least" means <code>&gt;=</code>, so exactly 100% earns 3%.</p><p><b>3. The rupiah.</b> Put <code>B5*</code> in front of the IF. If the formula feels long, <code>LET(ach, …, …)</code> names the achievement once.</p>',
+          teach: '<p><b>1. The achievement.</b> <code>B5/VLOOKUP(A5,' + T + ',4,FALSE)</code>: this file\'s net over the other file\'s target.</p><p><b>2. The rate, top tier first.</b> <code>IF(ach&gt;=1.2, 5%, IF(ach&gt;=1, 3%, IF(ach&gt;=0.8, 1%, 0)))</code>, with the achievement where it says ach. A distributor at 130% passes the first test and stops there. Start from 80% instead and everyone above it stops at 1%. "At least" means <code>&gt;=</code>, so exactly 100% earns 3%.</p><p><b>3. The rupiah.</b> Put <code>B5*</code> in front of the IF. If the formula feels long, <code>LET(ach, …, …)</code> names the achievement once. LET is in Excel 365 and Excel 2021 and later.</p>',
           ex: [['=50000000*', 'Rp 50 million of sales, times'], ['IF(0.95>=1.2,5%,', 'at least 120%? No, go on,'], ['IF(0.95>=1,3%,', 'at least 100%? No, go on,'], ['IF(0.95>=0.8,1%,0)))', 'at least 80%? Yes: 1%.']],
           exFormula: '=50000000*IF(0.95>=1.2,5%,IF(0.95>=1,3%,IF(0.95>=0.8,1%,0)))', exLabel: 'rupiah of commission on Rp 50 million at 95% of target',
           bridge: 'Like accruing a sales bonus: find the band from achievement, then apply its rate to the sales.'
@@ -2125,7 +2125,7 @@
           { code: 'flipped', formula: '=B5*' + tiers(FLIP, '>='), title: 'Achievement upside down', plain: 'Target ÷ net gives the weakest distributor the biggest number. Achievement is Net Q4 in B5 divided by the target.', reply: 'CV Tekukur Rejeki made 60% of target and gets the top rate... Achievement is <b>net ÷ target</b>, not the other way.' }
         ],
         replies: {
-          pass: ['Eleven distributors get commission this quarter...', 'UD Jalak Sentosa, UD Murai Niaga and CV Rangkong Lestari sat exactly on the line, and they are paid right. My phone will be quiet.'],
+          pass: ['Eleven distributors get commission this quarter...', 'I went to say hello to the three from the WARNING list... Malang and Palembang are not late any more. Semarang has his letter now... he read it while he ordered lunch...', 'UD Jalak Sentosa, UD Murai Niaga and CV Rangkong Lestari sat exactly on the line, and they are paid right. My phone will be quiet.'],
           frozen: 'CV Kutilang Abadi booked a late Q4 invoice, and finance corrected one target... your column did not move.',
           typed: 'Typed amounts... wrong as soon as a target changes. Formula please.'
         },
@@ -2177,11 +2177,11 @@
         traps: [
           { code: 'and', formula: '=IF(AND(' + V(4) + '>60,' + V(3) + '+B5>' + V(2) + '),"HOLD",IF(' + V(4) + '=0,"APPROVE","REVIEW"))', title: 'AND needs both tests to be true', plain: 'The rule holds an order when either test is true. That is OR, not AND.', reply: 'UD Cucak Berkah would go Rp 1,000,000 over its limit, and it says APPROVE. And CV Bangau Sejahtera is 75 days late. Either one is enough for a HOLD: <b>OR</b>, not AND.' },
           { code: 'noorder', formula: '=IF(OR(' + V(4) + '>60,' + V(3) + '>' + V(2) + '),"HOLD",IF(' + V(4) + '=0,"APPROVE","REVIEW"))', title: 'The new order is missing', plain: 'The limit test is outstanding plus this order, B5, against the limit.', reply: 'UD Srigunting Utama has Rp 1,500,000 of room left, and this order is Rp 2,000,000. Approved? Please add <b>this order</b> in B5 to the outstanding before you compare it with the limit.' },
-          { code: 'swap', formula: '=IF(' + HOLD + ',"HOLD",IF(' + V(4) + '=0,"REVIEW","APPROVE"))', title: 'APPROVE and REVIEW are swapped', plain: '0 days late is APPROVE. The ones paying late, but not more than 60 days, get REVIEW.', reply: 'CV Nuri Makmur pays on time, 0 days late, and it goes to REVIEW? They would be hurt. <b>0 days late</b> is APPROVE. REVIEW is for the ones paying a little late.' },
+          { code: 'swap', formula: '=IF(' + HOLD + ',"HOLD",IF(' + V(4) + '=0,"REVIEW","APPROVE"))', title: 'APPROVE and REVIEW are swapped', plain: '0 days late is APPROVE. The ones paying late, but not more than 60 days and still within the limit, get REVIEW.', reply: 'CV Nuri Makmur pays on time, 0 days late, and it goes to REVIEW? They would be hurt. <b>0 days late</b> is APPROVE. REVIEW is for the ones paying a little late.' },
           { code: 'atlimit', formula: '=IF(OR(' + V(4) + '>60,' + V(3) + '+B5>=' + V(2) + '),"HOLD",IF(' + V(4) + '=0,"APPROVE","REVIEW"))', title: 'Exactly at the limit is not over it', plain: 'The rule says more than the limit. Use > instead of >=.', reply: 'CV Kutilang Abadi lands on exactly Rp 50,000,000, its limit. That is not <b>more than</b> the limit, so it is not a HOLD. Use <b>&gt;</b>, not &gt;=.' }
         ],
         replies: {
-          pass: ['Four on HOLD, three go straight through, and three for me to read. Thank you.', 'CV Bangau Sejahtera still has room on its facility, but 75 days late is a HOLD. I would have missed that one by eye.'],
+          pass: ['Four on HOLD, three go straight through, and three for me to read. Thank you.', 'CV Bangau Sejahtera still has room on its facility, but 75 days late is a HOLD. I would have missed that one by eye.', 'Pak Anton has already telephoned. He asked if Bangau could be a REVIEW for now, because the owner is a good person.', 'I said that column C does not ask about that.'],
           frozen: 'The bank sent a new loan book this morning. UD Seriti Jaya is now 65 days late, and your column still says REVIEW. It has to read the loan book every time.',
           typed: 'Typed decisions do not follow the loan book. A formula, please.'
         },
@@ -2230,7 +2230,7 @@
           { code: 'flat', formula: '=IF(F5="Y",2,' + G + ')', title: 'A floor, not a fixed grade', plain: 'The rule puts a floor under the grade: at least 2. F107 and F114 are grade 4 by days late and stay 4. Compare the grade with 2 and keep the bigger one.', reply: 'All four restructured loans are a 2? F114 is 180 days late, that is a 4. The rule is a <b>floor</b>. A restructured loan can be worse than 2.' }
         ],
         replies: {
-          pass: ['F104 pays on time and still reads 2, as it should.', 'When they ask this year, I am sending them your formula.'],
+          pass: ['F104 pays on time and still reads 2, as it should.', 'Somebody has already asked.'],
           frozen: 'Overnight CV Nuri Makmur slipped to 31 days late and UD Pipit Karya was restructured. Your grades slept through it.',
           typed: 'Typed grades do not follow tomorrow\'s loan book.'
         },
@@ -2247,11 +2247,11 @@
       return real({
         id: '11.7', from: 'dimas', due: '14:30', title: 'Late exposure by region, from a cell', main: 'Memo', open: ['Pinjaman'], answerCell: 'B3', frozenTry: '=SUMIFS(' + P('D') + ',' + P('G') + ',B1,' + P('E') + ',">30")',
         top: (v) => ({ A1: 'Region', B1: v === 'alt' ? 'Sulawesi' : 'Jawa Tengah', A2: 'Days late over', B2: v === 'alt' ? 35 : 30, A3: 'Outstanding (Rp)' }),
-        intro: ['year-end risk memo. one page per region, and I\'ve decided I am not building one table per region', 'the loan book is <b>buku_pinjaman.xlsx</b>, my memo is <b>memo_risiko.xlsx</b>. both open', '@file', 'the region is in <b>B1</b>, a days-late cut-off in <b>B2</b>. in <b>B3</b> I need the <b>total Outstanding</b> of the facilities in that region that are <b>more than B2 days late</b>. exactly B2 days doesn\'t count', 'I\'ll change B1 and B2 for every region, so read both from the cells please'],
+        intro: ['the committee asked about the small chart on slide 2. Citra told them it\'s mine', 'so now they want a year-end risk memo from me. one page per region, seven regions, and I\'ve decided I am not building one table per region', 'the loan book is <b>buku_pinjaman.xlsx</b>, my memo is <b>memo_risiko.xlsx</b>. both open', '@file', 'the region is in <b>B1</b>, a days-late cut-off in <b>B2</b>. in <b>B3</b> I need the <b>total Outstanding</b> of the facilities in that region that are <b>more than B2 days late</b>. exactly B2 days doesn\'t count', 'I\'ll change B1 and B2 for every region, so read both from the cells please'],
         ask: 'Total Outstanding in the region in <b>B1</b>, facilities more than <b>B2</b> days late, in <b>B3</b>.',
         lesson: {
           idea: 'To use a cell inside a condition, join the sign to the cell with &.',
-          teach: '<p>A condition with a sign is text in quotes: <code>"&gt;30"</code> works. <code>"&gt;B2"</code> does not: inside the quotes, B2 is two letters, not a cell. Excel compares the days late with the text "B2" and finds nothing. And <code>B2</code> with no sign asks for exactly 30 days.</p><p>Keep the sign in quotes and join the cell outside them with &amp;: <code>"&gt;"&amp;B2</code>. Excel reads B2 first, so with 30 in B2 the condition becomes <code>"&gt;30"</code>. Change B2 and the condition follows.</p><p>One catch across workbooks: SUMIFS, SUMIF and COUNTIFS need the other file <b>open</b>. If buku_pinjaman.xlsx is closed, they show #VALUE! the next time Excel recalculates. SUMPRODUCT works either way.</p>',
+          teach: '<p>A condition with a sign is text in quotes: <code>"&gt;30"</code> works. <code>"&gt;B2"</code> does not: inside the quotes, B2 is only text, the letter B and the digit 2, not a cell. Excel compares the days late with the text "B2" and finds nothing. And <code>B2</code> with no sign asks for days late equal to B2, for example exactly 30 days.</p><p>Keep the sign in quotes and join the cell outside them with &amp;: <code>"&gt;"&amp;B2</code>. Excel reads B2 first, so with 30 in B2 the condition becomes <code>"&gt;30"</code>. Change B2 and the condition follows.</p><p>One catch across workbooks: SUMIFS, SUMIF and COUNTIFS need the other file <b>open</b>. If buku_pinjaman.xlsx is closed, they show #VALUE! the next time Excel recalculates. SUMPRODUCT works either way.</p>',
           ex: [['=COUNTIFS(', 'Count the facilities'], [P('E') + ',', 'in the loan book whose days late'], ['">"&B2)', 'are more than the number in B2.']],
           exFormula: '=COUNTIFS(' + P('E') + ',">"&B2)', exLabel: 'facilities more than B2 days late, every region',
           bridge: 'Like an aging report with the cut-off in one cell: change the cell and the whole report follows.'
@@ -2266,13 +2266,13 @@
           '=LET(late,">"&B2,SUMIFS(' + P('D') + ',' + P('G') + ',B1,' + P('E') + ',late))'
         ],
         traps: [
-          { code: 'quoted', formula: '=SUMIFS(' + P('D') + ',' + P('G') + ',B1,' + P('E') + ',">B2")', title: 'No facility passed the conditions', plain: 'A total of 0 means nothing matched. Inside quotes, ">B2" compares the days late with the letters B2, and B2 with no sign asks for exactly the number in B2. Keep the sign in quotes and join the cell outside: ">"&B2.', reply: 'Rp {value}? CV Kepodang Niaga is 95 days late, it should count. look at the days-late condition: inside quotes, B2 is only two letters' },
-          { code: 'region', formula: '=SUMIF(' + P('G') + ',B1,' + P('D') + ')', title: 'Every facility in the region', plain: 'With one condition, every facility in the region is in the total, late or not. Use SUMIFS and add the days-late pair.', reply: 'Rp {value} is all of Jawa Tengah. UD Seriti Jaya is only 15 days late. I need the ones <b>more than B2 days late</b>' },
-          { code: 'allregions', formula: '=SUMIF(' + P('E') + ',">"&B2,' + P('D') + ')', title: 'Every region', plain: 'That is every late facility in the loan book. Use SUMIFS and add the region pair, so only the region in B1 counts.', reply: 'Rp {value} is the late book for the whole country. only the region in <b>B1</b> please' },
+          { code: 'quoted', formula: '=SUMIFS(' + P('D') + ',' + P('G') + ',B1,' + P('E') + ',">B2")', title: 'No facility passed the conditions', plain: 'A total of 0 means nothing matched. Inside quotes, ">B2" compares the days late with the text B2, and B2 with no sign asks for exactly the number in B2. Keep the sign in quotes and join the cell outside: ">"&B2.', reply: 'Rp {value}? CV Kepodang Niaga is 95 days late, it should count. look at the days-late condition: inside quotes, B2 is plain text, not the cell' },
+          { code: 'region', formula: '=SUMIF(' + P('G') + ',B1,' + P('D') + ')', title: 'Every facility in the region', plain: 'With one condition, every facility in the region is in the total, late or not. Use SUMIFS, where the range to add comes first, and add the pair for days late.', reply: 'Rp {value} is all of Jawa Tengah. UD Seriti Jaya is only 15 days late. I need the ones <b>more than B2 days late</b>' },
+          { code: 'allregions', formula: '=SUMIF(' + P('E') + ',">"&B2,' + P('D') + ')', title: 'Every region', plain: 'That is every late facility in the loan book. Use SUMIFS, where the range to add comes first, and add the region pair, so only the region in B1 counts.', reply: 'Rp {value} is the late book for the whole country. only the region in <b>B1</b> please' },
           { code: 'limit', formula: '=SUMIFS(' + P('C') + ',' + P('G') + ',B1,' + P('E') + ',">"&B2)', title: 'That is the limit, not the outstanding', plain: 'Column C is the limit the bank agreed to. What they owe today is Outstanding, column D. The first range in SUMIFS is the one it adds.', reply: 'Rp {value} is the <b>limit</b>. the risk is what they still owe: <b>Outstanding</b>, column D' }
         ],
         replies: {
-          pass: ['Rp {value} more than 30 days late in Jawa Tengah, into the memo', 'change two cells, next region. I might be home for dinner'],
+          pass: ['Rp {value} more than 30 days late in Jawa Tengah, into the memo', 'change two cells, next region. I might be home for dinner', 'one more chart though'],
           frozen: 'I switched B1 to Sulawesi and B2 to 35 and the total went wrong. CV Kasuari Sentral is exactly 35 days late, so it stays out. read both cells, and use <b>"&gt;"</b>, not "&gt;="',
           typed: 'typed in? I change B1 and B2 for every region, so it has to follow them'
         },
@@ -2302,8 +2302,8 @@
         ask: 'Cartons × the rate per carton for the distributor\'s Area (row) and the SKU\'s category (column) in tarif_kirim.xlsx, every line, in column E.',
         lesson: {
           idea: 'A rate card has two keys. One MATCH finds the row, a second MATCH finds the column, and INDEX reads the box where they cross.',
-          teach: '<p><b>1. Find the row.</b> The sales line has no region, so look it up first: <code>VLOOKUP(B5,[target_2026.xlsx]Target!$A$5:$D$18,2,FALSE)</code> gives the Area. Then <code>MATCH(that Area,[tarif_kirim.xlsx]Tarif!$A$5:$A$11,0)</code> says which row of the rate card it is. The first line is UD Murai Niaga, in Jawa Barat: row 2.</p>'
-            + '<p><b>2. Find the column.</b> Same idea for the category: <code>VLOOKUP(C5,[master_produk.xlsx]Produk!$A$5:$D$16,3,FALSE)</code>, then <code>MATCH(that category,[tarif_kirim.xlsx]Tarif!$B$4:$E$4,0)</code>. KSJ-ARE is Coffee: column 2.</p>'
+          teach: '<p><b>1. Find the row.</b> The sales line has no region, so look it up first: <code>VLOOKUP(B5,[target_2026.xlsx]Target!$A$5:$D$18,2,FALSE)</code> gives the area. Then <code>MATCH(area,[tarif_kirim.xlsx]Tarif!$A$5:$A$11,0)</code> says which row of the rate card it is. The first line is UD Murai Niaga, in Jawa Barat: row 2, counted from the first region.</p>'
+            + '<p><b>2. Find the column.</b> Same idea for the category: <code>VLOOKUP(C5,[master_produk.xlsx]Produk!$A$5:$D$16,3,FALSE)</code>, then <code>MATCH(category,[tarif_kirim.xlsx]Tarif!$B$4:$E$4,0)</code>. KSJ-ARE is Coffee: column 2, counted from the first category.</p>'
             + '<p><b>3. INDEX.</b> <code>INDEX([tarif_kirim.xlsx]Tarif!$B$5:$E$11, row, column)</code> reads the rate where they cross. Row first, then column. Then times the cartons.</p>'
             + '<p>End every MATCH with <code>0</code> for an exact match. Without it, Excel assumes the list is sorted A to Z, and this rate card is not. VLOOKUP ends with <code>FALSE</code>, MATCH ends with <code>0</code>: both mean exact.</p>'
             + '<p>Keep the three rate card ranges lined up: the rates <code>$B$5:$E$11</code>, the regions on the same rows <code>$A$5:$A$11</code>, the categories in the same columns <code>$B$4:$E$4</code>.</p>',
@@ -2322,12 +2322,12 @@
         ],
         traps: [
           { code: 'approx', formula: '=D5*INDEX(' + TBL + ',MATCH(' + AREA + ',' + REG + '),MATCH(' + CAT + ',' + HDR + '))', title: 'Each MATCH needs its 0', plain: 'Without the 0, MATCH assumes the list is sorted A to Z. The rate card is not sorted, so the practice sheet finds nothing (#N/A), and desktop Excel can land on a wrong rate without any warning. End both MATCHes with ,0. Both 0s already there? Then check that the VLOOKUPs bring back the Area (column 2) and the category (column 3), and that every range keeps its $.', reply: 'column E says #N/A. does each MATCH end with <b>,0</b>? without it, MATCH reads the rate card as if it\'s sorted A to Z, and it isn\'t. in real Excel it can even pick a wrong rate and say nothing' },
-          { code: 'swap', formula: '=D5*INDEX(' + TBL + ',' + COL + ',' + ROW + ')', title: 'Row first, then column', plain: 'INDEX takes the row number first and the column number second. The regions are the rows and the categories are the columns. Here the category went in as the row and the region as the column. A region past the 4th column gives #REF!, and the other lines read the wrong box. If the order is right, check that the categories are $B$4:$E$4, the same columns as the rates $B$5:$E$11.', reply: '#REF! on some lines. the card has 7 regions down but only 4 categories across. INDEX wants the <b>row</b> first, the region, then the <b>column</b>, the category' },
+          { code: 'swap', formula: '=D5*INDEX(' + TBL + ',' + COL + ',' + ROW + ')', title: 'Row first, then column', plain: 'INDEX takes the row number first and the column number second. The regions are the rows and the categories are the columns. Here the category went in as the row and the region as the column. A region past the 4th column gives #REF!, and the other lines read the wrong box, unless the two numbers happen to be the same. If the order is right, check that the categories are $B$4:$E$4, the same columns as the rates $B$5:$E$11.', reply: '#REF! on some lines. the card has 7 regions down but only 4 categories across. INDEX wants the <b>row</b> first, the region, then the <b>column</b>, the category' },
           { code: 'shift', formula: '=D5*INDEX(' + sheetRef(BK, SHEET11.Tarif.book, 'Tarif') + '$A$5:$E$11,' + ROW + ',' + COL + ')', title: 'The ranges do not line up with the rates', plain: 'INDEX counts rows and columns from the top-left box of its own range. The rates are $B$5:$E$11. Start INDEX at column A or at row 4 and every read moves one box, so some lines land on a region name or a heading (#VALUE!). Keep the regions on the same rows, $A$5:$A$11, and the categories in the same columns, $B$4:$E$4.', reply: '#VALUE! on some lines. INDEX is reading one box off. the rates start at <b>B5</b>, so the regions start on row 5 and the categories in column B' },
           { code: 'rate', formula: '=INDEX(' + TBL + ',' + ROW + ',' + COL + ')', title: 'That is the rate for one carton', plain: 'INDEX gives the rate per carton. Multiply it by the cartons in D5.', reply: 'Rp {value} to ship 53 cartons? that\'s one carton. times the <b>cartons</b> in column D' }
         ],
         replies: {
-          pass: ['four files, one formula. every line has its cost', { who: 'joko', vn: '0:06', t: 'If the next one comes on red paper, I\'m turning off my phone.' }],
+          pass: ['four files, one formula. every line has its cost', { who: 'joko', vn: '0:06', t: 'If the next one comes on red paper, I\'m turning off my phone.' }, 'btw who made pak joko\'s sticker. it\'s very neat', { who: 'nadia', st: 'maaf' }, { who: 'joko', vn: '0:04', t: 'Don\'t delete it, Mbak. I still use it.' }],
           frozen: 'the shipper raised the Sumatera and Sulawesi rates this morning and your column didn\'t move. it has to read the rate card',
           typed: 'typed costs are wrong the moment they send another yellow paper'
         },
@@ -2343,7 +2343,7 @@
       id: '11.9', from: 'lestari', due: '16:15', title: 'Late fees with a floor and a cap', main: 'Pinjaman', open: ['Aturan'], ansCol: 'H', ansLabel: 'Late fee (Rp)',
       /* Overnight the bank also raises the fee per day, so a typed 0.1 is caught as frozen like the other two rules. */
       editOpen: (name, c, v) => { if (name === 'Aturan' && v === 'alt') c.B6 = 0.15; },
-      intro: ['Before I sign anything else this year, I would like to know what each distributor already owes the bank in late fees. People forget to mention it.', 'The loan book <b>buku_pinjaman.xlsx</b> is open. The bank\'s late-fee rules are on its second sheet, <b>Aturan</b>.', '@file', 'Late fee = <b>outstanding × the fee per day late (%) ÷ 100 × the days late beyond the grace days</b>.', 'It is never below 0, so a loan inside the grace days pays nothing. And it is never above the <b>fee cap</b>.', 'Column <b>H</b>, please. Take the grace days, the fee % and the cap from Aturan, because the bank changes them.'],
+      intro: ['Before I sign anything else this year, I would like to know what each distributor already owes the bank in late fees.', 'The loan book <b>buku_pinjaman.xlsx</b> is open. The bank\'s late-fee rules are on its second sheet, <b>Aturan</b>.', '@file', 'Late fee = <b>outstanding × the fee per day late (%) ÷ 100 × the days late beyond the grace days</b>.', 'It is never below 0, so a loan inside the grace days pays nothing. And it is never above the <b>fee cap</b>.', 'Column <b>H</b>, please. Take the grace days, the fee % and the cap from Aturan, because the bank changes them.'],
       ask: 'Outstanding × fee % ÷ 100 × (days late − grace days), at least 0 and at most the cap from Aturan, every row, in column H.',
       lesson: {
         idea: 'MAX sets a floor and MIN sets a ceiling. Together they keep a number between the two.',
@@ -2370,7 +2370,7 @@
       ],
       frozenTry: '=MIN(Aturan!$B$7,MAX(0,D5*0.1/100*(E5-Aturan!$B$5)))',
       replies: {
-        pass: ['Five distributors have reached the full Rp 5,000,000 cap.', 'Kepodang, Rangkong, Tekukur, Bangau and Kedasi. I will telephone them before they telephone me.'],
+        pass: ['Five distributors have reached the full Rp 5,000,000 cap.', 'Today Kepodang gets a commission from Pak Anton, a HOLD from me and a late fee from the bank. All three are right.', 'Pak Joko has telephoned. He asked whether the Kepodang order may leave yet.', 'This is the first time anybody has asked me first.'],
         frozen: 'The bank changed all three rules this morning: 5 grace days, 0.15% a day and a cap of Rp 4,000,000. Your fees still follow the old ones. Please read them from the Aturan sheet, not typed numbers.',
         typed: 'Typed fees do not follow the bank\'s rules, and the bank is fond of changing them.'
       },
@@ -2404,10 +2404,10 @@
         ask: 'In Excel: WATCH if more than 30 days late AND outstanding is more than half of Q4 net sales, else OK, in C5:C18 of ringkasan_q4.xlsx, linked to buku_pinjaman.xlsx. Then upload.',
         lesson: {
           idea: 'A real link between two workbooks: one file reads the other, and the link lives in the formula.',
-          teach: '<p>Open both files. In C5 of ringkasan_q4.xlsx, type <code>=IF(AND(VLOOKUP(A5,</code>, then switch to the buku_pinjaman.xlsx window and drag across B5:G18. Excel writes the link for you, like <code>' + T + '</code>, already pinned with $. Counting from column B: outstanding is column 3, days late is column 4. Keep typing <code>,4,FALSE)&gt;30,</code>, add the second lookup the same way, and Enter takes you back to ringkasan_q4.xlsx.</p>' +
+          teach: '<p>Open both files. In C5 of ringkasan_q4.xlsx, type <code>=IF(AND(VLOOKUP(A5,</code>, then switch to the buku_pinjaman.xlsx window and drag across B5:G18. Excel writes the link for you, like <code>' + T + '</code>, already pinned with $. Counting from column B: outstanding is column 3, days late is column 4. Keep typing <code>,4,FALSE)&gt;30,</code>, add the second lookup the same way, and finish the formula. Enter takes you back to ringkasan_q4.xlsx.</p>' +
             '<p>Why a lookup, and not a link to the same row? The loan book is in another order. Row 5 there is a different distributor from row 5 here.</p>' +
-            '<p>Then the rule: <code>IF(AND(days late&gt;30, outstanding&gt;B5/2), "WATCH", "OK")</code>. Both tests must be true. "More than" is <code>&gt;</code>, so exactly half is not a WATCH. Type <code>B5</code> yourself: a click while the loan book is in front would point at the loan book\'s B5.</p>' +
-            '<p>When you close the loan book, Excel shows its full folder path inside the formula. That is normal. VLOOKUP keeps working with the file closed, and Excel asks to update the link the next time you open ringkasan_q4.xlsx. SUMIF and COUNTIF are different: they need the other file open, or they show #VALUE!.</p>',
+            '<p>Then the rule: <code>IF(AND(days late&gt;30, outstanding&gt;B5/2), "WATCH", "OK")</code>. Both tests must be true. "More than" is <code>&gt;</code>, so exactly half is not a WATCH. Type <code>B5</code> yourself: a click while the loan book is in front would point at the loan book\'s B5. The same goes for A5 in the second lookup.</p>' +
+            '<p>When you close the loan book, Excel shows its full folder path inside the formula. That is normal. VLOOKUP keeps working with the file closed, and Excel asks to update the link the next time you open ringkasan_q4.xlsx. SUMIF and COUNTIF are different: they need the other file open, or they show #VALUE! the next time Excel recalculates.</p>',
           bridge: 'Like cross-referencing to another working paper file: the link shows where each number came from, and it follows when that file changes.'
         },
         starter: '', fnKey: '', chips: [],
@@ -2484,7 +2484,7 @@
       ask: 'Price plus service (B1), plus tax (B2) on price and service together, rounded up to the nearest Rp 500. Every name, column D.',
       lesson: {
         idea: 'CEILING rounds a number up to the next multiple you choose.',
-        teach: '<p><b>1. Service.</b> <code>C5*(1+$B$1)</code> is the price with 5% on top. B1 shows 5%, and Excel keeps it as 0.05.</p><p><b>2. Tax.</b> Multiply that by <code>(1+$B$2)</code>. Now the tax covers the service too. Adding 5% and 10% to make 15% taxes the food only.</p><p><b>3. Coins.</b> <code>CEILING(number, 500)</code> goes up to the next multiple of 500. ROUND and MROUND can also go down.</p>',
+        teach: '<p><b>1. Service.</b> <code>C5*(1+$B$1)</code> is the price with 5% on top. B1 shows 5%, and Excel keeps it as 0.05.</p><p><b>2. Tax.</b> Multiply that by <code>(1+$B$2)</code>. Now the tax covers the service too. Adding 5% and 10% to make 15% taxes the food only.</p><p><b>3. Coins.</b> <code>CEILING(number, 500)</code> goes up to the next multiple of 500. An exact multiple stays as it is. ROUND and MROUND can also go down.</p>',
         ex: [['=CEILING(', 'Go up from'], ['C5,', 'the price of the first order'], ['5000)', 'to the next multiple of 5,000.']],
         exFormula: '=CEILING(C5,5000)', exLabel: 'rupiah, in Rp 5,000 notes',
         bridge: 'Like paying a bus driver who gives no change: you hand over the next coin up.'
@@ -2500,7 +2500,7 @@
         { code: 'slid', formula: '=CEILING(C5*(1+B1)*(1+B2),500)', title: 'The rates slid down', plain: 'Copied down, B1 and B2 became B2 and B3, then B3 and B4. Pin them: $B$1 and $B$2.', reply: 'my own row is fine and then it falls apart around Nadia, who is already apologising. I think B1 and B2 need the <b>$</b> signs' }
       ],
       replies: {
-        pass: [{ who: 'nadia', t: 'paid kak, all in coins. sorry about the weight' }, { who: 'yoga', gone: true }, 'Yoga. we all read that before you deleted it'],
+        pass: [{ who: 'nadia', t: 'paid kak, all in coins. sorry about the weight' }, { who: 'yoga', gone: true }, 'Yoga. we all read that before you deleted it', { who: 'gilang', t: 'ok. now my ayam geprek' }, { who: 'gilang', st: 'angka' }],
         frozen: 'ok so I read the receipt upside down. service and tax are both different, and two prices. I fixed the sheet and your column still wants the old money',
         typed: 'did you do that on your phone? respect. but somebody always goes "oh wait, I had two rice", so it has to be a formula'
       },
@@ -2577,7 +2577,7 @@
         teach: '<p>18:00 is 0.75 of a day and 02:00 is 0.083. Out minus In is negative, because Excel does not know that 02:00 is on the next day.</p><p><code>MOD(number, 1)</code> adds the missing day when the number is below zero, so −0.667 becomes 0.333. For a shift that ends the same day, nothing changes.</p><p>Then <code>*24</code> turns days into hours.</p>',
         ex: [['=MOD(', 'Bring this back above zero:'], ['-0.25,', 'a quarter of a day before midnight,'], ['1)', 'on a clock that is 1 day long.']],
         exFormula: '=MOD(-0.25,1)', exLabel: 'of a day, which is 18:00',
-        bridge: 'Like counting on a wall clock: from 10 at night to 4 in the morning is six steps forward, never eighteen back.'
+        bridge: 'Like setting an alarm at 10 at night for 4 in the morning: the phone says it rings in six hours, not eighteen hours ago.'
       },
       starter: '=MOD(', fnKey: 'MOD(', chips: ['D5-C5', ',1)', '*24'],
       solution: '=MOD(D5-C5,1)*24',
@@ -2607,16 +2607,16 @@
           [at12(9, 12), 'jam 3 ya, terasi 15 dus'], [at12(9, 20), 'Lebaran: kopi 250 dus'], [at12(9, 21), 'mi kari 30 dus, bukan 20'], [at12(9, 34), 'sabun serai 9 dus, udah']]);
       },
       intro: [
-        'kak, you know how some clients send a purchase order? this one sends his feelings',
-        'ten messages. he orders the way he talks, one thought at a time, while I\'m nodding at him across the table',
+        'kak, this shop owner orders by chat. ten messages, he sends one every time he remembers something',
+        'he\'s sitting right in front of me. I keep nodding',
         '@file',
-        'I pasted the whole chat. <b>dus</b> means cartons, and the number <b>right before the word dus</b> is the order. any other number is him being him: shop 2, 3 o\'clock, "not 20"',
-        'column <b>C</b>, the cartons in each message, as a <b>real number</b> so I can add them up. he\'s asking which truck already. coffee\'s on me, the good one'
+        'I pasted the whole chat. <b>dus</b> means cartons, and the number <b>right before the word dus</b> is the order. the other numbers don\'t count, like shop 2, 3 o\'clock and "not 20"',
+        'column <b>C</b>, the cartons in each message, as a <b>real number</b> so I can add them up. coffee\'s on me, the good one'
       ],
       ask: 'The number right before " dus" in every message, as a number, in column C.',
       lesson: {
         idea: 'TEXTBEFORE and TEXTAFTER cut a text at a word. VALUE turns digits into a number.',
-        teach: '<p><b>1. Cut the end off.</b> <code>TEXTBEFORE(B5, " dus")</code> keeps everything before the word: Kopi Aren 12.</p><p><b>2. Keep the last word.</b> <code>TEXTAFTER(…, " ", -1)</code> cuts at a space. The −1 means the last space, counted from the end, so 12 is left.</p><p><b>3. Make it a number.</b> 12 is still text, and SUM skips text. <code>VALUE(…)</code> fixes that.</p>',
+        teach: '<p><b>1. Cut the end off.</b> <code>TEXTBEFORE(B5, " dus")</code> keeps everything before the word: Kopi Aren 12.</p><p><b>2. Keep the last word.</b> <code>TEXTAFTER(…, " ", -1)</code> cuts at a space. The −1 means the last space, counted from the end, so 12 is left.</p><p><b>3. Make it a number.</b> 12 is still text, and SUM skips text. <code>VALUE(…)</code> fixes that.</p><p>TEXTBEFORE and TEXTAFTER are in Excel 365 and Excel 2024 and later.</p>',
         ex: [['=TEXTBEFORE(', 'Take what comes before'], ['B13,', 'in the message about mi kari,'], ['" dus")', 'the word dus.']],
         exFormula: '=TEXTBEFORE(B13," dus")', exLabel: '',
         bridge: 'Like taking an order by phone: you let the story go past and write down the number before "cartons".'
@@ -2631,7 +2631,7 @@
         { code: 'firstspace', formula: '=TEXTAFTER(TEXTBEFORE(B5," dus")," ")', title: 'Cut at the first space', plain: 'Without −1, TEXTAFTER cuts at the first space. −1 starts from the end and cuts at the last one.', reply: 'I got "{value}", so it lost the first word and kept the rest. it should cut at the <b>last</b> space kak' }
       ],
       replies: {
-        pass: ['513 cartons. I read it out loud and he said "who ordered all that"', 'YOU did, sir. anyway he signed. I owe you two coffees now, I\'m keeping count'],
+        pass: ['513 cartons. I read it out loud and he said "who ordered all that"', 'I looked at him'],
         frozen: 'he EDITED his messages. after I pasted them. two orders changed, I updated the sheet, and your numbers didn\'t move',
         typed: 'you read all ten and typed them? you\'re kind, but he\'s typing again right now. it needs to be a formula'
       },
@@ -2657,7 +2657,7 @@
       ask: 'Cartons ÷ the truck\'s capacity in B1, always up to a whole trip. Every area, column D.',
       lesson: {
         idea: 'ROUNDUP goes up to the next whole number, however small the leftover.',
-        teach: '<p><code>C5/$B$1</code> is how many trucks the cartons fill: 395 ÷ 180 is 2.19. The 0.19 still needs a truck.</p><p><code>ROUNDUP(number, 0)</code> makes it 3. The 0 means no decimals. A load that fits exactly stays as it is, and that is why it beats adding 1.</p>',
+        teach: '<p><code>C5/$B$1</code> is how many trucks the cartons fill. For Cikarang that is 395 ÷ 180, so 2.19. The 0.19 still needs a truck.</p><p><code>ROUNDUP(number, 0)</code> makes it 3. The 0 means no decimals. A load that fits exactly stays as it is, and that is why it beats adding 1.</p>',
         ex: [['=ROUNDUP(', 'Up to a whole number:'], ['B7/', 'the 8 shops in Karawang,'], ['3,0)', '3 shops for each driver.']],
         exFormula: '=ROUNDUP(B7/3,0)', exLabel: 'drivers for Karawang, at 3 shops each',
         bridge: 'Like the lift at the office: if one person is still standing outside, it has to come back.'
@@ -2701,7 +2701,7 @@
         '@file',
         'COLUMN <b>E</b> PLEASE. IF THE <b>SAME ROOM</b> HAS ANOTHER BOOKING AT AN <b>OVERLAPPING TIME</b>, WRITE <b>CLASH</b> ON BOTH. IF NOT, <b>OK</b>',
         'ONE ENDS AT 10:30 AND THE NEXT ONE STARTS AT 10:30, THAT IS <b>OK</b>. THEY CAN SAY HELLO AT THE DOOR',
-        'THERE IS CAKE IN THE PANTRY. THANK YOU'
+        'THERE IS CAKE FROM MBAK SARI IN THE PANTRY. THANK YOU'
       ],
       ask: '"CLASH" when another booking in the same room overlaps this one, "OK" when none does. Starting exactly when another ends is OK. Column E.',
       lesson: {
@@ -2721,7 +2721,7 @@
         { code: 'samestart', formula: '=IF(COUNTIFS($A$5:$A$15,A5,$C$5:$C$15,C5)>1,"CLASH","OK")', title: 'Only the same start time was checked', plain: 'Two bookings can overlap without starting together. Test that the other one starts before this one ends, and ends after this one starts.', reply: 'IT SAYS EVERYTHING IS OK. BUT BAYU WALKS INTO BU RATNA\'S BUDGET MEETING AT TWO O\'CLOCK. I DO NOT WANT TO BE THERE FOR THAT' }
       ],
       replies: {
-        pass: ['I CALLED ALL SIX OF THEM. TWO SAID I DO NOT HAVE TO SHOUT. I WAS NOT SHOUTING', 'BU RATNA KEEPS MERAK. NOBODY ASKED WHY'],
+        pass: ['I CALLED ALL SIX OF THEM. FIVE SAID THEY BOOKED FIRST', 'BU RATNA KEEPS MERAK. NOBODY ASKED WHY'],
         frozen: 'GILANG AND BAYU MOVED THEIR MEETINGS. VERY KIND OF THEM. BUT YOUR COLUMN STILL SAYS CLASH',
         typed: 'YOU CHECKED THEM BY EYE. I DO THIS TOO, WITH A RULER. BUT PEOPLE MOVE THEIR MEETINGS ALL DAY. A FORMULA PLEASE'
       },
@@ -2786,7 +2786,7 @@
           ['Gilang', d7, 'Cable', 35000], ['Gilang', d7, 'Another cable', a ? 35000 : 55000], ['Yoga', d5, 'Agency alignment', 142000]]);
       },
       intro: [
-        'Somebody photographed the same taxi receipt from two angles. The second angle was better.',
+        'Somebody photographed the same taxi receipt from two angles. The second angle was better.', 'I checked marketing first. It was sales.',
         'Same <b>person</b>, same <b>date</b>, same <b>amount</b>: that is one expense. Ignore the description. People get creative there.',
         '@file',
         'Column <b>E</b>. The first copy is honest, so it gets <b>OK</b>. The second copy, and every one after it, gets <b>DUPLICATE</b>.'
@@ -2808,7 +2808,7 @@
         { code: 'noperson', formula: '=IF(COUNTIFS($B$5:B5,B5,$D$5:D5,D5)>1,"DUPLICATE","OK")', title: 'The person is missing', plain: 'Two people can pay the same amount on the same day. Add the pair for the name: $A$5:A5,A5.', reply: 'Tika and Reza both paid Rp 85,000 on the 5th. Two people. Two taxis. Check the <b>name</b>.' }
       ],
       replies: {
-        pass: ['Four claims are going back, with a note.', 'The note says "no".'],
+        pass: ['Four claims are going back, with a note. One is from marketing.', 'The note says "no".', { sys: '20 minutes later' }, 'There is a coffee on my desk. From marketing.', 'Where is the receipt.'],
         frozen: 'Two amounts were corrected this afternoon. One duplicate stopped being one, and a new one appeared. You noticed neither.',
         typed: 'You read them all. So did I. There will be forty more on Friday.'
       },
@@ -2837,10 +2837,10 @@
         ask: 'In B2: the name of the flavour with the highest average score among tasters younger than B1.',
         lesson: {
           idea: 'Work out one average per flavour, find the highest, then look up its name.',
-          teach: '<p><b>1. Three averages.</b> <code>AVERAGEIFS(C5:C16, B5:B16, "&lt;"&amp;B1)</code> averages the pandan scores of everyone younger than B1. The same for D and E.</p><p><b>2. Name them.</b> <code>LET(p, …, k, …, j, …, result)</code> gives each average a short name, so you write it once.</p><p><b>3. From number to name.</b> <code>HSTACK(p,k,j)</code> puts the averages side by side, like the headers above them. <code>XLOOKUP(MAX(p,k,j), HSTACK(p,k,j), C4:E4)</code> finds the highest and returns its header.</p>',
+          teach: '<p><b>1. Three averages.</b> <code>AVERAGEIFS(C5:C16, B5:B16, "&lt;"&amp;B1)</code> averages the pandan scores of everyone younger than B1. The same for D and E.</p><p><b>2. Name them.</b> <code>LET(p, …, k, …, j, …, result)</code> gives each average a short name, so you write it once.</p><p><b>3. From number to name.</b> <code>HSTACK(p,k,j)</code> puts the averages side by side, like the headers above them. <code>XLOOKUP(MAX(p,k,j), HSTACK(p,k,j), C4:E4)</code> finds the highest and returns its header.</p><p>HSTACK is in Excel 365 and Excel 2024 and later.</p>',
           ex: [['=AVERAGEIFS(', 'The average of'], ['E5:E16,', 'the jahe scores'], ['B5:B16,">50")', 'from tasters older than 50.']],
           exFormula: '=AVERAGEIFS(E5:E16,B5:B16,">50")', exLabel: 'out of 10 for jahe, with the over-50s',
-          bridge: 'Like judging a cooking contest: first the average on each scorecard, then you walk to the plate that won and read the name on it.'
+          bridge: 'Like judging a cooking contest: first the average for each plate, then you walk to the one that won and read the name on it.'
         },
         starter: '=LET(p,', fnKey: 'AVERAGEIFS(', chips: ['C5:C16', 'B5:B16', '"<"&B1)', 'HSTACK(p,k,j)', 'XLOOKUP(MAX(p,k,j),', 'C4:E4'],
         solution: SOL,
@@ -2857,7 +2857,7 @@
           { code: 'score', formula: '=MAX(' + ['C', 'D', 'E'].map((c) => avg(c)).join(',') + ')', title: 'That is the score, not the name', plain: 'MAX finds the best average. Look it up with XLOOKUP and return the header from C4:E4.', reply: '{value} is a lovely number, but slide 2 needs a <b>flavour</b>. People don\'t order a cup of {value}' }
         ],
         replies: {
-          pass: ['{value}. In 200 point font. It\'s so clean I might cry', 'File saved as taste_test_v5_FINAL_really. Slide 3 is a photo of Pak Hendra with the sugar'],
+          pass: ['{value}. In 200 point font. It\'s so clean I might cry', 'The thank-you slide has 12 names. Yours is at the top, you did the counting', 'Pak Hendra is down as "sugar department"', 'Gilang asked to be taken off. He says people will start asking him things'],
           frozen: 'Leadership says young means under 40 now. I changed B1, and the winner stayed the same. That feels like last quarter\'s insight',
           typed: 'Did you type the name in? The scores are still moving, two people want to taste again. It needs to be live'
         },
@@ -2891,7 +2891,7 @@
       ask: 'In B3: the licences that expire from B1 up to and including B1 + B2 days, in sheet order, joined with ", ".',
       lesson: {
         idea: 'FILTER picks the rows, TEXTJOIN writes them as one line.',
-        teach: '<p><b>1. The window.</b> Two tests, both true: <code>C5:C16&gt;=B1</code> and <code>C5:C16&lt;=B1+B2</code>. Dates are day numbers, so B1+B2 is the last day. Multiply the tests to mean "and".</p><p><b>2. The names.</b> <code>FILTER(A5:A16, test × test)</code> keeps the names where both hold.</p><p><b>3. One line.</b> <code>TEXTJOIN(", ", TRUE, …)</code> joins them. The first part goes between the names, and TRUE skips empty ones.</p>',
+        teach: '<p><b>1. The window.</b> Two tests, both true: <code>C5:C16&gt;=B1</code> and <code>C5:C16&lt;=B1+B2</code>. Dates are day numbers, so B1+B2 is the last day. Multiply the tests to mean "and".</p><p><b>2. The names.</b> <code>FILTER(A5:A16, test × test)</code> keeps the names where both hold.</p><p><b>3. One line.</b> <code>TEXTJOIN(", ", TRUE, …)</code> joins them. The first part goes between the names, and TRUE skips empty ones.</p><p>FILTER is in Excel 365 and Excel 2021 and later.</p>',
         ex: [['=TEXTJOIN(" + ",TRUE,', 'Join with a plus sign:'], ['FILTER(A5:A16,', 'the licences'], ['B5:B16>=100))', 'with 100 users or more.']],
         exFormula: '=TEXTJOIN(" + ",TRUE,FILTER(A5:A16,B5:B16>=100))', exLabel: '',
         bridge: 'Like going through the medicine drawer: the old ones go in the bin, and the ones that run out this month go on one note.'
@@ -2936,8 +2936,8 @@
       ask: 'In B2: the batch code with the earliest expiry date for the SKU in B1, among batches with more than 0 cartons left.',
       lesson: {
         idea: 'Filter to what you may pick, sort it by date, and take the first line.',
-        teach: '<p><b>1. Filter.</b> <code>FILTER(A5:D16, (B5:B16=B1)*(D5:D16&gt;0))</code> keeps the batches of this SKU that still have cartons.</p><p><b>2. Sort.</b> <code>SORT(…, 3)</code> orders them by the third column, the expiry date, earliest on top.</p><p><b>3. Take one.</b> <code>INDEX(…, 1, 1)</code> reads row 1, column 1: the batch code.</p><p>Looking up the earliest date on its own is risky. Another product can expire on the same day.</p>',
-        ex: [['=INDEX(SORT(', 'The first line, after sorting'], ['FILTER(A5:D16,B5:B16="MLK-GOR"),', 'the Mi Lekas Goreng batches'], ['4,-1),1,1)', 'by cartons left, most on top.']],
+        teach: '<p><b>1. Filter.</b> <code>FILTER(A5:D16, (B5:B16=B1)*(D5:D16&gt;0))</code> keeps the batches of this SKU that still have cartons.</p><p><b>2. Sort.</b> <code>SORT(…, 3)</code> orders them by the third column, the expiry date, earliest on top.</p><p><b>3. Take one.</b> <code>INDEX(…, 1, 1)</code> reads row 1, column 1: the batch code.</p><p>Looking up the earliest date on its own is risky. Another product can expire on the same day.</p><p>FILTER and SORT are in Excel 365 and Excel 2021 and later.</p>',
+        ex: [['=INDEX(SORT(', 'The code on the first line, after sorting'], ['FILTER(A5:D16,B5:B16="MLK-GOR"),', 'the Mi Lekas Goreng batches'], ['4,-1),1,1)', 'by cartons left, most on top.']],
         exFormula: '=INDEX(SORT(FILTER(A5:D16,B5:B16="MLK-GOR"),4,-1),1,1)', exLabel: '',
         bridge: 'Like the milk at the shop: the old bottles go to the front, and an empty crate is not a bottle.'
       },
@@ -2948,11 +2948,11 @@
       traps: [
         { code: 'empty', formula: '=INDEX(SORT(FILTER(A5:D16,B5:B16=B1),3),1,1)', title: 'That batch is empty', plain: 'It has the earliest date and 0 cartons left. Add *(D5:D16>0) to the filter.', reply: '{value}? they walked to the shelf. nothing there. one spider. only batches that <b>still have cartons</b>' },
         { code: 'othersku', formula: '=XLOOKUP(MINIFS(C5:C16,B5:B16,B1,D5:D16,">0"),C5:C16,A5:A16)', title: 'Same date, other product', plain: 'The date is right, but the lookup finds the first batch with that date, whatever the SKU. Test the SKU and the date together.', reply: '{value} is sambal. same expiry date, wrong shelf. nobody wants that in their coffee bos' },
-        { code: 'newest', formula: '=INDEX(SORT(FILTER(A5:D16,(B5:B16=B1)*(D5:D16>0)),3,-1),1,1)', title: 'Newest first', plain: '-1 sorts from late to early. Leave it out and the earliest date is on top.', reply: '{value} is good until july. that\'s the one from the FRONT, that\'s how we got here. <b>oldest</b> first' },
+        { code: 'newest', formula: '=INDEX(SORT(FILTER(A5:D16,(B5:B16=B1)*(D5:D16>0)),3,-1),1,1)', title: 'Newest first', plain: '-1 sorts from late to early. Take out ,-1 with its comma and the earliest date is on top.', reply: '{value} is good until july. that\'s the one from the FRONT, that\'s how we got here. <b>oldest</b> first' },
         { code: 'firstrow', formula: '=XLOOKUP(B1,B5:B16,A5:A16)', title: 'The first in the list, not the oldest', plain: 'XLOOKUP stops at the first row with this SKU. The list is not sorted by date.', reply: '{value} is only the top one in the file. nobody sorted that file, nadia typed it in walking order. look at the <b>expiry date</b>' }
       ],
       replies: {
-        pass: ['<b>{value}</b>, siap. 18 cartons, already on the trolley', { who: 'nadia', t: 'I put up a sign. OLD ONES IN FRONT. I drew an arrow, and then I drew a bigger arrow' }],
+        pass: ['<b>{value}</b>, siap. 18 cartons, already on the trolley near the door', { who: 'nadia', t: 'kak yoga will be so happy, his coffee is near the door' }, 'yes nad. don\'t tell him why', { who: 'nadia', t: 'I put up a sign. OLD ONES IN FRONT. I drew an arrow, and then I drew a bigger arrow' }, 'nad who told you to do that', { who: 'nadia', t: 'nobody' }, { who: 'bayu', st: 'siap' }],
         frozen: 'next order is sambal ijo so i changed B1, and one batch sold out. your cell still says {value}. that\'s how people end up in front of an empty shelf',
         typed: 'typed from memory? i do that too, that\'s why there\'s coffee behind rack 4. formula bos'
       },
@@ -2980,7 +2980,7 @@
       ask: 'Add up the transfers for each invoice. PAID if they reach the amount, SHORT if less came in, NOT PAID if nothing did. Column C.',
       lesson: {
         idea: 'SUMIFS adds every transfer for one invoice, so split payments come together.',
-        teach: '<p><b>1. What came in.</b> <code>SUMIFS($F$5:$F$15, $E$5:$E$15, A5)</code> adds the transfers with this invoice number. No transfer gives 0. A lookup would stop at the first one.</p><p><b>2. The verdict.</b> Test nothing first: 0 is also less than the amount, so it must not reach SHORT. Then less than B5 is SHORT, and the rest is PAID.</p><p><code>LET(paid, …, …)</code> names the sum, so you write it once.</p>',
+        teach: '<p><b>1. What came in.</b> <code>SUMIFS($F$5:$F$15, $E$5:$E$15, A5)</code> adds the transfers with this invoice number. No transfer gives 0. A lookup would stop at the first one.</p><p><b>2. The verdict.</b> Test nothing first: 0 is also less than the amount, so it must not reach SHORT. Then less than B5 is SHORT, and the rest is PAID.</p><p><code>LET(paid, …, …)</code> names the sum, so you write it once. LET is in Excel 365 and Excel 2021 and later.</p>',
         ex: [['=SUMIFS($F$5:$F$15,', 'Add what was received'], ['$E$5:$E$15,', 'on every transfer for'], ['"INV-3106")', 'this invoice.']],
         exFormula: '=SUMIFS($F$5:$F$15,$E$5:$E$15,"INV-3106")', exLabel: 'rupiah received for INV-3106, in two transfers',
         bridge: 'Like ticking a bank statement with a pencil: collect every payment for the invoice before you decide.'
@@ -3000,7 +3000,7 @@
         { code: 'byamount', formula: '=IF(COUNTIF($F$5:$F$15,B5)>0,"PAID","NOT PAID")', title: 'Matched on the amount', plain: 'Two invoices can have the same amount, and one invoice can be paid in parts. Match on the invoice number.', reply: 'That 6,900,000 belongs to INV-3098.' }
       ],
       replies: {
-        pass: ['ok', 'Go home.'],
+        pass: ['ok', { sys: '4 minutes later' }, 'Go home.'],
         frozen: 'Two transfers were corrected. Your column was not.',
         typed: 'You typed it. The bank changes every hour.'
       },
