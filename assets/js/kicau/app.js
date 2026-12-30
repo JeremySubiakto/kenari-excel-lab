@@ -39,7 +39,7 @@ const pctText = (v) => +(v * 100).toFixed(2) + '%';
 const dateText = (serial) => { const d = new Date(Date.UTC(1899, 11, 30) + serial * 864e5); return pad(d.getUTCDate()) + ' ' + MON[d.getUTCMonth()]; };
 /** HTML to plain text. A tag needs a tag name, so "< −10% AND days late >" in a request is kept. The result is
     plain text: escape it again with esc() before it goes into innerHTML. */
-const strip = (h) => String(h).replace(/<\/?[a-z][^>]*>/gi, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+const strip = (h) => String(h).replace(/\s*<br\s*\/?>\s*/gi, ' ').replace(/<\/?[a-z][^>]*>/gi, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
 
 /* ---------- Saved progress ---------- */
 const KEY = 'kicau.v1';
@@ -832,7 +832,9 @@ function renderWall(typing, still) {
 
 /* ---------- The workbook dock ---------- */
 /* The sheet tab strip under the grid, as in desktop Excel. Decorative: each request has one sheet. */
-const SHEET_TABS = '<div class="sheettabs" aria-hidden="true"><span class="arr">◀ ▶</span><b>Sheet1</b></div>';
+/* Drawn, because phones turn the arrow characters into emoji. */
+const ARROWS = '<span class="arr" aria-hidden="true"><svg viewBox="0 0 22 10" width="22" height="10"><path fill="currentColor" d="M6 .8v8.4L.6 5zM16 .8v8.4L21.4 5z"/></svg></span>';
+const SHEET_TABS = '<div class="sheettabs" aria-hidden="true">' + ARROWS + '<b>Sheet1</b></div>';
 const COLS = ['A', 'B', 'C', 'D', 'E'];
 const colAt = (c, k) => String.fromCharCode(c.charCodeAt(0) + k);
 const spillRefs = (m) => { const a = /^([A-Z])(\d+)$/.exec(m.spill.anchor); const out = []; for (let r = 0; r < m.spill.rows; r++) for (let c = 0; c < m.spill.cols; c++) out.push(colAt(a[1], c) + (+a[2] + r)); return out; };
@@ -951,7 +953,7 @@ function bookTabsHTML(m, sub) {
 function sheetTabsHTML(m) {
   if (!m.books) return SHEET_TABS;
   const { book, sheet } = viewSheet(m);
-  return `<div class="sheettabs" id="sheettabs" role="tablist" aria-label="Sheets in ${esc(book.file)}"><span class="arr" aria-hidden="true">◀ ▶</span>${book.sheets.map((s, i) => `<button class="st${s === sheet ? ' on' : ''}" role="tab" aria-selected="${s === sheet}" data-sheet="${i}">${esc(s.name)}</button>`).join('')}</div>`;
+  return `<div class="sheettabs" id="sheettabs" role="tablist" aria-label="Sheets in ${esc(book.file)}">${ARROWS}${book.sheets.map((s, i) => `<button class="st${s === sheet ? ' on' : ''}" role="tab" aria-selected="${s === sheet}" data-sheet="${i}">${esc(s.name)}</button>`).join('')}</div>`;
 }
 /** Switch workbook or sheet without touching the formula being typed. */
 function wireTabs(m, solved) {
@@ -1264,8 +1266,8 @@ function closeRequest(m) {
   const promotedNow = ST.closed.length >= 8 && !ST.promoted;
   if (promotedNow) {
     ST.promoted = true;
-    ST.logs.citra = opener('citra', ['Halo {name}, Citra from Bank Kenari. We lend to most of the distributors you have been adding up all week.', 'Bu Lestari tells me you read a macro before you ran it. I like people who do that.', 'I have a collection list for you. Open it tomorrow morning. Go home first.'], '17:24');
-    ST.logs.dimas = opener('dimas', ['Congrats on Analyst. Dimas here, I look after the loan portfolio.', 'Your sales and our loans are about the same fourteen distributors. As far as I know, nobody has ever put the two side by side. You see where this is going.'], '17:31');
+    ST.logs.citra = opener('citra', ['Halo {name}, I am Citra from Bank Kenari. Almost every distributor you worked on this week borrows money from our bank.', 'Bu Lestari told me you ran the macro with her, step by step. Thank you for that.', 'I have a list of loans that are paid late, and I need your help with it from tomorrow morning. Please go home first.'], '17:24');
+    ST.logs.dimas = opener('dimas', ['Congratulations, you are an Analyst now! I\'m Dimas, an analyst at Bank Kenari. I look after the data of all our loans', 'Your sales and our loans are about the same fourteen distributors. Nobody has ever put the two side by side. I want us to do that together'], '17:31');
   }
   if (promotedNow) ST.promoDue = true;
   /* Those who had finished before the list existed graduate with the last request in it. */
@@ -1387,7 +1389,7 @@ function wireMacro(m) {
   const ask = async () => {
     const log = logOf(m.from);
     if (log.some((e) => e.k === 'choices' && e.mission === m.id)) return;
-    await play(m.from, [{ k: 'text', who: leadOf(m), html: said('howmany', 'So, how many do I have to call this week?') }, { k: 'choices', mission: m.id }]);
+    await play(m.from, [{ k: 'text', who: leadOf(m), html: said('howmany', 'So, how many distributors need review?') }, { k: 'choices', mission: m.id }]);
   };
   $('#mstep').onclick = () => { MAC.step(); draw(); };
   $('#mend').onclick = () => { MAC.runToEnd(); draw(); };
@@ -1549,7 +1551,7 @@ function excelDockHTML(m) {
     <button class="grab" id="grab" aria-label="Make the workbook bigger or smaller"></button>
     <div class="shd"><span class="xl">X</span><span class="nm">${esc(m.file)}</span><small>· real Excel</small>${maxButton()}</div>
     <div class="xsteps"><div class="xstep"><b>1</b><span>${m.books && m.books.length > 1 ? said('getmany', 'Download the {n} files and open them all in Excel').replace('{n}', m.books.length) : said('getone', 'Download the file')}</span><button class="btn sm" id="xdl">${I('download')}Download for Excel</button></div>
-    <div class="xstep"><b>2</b><span>${m.xstep ? m.xstep : m.pivotCheck ? said('dopivot', 'Insert a PivotTable: Distributor in Rows, Sum of Net in Values, then save') : (m.spill ? said('dospill', 'Type one formula in {a} in Excel and let it spill, then save') : m.fill ? said('dofill', 'Type the formula in {a} and copy it down to {b} in Excel, then save') : said('doone', 'Type the formula in {a} in Excel, then save')).replace('{a}', `<code>${esc(m.answerCell)}</code>`).replace('{b}', m.fill ? `<code>${esc(m.fill.col + m.fill.last)}</code>` : '')}</span></div>
+    <div class="xstep"><b>2</b><span>${m.xstep ? m.xstep : m.pivotCheck ? said('dopivot', 'Insert a PivotTable: Distributor in Rows, Sum of Net in Values, then save') : (m.spill ? said('dospill', 'Type one formula in {a} in Excel. The other results appear by themselves. Then save') : m.fill ? said('dofill', 'Type the formula in {a} and copy it down to {b} in Excel, then save') : said('doone', 'Type the formula in {a} in Excel, then save')).replace('{a}', `<code>${esc(m.answerCell)}</code>`).replace('{b}', m.fill ? `<code>${esc(m.fill.col + m.fill.last)}</code>` : '')}</span></div>
     <div class="xstep"><b>3</b><span>${said('sendback', 'Send the file back')}</span><label class="btn sm" for="xup">${I('upload')}Upload .xlsx</label><input type="file" id="xup" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" class="sr"></div></div>
     <div class="gw" id="gw">${gridHTML(m)}</div></section>`;
 }
@@ -2138,10 +2140,10 @@ function renderMe() {
 /* ---------- First run ---------- */
 function seedSari() {
   ST.logs.sari = opener('sari', [
-    'Hai {name}! Sari here, two desks to your left. I will be looking after you this week.',
-    'How it goes: someone writes, there is always a workbook, there is usually a story. Read the story, tap the cells to build the formula, send it back.',
-    'Stuck? Tap the coffee cup next to the formula bar and I come over. Three cups a day is my doctor\'s limit. I will still help after that, only slower.',
-    'Tika from Sales Finance is first. She types fast and explains later. You will like her.'
+    'Hai {name}! I\'m Sari, a senior analyst. My desk is two desks to your left, and I will help you this week.',
+    'This is how it works. A colleague asks you for something in the chat, always with an Excel file. Read what they need, tap the cells to build the formula, and send your answer back.',
+    'If you are stuck, tap the coffee cup next to the formula and I will help you. My doctor allows me three cups a day. After that I still help, only more slowly.',
+    'Tika from Sales Finance is first. She is often in a hurry, but she is very nice.'
   ], '08:04');
 }
 function renderWelcome() {

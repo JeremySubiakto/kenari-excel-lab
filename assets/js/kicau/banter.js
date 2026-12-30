@@ -13,15 +13,15 @@
       t: '12:10',
       lines: [
         { sys: 'Tika menambahkan kamu' },
-        { who: 'nadia', t: 'kak, mau ngaku. di cv aku nulis mahir excel' },
-        { who: 'nadia', t: 'waktu itu bisanya baru nebelin huruf' },
-        { who: 'tika', t: 'gue nulis advanced. taunya merge cell doang' },
-        { who: 'yoga', t: 'Gue expert' },
-        { who: 'yoga', t: 'Kolomnya gue warnain' },
-        { who: 'tika', t: 'gil lo nulis apa' },
-        { who: 'gilang', t: 'ga gue tulis' },
-        { who: 'tika', t: 'loh kenapa' },
-        { who: 'gilang', t: 'nanti disuruh' }
+        { who: 'nadia', t: 'Halo kak, aku Nadia, anak magang. Aku mau ngaku, di CV aku nulis "mahir Excel"' },
+        { who: 'nadia', t: 'Padahal waktu itu aku baru bisa nebelin huruf' },
+        { who: 'tika', t: 'Aku malah nulis "sangat mahir". Padahal cuma bisa gabungin cell' },
+        { who: 'yoga', t: 'Gue nulis "ahli Excel"' },
+        { who: 'yoga', t: 'Maksudnya, ahli ngasih warna ke kolom' },
+        { who: 'tika', t: 'Kalau kamu nulis apa, Gil? Kamu kan orang IT' },
+        { who: 'gilang', t: 'Aku nggak nulis apa-apa soal Excel' },
+        { who: 'tika', t: 'Loh, kenapa?' },
+        { who: 'gilang', t: 'Kalau ditulis, nanti aku disuruh ngerjain Excel' }
       ]
     },
     {
@@ -31,12 +31,12 @@
       t: '09:05',
       lines: [
         { sys: 'Pak Hendra menambahkan kamu' },
-        { who: 'hendra', t: 'MULAI HARI INI GULA DI PANTRY SATU SACHET SEORANG YA. SEBULAN BISA HEMAT 27 RIBU' },
-        { who: 'tika', t: 'siap pak' },
+        { who: 'hendra', t: 'KANTOR SEDANG BERHEMAT. MULAI HARI INI, GULA DI DAPUR KANTOR DIBATASI SATU ORANG SATU SACHET. SEBULAN BISA HEMAT 27 RIBU RUPIAH' },
+        { who: 'tika', t: 'Siap, Pak' },
         { sys: 'Pak Hendra menambahkan 12 orang' },
-        { who: 'hendra', t: 'SELAMAT DATANG TIM PENGAWAS GULA. ROMPINYA DATANG BESOK' },
-        { who: 'maria', t: 'Rompinya berapa?' },
-        { who: 'hendra', t: 'SATU SEORANG BU' }
+        { who: 'hendra', t: 'SELAMAT DATANG, 12 ORANG TIM PENGAWAS GULA. ROMPI SERAGAMNYA DATANG BESOK' },
+        { who: 'maria', t: 'Rompinya berapa, Pak? Biayanya mau saya catat.' },
+        { who: 'hendra', t: 'SATU ORANG SATU, BU' }
       ]
     },
     {
@@ -45,15 +45,15 @@
       from: 'g_gudang',
       t: '13:25',
       lines: [
-        { who: 'nadia', t: 'mas, yang ke palembang 15 oktober telat 9 jam. keterangannya aku isi apa' },
-        { who: 'nadia', t: 'pilihannya cuma normal, macet, hujan, sama ban bocor' },
-        { who: 'joko', vn: '0:06', t: 'Itu asap, Mbak. Jalannya ada, cuma nggak kelihatan.' },
-        { who: 'nadia', t: 'asap ga ada di pilihannya pak' },
-        { who: 'bayu', t: 'macet aja nad' },
-        { who: 'joko', vn: '0:04', t: 'Macet apanya. Sopirnya sendirian di situ.' },
-        { who: 'nadia', t: 'hujan?' },
-        { who: 'joko', vn: '0:03', t: 'Hujan itu yang ditunggu.' },
-        { who: 'bayu', t: 'yaudah normal' }
+        { who: 'nadia', t: 'Mas Bayu, aku lagi isi laporan pengiriman. Truk ke Palembang tanggal 15 Oktober telat 9 jam. Alasannya aku isi apa?' },
+        { who: 'nadia', t: 'Di formulirnya cuma ada empat pilihan: normal, macet, hujan, atau ban bocor' },
+        { who: 'joko', vn: '0:06', t: 'Itu gara-gara kabut asap, Mbak. Jalannya ada, cuma nggak kelihatan.' },
+        { who: 'nadia', t: 'Kabut asap nggak ada di pilihannya, Pak' },
+        { who: 'bayu', t: 'Pilih macet aja, Nad' },
+        { who: 'joko', vn: '0:04', t: 'Macet apanya? Sopirnya sendirian di jalan itu.' },
+        { who: 'nadia', t: 'Kalau hujan, Pak?' },
+        { who: 'joko', vn: '0:03', t: 'Hujan justru yang kami tunggu, biar asapnya hilang.' },
+        { who: 'bayu', t: 'Ya udah, pilih normal aja' }
       ]
     },
     {
@@ -62,14 +62,14 @@
       from: 'g_lunch',
       t: '09:35',
       lines: [
-        { who: 'tika', t: 'gue dapet wakil ketua panitia akhir taun' },
-        { who: 'yoga', t: 'Lah gue juga wakil ketua' },
-        { who: 'gilang', t: 'gue wakil 5' },
-        { who: 'yoga', t: 'Wakilnya ada berapa sih' },
-        { who: 'gilang', t: '6' },
-        { who: 'nadia', t: 'aku anggota kak' },
-        { who: 'tika', t: 'anggotanya siapa aja nad' },
-        { who: 'nadia', t: 'aku' }
+        { who: 'tika', t: 'Aku ditunjuk jadi wakil ketua panitia acara akhir tahun kantor' },
+        { who: 'yoga', t: 'Loh, gue juga wakil ketua' },
+        { who: 'gilang', t: 'Aku wakil ketua nomor 5' },
+        { who: 'yoga', t: 'Wakil ketuanya ada berapa sih?' },
+        { who: 'gilang', t: '6 orang' },
+        { who: 'nadia', t: 'Kalau aku anggota panitianya, kak' },
+        { who: 'tika', t: 'Anggotanya siapa aja, Nad?' },
+        { who: 'nadia', t: 'Aku' }
       ]
     },
     {
@@ -78,15 +78,15 @@
       from: 'g_info',
       t: '13:25',
       lines: [
-        { who: 'ratna', t: 'Perbarui data di link ini. Sebelum jam 3.' },
-        { who: 'gilang', t: 'jangan diklik. lagi rame penipuan pake link gini' },
-        { who: 'reza', t: 'iya, salam aja ga ada' },
-        { who: 'bayu', t: 'udh sy blokir' },
-        { who: 'hendra', t: 'SAYA JUGA' },
-        { who: 'ratna', t: 'Gilang, ke ruangan ya.' },
-        { who: 'gilang', t: 'itu beneran' },
+        { who: 'ratna', t: 'Semua karyawan harus memperbarui data diri di link ini sebelum jam 3.' },
+        { who: 'gilang', t: 'Jangan diklik ya, lagi banyak penipuan pakai link. Kayaknya nomor HP direktur kita dibajak' },
+        { who: 'reza', t: 'Iya, pesannya nggak pakai salam sama sekali' },
+        { who: 'bayu', t: 'Nomor Bu Ratna udah saya blokir' },
+        { who: 'hendra', t: 'SAYA JUGA SUDAH BLOKIR' },
+        { who: 'ratna', t: 'Gilang, ke ruangan saya ya.' },
+        { who: 'gilang', t: 'Ternyata nomornya asli' },
         { sys: '10 menit kemudian' },
-        { who: 'bayu', t: 'cara buka blokirnya gmn' }
+        { who: 'bayu', t: 'Cara buka blokir nomor gimana ya?' }
       ]
     },
     {
@@ -95,12 +95,12 @@
       from: 'g_closing',
       t: '16:20',
       lines: [
-        { who: 'maria', t: 'Ada klaim Rp 3,050,000. Keterangannya satu kata, "burung". Punya siapa?' },
-        { who: 'bayu', t: 'bukan gudang bu' },
-        { who: 'anton', t: 'Punya sy, Bu... merpati, untuk ulang tahun distributor kita... dilepas sama2...' },
-        { who: 'maria', t: 'Berapa ekor?' },
+        { who: 'maria', t: 'Ada nota Rp 3,050,000 yang uangnya harus diganti kantor. Keterangannya hanya satu kata, "burung". Ini nota siapa?' },
+        { who: 'bayu', t: 'Bukan nota gudang, Bu' },
+        { who: 'anton', t: 'Nota saya, Bu. Itu burung merpati, untuk dilepas di acara ulang tahun distributor kita...' },
+        { who: 'maria', t: 'Berapa ekor, Pak? Jumlahnya harus saya catat.' },
         { sys: '30 menit kemudian' },
-        { who: 'anton', t: 'Tadinya mau sy hitung... keburu terbang...' }
+        { who: 'anton', t: 'Tadinya mau saya hitung, Bu. Tapi burungnya keburu terbang...' }
       ]
     },
     {
@@ -109,14 +109,14 @@
       from: 'g_info',
       t: '13:15',
       lines: [
-        { who: 'yoga', t: 'Di pantry ada nasi box 9, sisa rapat direksi' },
-        { who: 'tika', t: 'akhirnya makan bergizi gratis nyampe lantai 3' },
-        { who: 'nadia', t: 'anak magang boleh ga kak' },
+        { who: 'yoga', t: 'Di dapur kantor ada 9 nasi boks, sisa rapat para direktur. Silakan diambil' },
+        { who: 'tika', t: 'Akhirnya makan bergizi gratis sampai juga di lantai 3' },
+        { who: 'nadia', t: 'Anak magang boleh ambil juga nggak, kak?' },
         { who: 'hendra', t: 'ANAK SEKOLAH DIDAHULUKAN YA' },
-        { who: 'yoga', t: 'Gue masih nyimpen kartu mahasiswa' },
-        { who: 'gilang', t: 'itu berlakunya sampe 2019' },
+        { who: 'yoga', t: 'Gue masih punya kartu mahasiswa' },
+        { who: 'gilang', t: 'Kartu mahasiswa kamu cuma berlaku sampai 2019, Yog' },
         { sys: '15 menit kemudian' },
-        { who: 'yoga', t: 'Udah abis. Makasih direksi' },
+        { who: 'yoga', t: 'Nasi boksnya udah habis. Makasih ya, Bapak Ibu direktur' },
         { who: 'ratna', t: 'Rapatnya belum mulai.' }
       ]
     },
@@ -127,14 +127,14 @@
       t: '11:45',
       lines: [
         { sys: 'Kemarin' },
-        { who: 'tika', t: 'geprek naik 3rb lagi. katanya cabe' },
-        { who: 'yoga', t: 'Besok bawa bekel semua lah. Sepakat?' },
-        { who: 'gilang', t: 'sepakat' },
-        { who: 'nadia', t: 'sepakat kak' },
-        { sys: 'Yoga mengubah nama grup menjadi "Bekel Lt. 3"' },
+        { who: 'tika', t: 'Harga ayam geprek naik 3 ribu lagi. Katanya gara-gara cabai mahal' },
+        { who: 'yoga', t: 'Besok kita semua bawa bekal dari rumah aja. Sepakat?' },
+        { who: 'gilang', t: 'Sepakat' },
+        { who: 'nadia', t: 'Sepakat, kak' },
+        { sys: 'Yoga mengubah nama grup menjadi "Bekal Lt. 3"' },
         { sys: 'Hari ini' },
-        { who: 'nadia', t: 'kak aku bawa nasi. lauknya nanti beli ya' },
-        { who: 'gilang', t: 'gue bawa sendok' },
+        { who: 'nadia', t: 'Kak, aku cuma bawa nasi. Lauknya nanti beli ya' },
+        { who: 'gilang', t: 'Aku cuma bawa sendok' },
         { sys: 'Yoga mengubah nama grup menjadi "Makan Siang Lt. 3"' }
       ]
     },
@@ -144,15 +144,15 @@
       from: 'g_gudang',
       t: '14:50',
       lines: [
-        { who: 'nadia', t: 'mas, di gerbang ada 4 motor bawa sangkar burung' },
-        { who: 'bayu', t: 'mau ngapain' },
-        { who: 'nadia', t: 'daftar lomba kicau. mereka liat plang kita, Rasa Kenari' },
-        { who: 'bayu', t: 'bilang ini gudang mi' },
-        { who: 'joko', vn: '0:02', t: 'Hadiahnya apa?' },
-        { who: 'bayu', t: 'ga ada lomba pak' },
-        { who: 'joko', vn: '0:05', t: 'Kebetulan punya saya ada di truk ini. Sudah mandi.' },
+        { who: 'nadia', t: 'Mas Bayu, di gerbang gudang ada 4 motor. Semuanya bawa sangkar burung' },
+        { who: 'bayu', t: 'Mereka mau ngapain?' },
+        { who: 'nadia', t: 'Mau daftar lomba kicau burung. Mereka lihat tulisan "Rasa Kenari" di papan nama kita, jadi dikira lombanya di sini' },
+        { who: 'bayu', t: 'Tolong bilang ke mereka, ini gudang mi' },
+        { who: 'joko', vn: '0:02', t: 'Hadiah lombanya apa?' },
+        { who: 'bayu', t: 'Nggak ada lomba, Pak Joko' },
+        { who: 'joko', vn: '0:05', t: 'Kebetulan burung saya ada di truk ini. Sudah mandi.' },
         { sys: '1 jam kemudian' },
-        { who: 'nadia', t: 'mas, pak joko juara 2' }
+        { who: 'nadia', t: 'Mas Bayu, burungnya Pak Joko juara 2' }
       ]
     },
     {
@@ -161,12 +161,12 @@
       from: 'g_info',
       t: '09:35',
       lines: [
-        { who: 'hendra', t: 'TOILET LANTAI 3 SUDAH SELESAI DIRENOVASI. MOHON JANGAN DIPAKAI DULU YA, BELUM DIRESMIKAN' },
-        { who: 'sari', t: 'Yang ngeresmiin siapa Pak' },
-        { who: 'gilang', t: 'lantai 2 udah antri sampe tangga' },
-        { who: 'hendra', t: 'BU RATNA, MOHON WAKTUNYA LIMA MENIT UNTUK MERESMIKAN TOILET. PITANYA SUDAH SAYA PASANG' },
+        { who: 'hendra', t: 'TOILET LANTAI 3 SUDAH SELESAI DIRENOVASI. MOHON JANGAN DIPAKAI DULU YA, KARENA BELUM DIRESMIKAN' },
+        { who: 'sari', t: 'Yang mau meresmikan siapa, Pak?' },
+        { who: 'gilang', t: 'Semua orang jadi pakai toilet lantai 2. Antreannya udah sampai tangga' },
+        { who: 'hendra', t: 'DIREKTUR KITA, BU RATNA. MOHON WAKTUNYA LIMA MENIT UNTUK GUNTING PITA YA, BU. PITANYA SUDAH SAYA PASANG DI PINTU TOILET' },
         { sys: '2 jam kemudian' },
-        { who: 'ratna', t: 'Sudah tadi pagi.' }
+        { who: 'ratna', t: 'Toiletnya sudah saya pakai tadi pagi.' }
       ]
     },
     {
@@ -175,14 +175,14 @@
       from: 'g_lunch',
       t: '12:40',
       lines: [
-        { who: 'gilang', t: 'geprek tadi 25rb ya, gue talangin dulu' },
-        { who: 'tika', t: 'udah gil, di meja lo' },
-        { who: 'nadia', t: 'aku juga udah kak, pas' },
-        { who: 'yoga', t: 'Siap' },
+        { who: 'gilang', t: 'Ayam geprek tadi 25 ribu seorang. Semuanya udah aku bayarin dulu, nanti ganti ya' },
+        { who: 'tika', t: 'Uangnya udah aku taruh di meja kamu, Gil' },
+        { who: 'nadia', t: 'Aku juga udah bayar, kak. Uangnya pas' },
+        { who: 'yoga', t: 'Siap, nanti gue bayar' },
         { sys: 'Yoga mengaktifkan pesan sementara. Pesan baru akan hilang setelah 24 jam' },
-        { who: 'gilang', t: 'yog' },
-        { who: 'yoga', t: 'Biar memorinya nggak penuh' },
-        { who: 'gilang', t: 'udah gue tulis di whiteboard' }
+        { who: 'gilang', t: 'Yog, kenapa pesannya dibikin hilang?' },
+        { who: 'yoga', t: 'Biar memori HP nggak penuh' },
+        { who: 'gilang', t: 'Utang kamu udah aku tulis di papan tulis kantor' }
       ]
     },
     {
@@ -191,10 +191,10 @@
       from: 'g_info',
       t: '11:35',
       lines: [
-        { who: 'hendra', t: 'KURSI BARU SUDAH DATANG, 40 BUAH. SEMENTARA DITARUH DI LORONG YA' },
-        { who: 'tika', t: 'wih, buat siapa pak' },
-        { who: 'hendra', t: 'UNTUK LANTAI 6 MBAK' },
-        { who: 'gilang', t: 'gedung kita cuma 5 lantai pak' },
+        { who: 'hendra', t: 'KURSI KANTOR YANG BARU SUDAH DATANG, 40 BUAH. SEMENTARA SAYA TARUH DI LORONG YA' },
+        { who: 'tika', t: 'Wah, kursinya buat siapa, Pak?' },
+        { who: 'hendra', t: 'UNTUK LANTAI 6, MBAK' },
+        { who: 'gilang', t: 'Gedung kita cuma sampai lantai 5, Pak' },
         { who: 'hendra', t: 'IYA. KURSINYA DULU' }
       ]
     },
@@ -204,13 +204,13 @@
       from: 'g_closing',
       t: '11:35',
       lines: [
-        { who: 'ratna', t: 'Biaya perjalanan sales dipotong 30 persen, mulai Senin.' },
+        { who: 'ratna', t: 'Biaya perjalanan tim sales dipotong 30 persen, mulai Senin.' },
         { who: 'anton', t: 'Oke gas oke gas...' },
         { who: 'anton', st: 'mantap' },
-        { who: 'maria', t: 'Sales setuju. Saya catat.' },
+        { who: 'maria', t: 'Pak Anton dari sales setuju biayanya dipotong. Saya catat.' },
         { sys: '40 menit kemudian' },
-        { who: 'anton', t: 'Maaf Bu... tadi di HP sy yang kelihatan cuma "Biaya perjalanan sales"...' },
-        { who: 'ratna', t: 'Sudah jalan.' }
+        { who: 'anton', t: 'Maaf Bu, tadi di HP saya yang kelihatan cuma "Biaya perjalanan tim sales". Saya kira mau ditambah...' },
+        { who: 'ratna', t: 'Surat keputusannya sudah saya tanda tangani.' }
       ]
     },
     {
@@ -219,15 +219,15 @@
       from: 'g_info',
       t: '09:20',
       lines: [
-        { who: 'wulan', t: 'Halo semuanya! Ada edaran dari Kemnaker, kantor diimbau ngasih kerja dari mana aja tanggal 23. Yang mau, sebut tempatnya ya' },
-        { who: 'yoga', t: 'Bandung' },
-        { who: 'tika', t: 'rumah' },
-        { who: 'gilang', t: 'yang ga ada sinyalnya' },
-        { who: 'ratna', t: 'Tanggal 23 saya di kantor.' },
-        { who: 'yoga', t: 'Kantor' },
-        { who: 'tika', t: 'kantor Bu' },
+        { who: 'wulan', t: 'Halo semuanya! Ada imbauan dari Kementerian Ketenagakerjaan: tanggal 23 Desember karyawan boleh kerja dari mana aja. Yang mau ikut, tulis tempatnya di sini ya' },
+        { who: 'yoga', t: 'Dari Bandung' },
+        { who: 'tika', t: 'Dari rumah' },
+        { who: 'gilang', t: 'Dari tempat yang nggak ada sinyalnya' },
+        { who: 'ratna', t: 'Tanggal 23 saya tetap kerja di kantor.' },
+        { who: 'yoga', t: 'Eh, saya dari kantor aja' },
+        { who: 'tika', t: 'Saya juga dari kantor, Bu Direktur' },
         { sys: '1 jam kemudian' },
-        { who: 'hendra', t: 'PARKIR TANGGAL 23 SUDAH PENUH YA' }
+        { who: 'hendra', t: 'TEMPAT PARKIR KANTOR UNTUK TANGGAL 23 SUDAH PENUH YA' }
       ]
     },
     {
@@ -236,11 +236,11 @@
       from: 'g_dua',
       t: '11:35',
       lines: [
-        { who: 'citra', t: 'Surat untuk Direktur Penjualan Rasa Kenari sudah siap kami kirim. Nama jabatannya masih sama, Bu Lestari?' },
-        { who: 'lestari', t: 'Sejak tadi pagi namanya Direktur Penjualan dan Kemitraan, Bu.' },
-        { who: 'dimas', t: 'baik Bu, saya cetak ulang' },
+        { who: 'citra', t: 'Surat dari bank untuk Direktur Penjualan Rasa Kenari sudah siap dikirim. Nama jabatannya belum berubah, Bu Lestari?' },
+        { who: 'lestari', t: 'Sudah berubah, Bu. Sejak tadi pagi namanya Direktur Penjualan dan Kemitraan.' },
+        { who: 'dimas', t: 'Baik Bu, suratnya saya cetak ulang' },
         { sys: '2 jam kemudian' },
-        { who: 'lestari', t: 'Mohon maaf, Bu Citra. Sekarang jabatannya dibagi, jadi dua orang.' },
+        { who: 'lestari', t: 'Mohon maaf, Bu Citra. Jabatan itu baru saja dibagi. Sekarang direkturnya dua orang.' },
         { who: 'anton', t: 'Tiga...' }
       ]
     },
@@ -250,15 +250,15 @@
       from: 'g_info',
       t: '10:35',
       lines: [
-        { who: 'wulan', t: 'Yang belum upload sertifikat pelatihan 2026 tinggal tiga orang ya, paling lambat hari ini' },
-        { who: 'hendra', t: 'PUNYA SAYA SUDAH BU' },
-        { who: 'wulan', t: 'Pak, ini penataran tahun 1988' },
-        { who: 'hendra', t: 'KATANYA JANUARI ADA LAGI. SAYA SUDAH DULUAN' },
-        { who: 'nadia', t: 'penataran itu apa ya pak' },
-        { who: 'hendra', t: 'SEMINGGU DUDUK DI AULA. DAPAT SERTIFIKAT' },
-        { who: 'nadia', t: 'diajarin apa pak' },
+        { who: 'wulan', t: 'Halo semuanya! Tinggal tiga orang yang belum kirim sertifikat pelatihan tahun 2026 ke HR. Paling lambat hari ini ya' },
+        { who: 'hendra', t: 'PUNYA SAYA SUDAH SAYA KIRIM, MBAK' },
+        { who: 'wulan', t: 'Pak Hendra, yang Bapak kirim itu sertifikat penataran tahun 1988' },
+        { who: 'hendra', t: 'KATANYA BULAN JANUARI ADA PENATARAN LAGI. SAYA SUDAH DULUAN' },
+        { who: 'nadia', t: 'Penataran itu apa ya, Pak?' },
+        { who: 'hendra', t: 'PELATIHAN DARI PEMERINTAH. SEMINGGU DUDUK DI AULA, LALU DAPAT SERTIFIKAT' },
+        { who: 'nadia', t: 'Waktu itu diajarin apa aja, Pak?' },
         { sys: '10 menit kemudian' },
-        { who: 'hendra', t: 'SNACKNYA LEMPER' }
+        { who: 'hendra', t: 'YANG SAYA INGAT, SNACKNYA LEMPER' }
       ]
     },
     {
@@ -267,12 +267,12 @@
       from: 'g_lunch',
       t: '14:50',
       lines: [
-        { who: 'nadia', t: 'kak, busway jadi 5000 mulai tanggal 2' },
-        { who: 'tika', t: 'hah nambah 1500 dong' },
-        { who: 'tika', t: 'kali 2, kali 22 hari. 66rb sebulan loh' },
-        { who: 'yoga', t: 'Lumayan banget itu' },
-        { who: 'gilang', t: 'roti garem yang lo antriin tadi berapa' },
-        { who: 'tika', t: 'yang pagi apa yang siang' }
+        { who: 'nadia', t: 'Kak, mulai tanggal 2 Januari ongkos busway naik jadi 5000 rupiah' },
+        { who: 'tika', t: 'Hah, berarti sekali naik nambah 1500 dong' },
+        { who: 'tika', t: 'Sehari 2 kali naik, sebulan 22 hari kerja. Jadi nambah 66 ribu sebulan!' },
+        { who: 'yoga', t: 'Wah, lumayan banyak itu' },
+        { who: 'gilang', t: 'Tadi kamu ngantre beli roti garam, Tik. Harganya berapa?' },
+        { who: 'tika', t: 'Roti yang pagi atau yang siang?' }
       ]
     }
   ];
@@ -285,15 +285,15 @@
       t: '12:10',
       lines: [
         { sys: 'Tika added you' },
-        { who: 'nadia', t: 'kak, I have to be honest. my cv says "proficient in excel"' },
-        { who: 'nadia', t: 'back then I could make things bold' },
-        { who: 'tika', t: 'mine says advanced. I could merge cells' },
-        { who: 'yoga', t: 'I said expert' },
-        { who: 'yoga', t: 'I coloured in the columns' },
-        { who: 'tika', t: 'gil what did you put' },
-        { who: 'gilang', t: 'i left it out' },
-        { who: 'tika', t: 'why' },
-        { who: 'gilang', t: 'they\'d make me use it' }
+        { who: 'nadia', t: 'Hi kak, I\'m Nadia, the intern. I have to confess something. My CV says "good at Excel"' },
+        { who: 'nadia', t: 'But when I wrote that, I could only make letters bold' },
+        { who: 'tika', t: 'Mine says "very good at Excel". I could only merge cells' },
+        { who: 'yoga', t: 'Mine says "Excel expert"' },
+        { who: 'yoga', t: 'I mean, an expert at giving the columns a color' },
+        { who: 'tika', t: 'And what did you write, Gil? You work in IT' },
+        { who: 'gilang', t: 'I didn\'t write anything about Excel' },
+        { who: 'tika', t: 'Why not?' },
+        { who: 'gilang', t: 'If I write it down, people will ask me to do their Excel' }
       ]
     },
     {
@@ -303,12 +303,12 @@
       t: '09:05',
       lines: [
         { sys: 'Pak Hendra added you' },
-        { who: 'hendra', t: 'FROM TODAY, ONE SACHET OF SUGAR PER PERSON IN THE PANTRY. THIS SAVES RP 27,000 A MONTH, ENOUGH FOR ONE LUNCH' },
-        { who: 'tika', t: 'siap pak' },
+        { who: 'hendra', t: 'THE OFFICE IS SAVING MONEY. FROM TODAY, EVERYONE GETS ONE SACHET OF SUGAR IN THE PANTRY, NOT MORE. THIS SAVES RP 27,000 A MONTH, THE PRICE OF ONE LUNCH' },
+        { who: 'tika', t: 'Yes Pak' },
         { sys: 'Pak Hendra added 12 people' },
-        { who: 'hendra', t: 'WELCOME TO THE SUGAR INSPECTION TEAM. THE VESTS ARRIVE TOMORROW' },
-        { who: 'maria', t: 'How many vests?' },
-        { who: 'hendra', t: 'ONE PER PERSON BU' }
+        { who: 'hendra', t: 'WELCOME TO THE 12 PEOPLE OF THE SUGAR INSPECTION TEAM. YOUR UNIFORM VESTS ARRIVE TOMORROW' },
+        { who: 'maria', t: 'How much are the vests, Pak? I have to write down the cost.' },
+        { who: 'hendra', t: 'ONE FOR EACH PERSON, BU' }
       ]
     },
     {
@@ -317,15 +317,15 @@
       from: 'g_gudang',
       t: '13:25',
       lines: [
-        { who: 'nadia', t: 'mas, the truck to palembang on 15 october was 9 hours late. what do I put as the reason' },
-        { who: 'nadia', t: 'it only lets me pick normal, traffic, rain or flat tyre' },
-        { who: 'joko', vn: '0:06', t: 'That was smoke, Mbak. The road was there, you couldn\'t see it.' },
-        { who: 'nadia', t: 'smoke isn\'t on the list pak' },
-        { who: 'bayu', t: 'put traffic nad' },
-        { who: 'joko', vn: '0:04', t: 'What traffic. The driver was alone out there.' },
-        { who: 'nadia', t: 'rain?' },
-        { who: 'joko', vn: '0:03', t: 'Rain is what we were waiting for.' },
-        { who: 'bayu', t: 'ok put normal' }
+        { who: 'nadia', t: 'Mas Bayu, I\'m filling in the delivery report. The truck to Palembang on 15 October was 9 hours late. What do I write as the reason?' },
+        { who: 'nadia', t: 'The form only has four choices: normal, traffic, rain or flat tire' },
+        { who: 'joko', vn: '0:06', t: 'It was the smoke from the forest fires, Mbak. The road was there, but nobody could see it.' },
+        { who: 'nadia', t: 'Smoke isn\'t one of the choices, Pak' },
+        { who: 'bayu', t: 'Choose traffic, Nad' },
+        { who: 'joko', vn: '0:04', t: 'What traffic? The driver was alone on that road.' },
+        { who: 'nadia', t: 'What about rain, Pak?' },
+        { who: 'joko', vn: '0:03', t: 'We were waiting for rain. Rain takes the smoke away.' },
+        { who: 'bayu', t: 'Okay, then choose normal' }
       ]
     },
     {
@@ -334,14 +334,14 @@
       from: 'g_lunch',
       t: '09:35',
       lines: [
-        { who: 'tika', t: 'they made me vice chair of the year-end party' },
-        { who: 'yoga', t: 'Wait, I\'m vice chair too' },
-        { who: 'gilang', t: 'i\'m vice chair 5' },
-        { who: 'yoga', t: 'How many are there' },
-        { who: 'gilang', t: '6' },
-        { who: 'nadia', t: 'I\'m a member kak' },
-        { who: 'tika', t: 'who are the members nad' },
-        { who: 'nadia', t: 'me' }
+        { who: 'tika', t: 'I\'m now the vice chair of the team that plans our year-end party' },
+        { who: 'yoga', t: 'Wait, I\'m the vice chair too' },
+        { who: 'gilang', t: 'I\'m vice chair number 5' },
+        { who: 'yoga', t: 'How many vice chairs are there?' },
+        { who: 'gilang', t: '6 people' },
+        { who: 'nadia', t: 'I\'m not a vice chair, kak. I\'m a normal member' },
+        { who: 'tika', t: 'How many normal members are there, Nad?' },
+        { who: 'nadia', t: 'Only me' }
       ]
     },
     {
@@ -350,15 +350,15 @@
       from: 'g_info',
       t: '13:25',
       lines: [
-        { who: 'ratna', t: 'Update your details at this link. Before 3.' },
-        { who: 'gilang', t: 'nobody click that. there\'s a scam going around with links like this' },
-        { who: 'reza', t: 'right, it doesn\'t even say hello' },
-        { who: 'bayu', t: 'blocked' },
-        { who: 'hendra', t: 'ME TOO' },
-        { who: 'ratna', t: 'Gilang, my office.' },
-        { who: 'gilang', t: 'that one\'s real' },
+        { who: 'ratna', t: 'All employees must update their personal data at this link before 3 o\'clock.' },
+        { who: 'gilang', t: 'Please don\'t click it. Many scams use a link like this. I think somebody stole our director\'s phone number' },
+        { who: 'reza', t: 'Yes, the message doesn\'t even say hello' },
+        { who: 'bayu', t: 'I have blocked Bu Ratna\'s number' },
+        { who: 'hendra', t: 'I HAVE BLOCKED IT TOO' },
+        { who: 'ratna', t: 'Gilang, please come to my office.' },
+        { who: 'gilang', t: 'It really was Bu Ratna' },
         { sys: '10 minutes later' },
-        { who: 'bayu', t: 'how do i unblock someone' }
+        { who: 'bayu', t: 'How do I unblock a number?' }
       ]
     },
     {
@@ -367,12 +367,12 @@
       from: 'g_closing',
       t: '16:20',
       lines: [
-        { who: 'maria', t: 'There is a claim for Rp 3,050,000. The description is one word, "birds". Whose is it?' },
-        { who: 'bayu', t: 'not the warehouse bu' },
-        { who: 'anton', t: 'Mine, Bu... doves, for our distributor\'s anniversary... we let them go, all together...' },
-        { who: 'maria', t: 'How many?' },
+        { who: 'maria', t: 'There is a receipt for Rp 3,050,000 that the office has to pay back. It has only one word on it, "birds". Whose receipt is this?' },
+        { who: 'bayu', t: 'It\'s not from the warehouse, Bu' },
+        { who: 'anton', t: 'It is mine, Bu. We bought doves for our distributor\'s anniversary party, and we let them all fly...' },
+        { who: 'maria', t: 'How many doves, Pak? I have to write down the number.' },
         { sys: '30 minutes later' },
-        { who: 'anton', t: 'I was going to count them... they had already left...' }
+        { who: 'anton', t: 'I wanted to count them, Bu. But they had already flown away...' }
       ]
     },
     {
@@ -381,15 +381,15 @@
       from: 'g_info',
       t: '13:15',
       lines: [
-        { who: 'yoga', t: 'There are 9 lunch boxes in the pantry, left over from the directors\' meeting' },
-        { who: 'tika', t: 'free school meals have finally reached the 3rd floor' },
-        { who: 'nadia', t: 'can interns have one kak' },
-        { who: 'hendra', t: 'SCHOOLCHILDREN FIRST PLEASE' },
+        { who: 'yoga', t: 'There are 9 lunch boxes in the pantry, left over from the directors\' meeting. Please take one' },
+        { who: 'tika', t: 'Finally! The government\'s free school meals have reached the 3rd floor' },
+        { who: 'nadia', t: 'Can interns take one too, kak?' },
+        { who: 'hendra', t: 'SCHOOLCHILDREN FIRST, PLEASE' },
         { who: 'yoga', t: 'I still have my student card' },
-        { who: 'gilang', t: 'that expired in 2019' },
+        { who: 'gilang', t: 'Your student card expired in 2019, Yog' },
         { sys: '15 minutes later' },
-        { who: 'yoga', t: 'All gone. Thank you, directors' },
-        { who: 'ratna', t: 'The meeting has not started.' }
+        { who: 'yoga', t: 'All the lunch boxes are gone. Thank you, directors' },
+        { who: 'ratna', t: 'The meeting has not started yet.' }
       ]
     },
     {
@@ -399,14 +399,14 @@
       t: '11:45',
       lines: [
         { sys: 'Yesterday' },
-        { who: 'tika', t: 'ayam geprek went up another 3,000. they say it\'s the chillies' },
-        { who: 'yoga', t: 'Everyone brings lunch from home tomorrow. Deal?' },
-        { who: 'gilang', t: 'deal' },
-        { who: 'nadia', t: 'deal kak' },
-        { sys: 'Yoga changed the group name to "Packed Lunch Lt. 3"' },
+        { who: 'tika', t: 'My fried chicken with chili costs 3,000 rupiah more again. They say chili is expensive now' },
+        { who: 'yoga', t: 'Tomorrow we all bring lunch from home. Deal?' },
+        { who: 'gilang', t: 'Deal' },
+        { who: 'nadia', t: 'Deal, kak' },
+        { sys: 'Yoga changed the group name to "Lunch from Home Lt. 3"' },
         { sys: 'Today' },
-        { who: 'nadia', t: 'kak I brought rice. I\'ll buy the rest later' },
-        { who: 'gilang', t: 'i brought a spoon' },
+        { who: 'nadia', t: 'Kak, I only brought rice. I\'ll buy the rest later' },
+        { who: 'gilang', t: 'I only brought a spoon' },
         { sys: 'Yoga changed the group name back to "Makan Siang Lt. 3"' }
       ]
     },
@@ -416,15 +416,15 @@
       from: 'g_gudang',
       t: '14:50',
       lines: [
-        { who: 'nadia', t: 'mas, there are 4 motorbikes at the gate, all carrying birdcages' },
-        { who: 'bayu', t: 'what for' },
-        { who: 'nadia', t: 'to sign up for the birdsong contest. they saw the canary on our sign' },
-        { who: 'bayu', t: 'tell them this is a noodle warehouse' },
-        { who: 'joko', vn: '0:02', t: 'What\'s the prize?' },
-        { who: 'bayu', t: 'there\'s no contest pak' },
-        { who: 'joko', vn: '0:05', t: 'Mine happens to be here in the truck. He\'s had his bath.' },
+        { who: 'nadia', t: 'Mas Bayu, there are 4 people on motorbikes at the warehouse gate. They all have a birdcage with them' },
+        { who: 'bayu', t: 'What do they want?' },
+        { who: 'nadia', t: 'They want to join a birdsong contest. Our sign says "Rasa Kenari", and a kenari is a canary. So they think the contest is here' },
+        { who: 'bayu', t: 'Please tell them this is a noodle warehouse' },
+        { who: 'joko', vn: '0:02', t: 'What is the prize?' },
+        { who: 'bayu', t: 'There is no contest, Pak Joko' },
+        { who: 'joko', vn: '0:05', t: 'My bird is here in the truck with me. He has already had his bath.' },
         { sys: '1 hour later' },
-        { who: 'nadia', t: 'mas, pak joko came second' }
+        { who: 'nadia', t: 'Mas Bayu, Pak Joko\'s bird came second' }
       ]
     },
     {
@@ -433,12 +433,12 @@
       from: 'g_info',
       t: '09:35',
       lines: [
-        { who: 'hendra', t: 'THE TOILET ON THE 3RD FLOOR IS FINISHED. PLEASE DO NOT USE IT YET, THERE HAS BEEN NO OPENING CEREMONY' },
-        { who: 'sari', t: 'Who is opening it, Pak?' },
-        { who: 'gilang', t: 'the queue on floor 2 has reached the stairs' },
-        { who: 'hendra', t: 'BU RATNA, MAY WE HAVE FIVE MINUTES OF YOUR TIME TO OPEN THE TOILET. I HAVE PUT UP THE RIBBON' },
+        { who: 'hendra', t: 'THE REPAIRS TO THE TOILET ON THE 3RD FLOOR ARE FINISHED. PLEASE DO NOT USE IT YET. FIRST WE NEED AN OPENING CEREMONY' },
+        { who: 'sari', t: 'Who is going to open it, Pak?' },
+        { who: 'gilang', t: 'Now everyone uses the toilet on the 2nd floor. People are waiting all the way up the stairs' },
+        { who: 'hendra', t: 'OUR DIRECTOR, BU RATNA. BU, PLEASE GIVE US FIVE MINUTES TO CUT THE RIBBON. I HAVE ALREADY PUT IT ON THE TOILET DOOR' },
         { sys: '2 hours later' },
-        { who: 'ratna', t: 'I used it this morning.' }
+        { who: 'ratna', t: 'I already used that toilet this morning.' }
       ]
     },
     {
@@ -447,14 +447,14 @@
       from: 'g_lunch',
       t: '12:40',
       lines: [
-        { who: 'gilang', t: 'the ayam geprek was 25,000 each. i paid for everyone, pay me back' },
-        { who: 'tika', t: 'done gil, it\'s on your desk' },
-        { who: 'nadia', t: 'me too kak, exact change' },
-        { who: 'yoga', t: 'On it' },
+        { who: 'gilang', t: 'The fried chicken was 25,000 rupiah each. I paid for everyone, so please pay me back' },
+        { who: 'tika', t: 'I put the money on your desk, Gil' },
+        { who: 'nadia', t: 'I paid you too, kak, the exact amount' },
+        { who: 'yoga', t: 'Sure, I\'ll pay you later' },
         { sys: 'Yoga turned on disappearing messages. New messages will disappear after 24 hours' },
-        { who: 'gilang', t: 'yog' },
-        { who: 'yoga', t: 'It saves storage' },
-        { who: 'gilang', t: 'i wrote it on the whiteboard' }
+        { who: 'gilang', t: 'Yog, why do you want the messages to disappear?' },
+        { who: 'yoga', t: 'To save space on my phone' },
+        { who: 'gilang', t: 'I wrote what you owe me on the office whiteboard' }
       ]
     },
     {
@@ -463,11 +463,11 @@
       from: 'g_info',
       t: '11:35',
       lines: [
-        { who: 'hendra', t: 'THE NEW CHAIRS HAVE ARRIVED, 40 OF THEM. FOR NOW THEY ARE IN THE CORRIDOR' },
-        { who: 'tika', t: 'ooh, who are they for pak' },
-        { who: 'hendra', t: 'FOR THE 6TH FLOOR MBAK' },
-        { who: 'gilang', t: 'the building has 5 floors pak' },
-        { who: 'hendra', t: 'YES. CHAIRS FIRST' }
+        { who: 'hendra', t: 'THE NEW OFFICE CHAIRS ARE HERE, 40 OF THEM. FOR NOW I HAVE PUT THEM IN THE CORRIDOR' },
+        { who: 'tika', t: 'Oh nice, who are the chairs for, Pak?' },
+        { who: 'hendra', t: 'FOR THE 6TH FLOOR, MBAK' },
+        { who: 'gilang', t: 'Our building only has 5 floors, Pak' },
+        { who: 'hendra', t: 'YES. FIRST THE CHAIRS' }
       ]
     },
     {
@@ -476,13 +476,13 @@
       from: 'g_closing',
       t: '11:35',
       lines: [
-        { who: 'ratna', t: 'Travel budget for sales is cut by 30 percent, from Monday.' },
-        { who: 'anton', t: 'Oke gas oke gas... let\'s go...' },
+        { who: 'ratna', t: 'The travel budget of the sales team will be cut by 30 percent, from Monday.' },
+        { who: 'anton', t: 'Great news, let\'s go...' },
         { who: 'anton', st: 'mantap' },
-        { who: 'maria', t: 'Sales agrees. Noted.' },
+        { who: 'maria', t: 'Pak Anton from sales agrees with the cut. I have written it down.' },
         { sys: '40 minutes later' },
-        { who: 'anton', t: 'Sorry Bu... my phone only showed "Travel budget for sales"...' },
-        { who: 'ratna', t: 'Already signed.' }
+        { who: 'anton', t: 'Sorry Bu, my phone only showed me "The travel budget of the sales team". I thought we were getting more...' },
+        { who: 'ratna', t: 'I have already signed the decision.' }
       ]
     },
     {
@@ -491,15 +491,15 @@
       from: 'g_info',
       t: '09:20',
       lines: [
-        { who: 'wulan', t: 'Halo semuanya! The Ministry of Manpower is asking offices to allow work from anywhere on the 23rd. If you want to, tell me where ya' },
-        { who: 'yoga', t: 'Bandung' },
-        { who: 'tika', t: 'home' },
-        { who: 'gilang', t: 'somewhere with no signal' },
-        { who: 'ratna', t: 'I will be in the office on the 23rd.' },
-        { who: 'yoga', t: 'The office' },
-        { who: 'tika', t: 'the office Bu' },
+        { who: 'wulan', t: 'Hi everyone! The Ministry of Manpower asks offices to let people work from anywhere on 23 December. If you want to do that, write here where you will work' },
+        { who: 'yoga', t: 'From Bandung' },
+        { who: 'tika', t: 'From home' },
+        { who: 'gilang', t: 'From a place with no signal' },
+        { who: 'ratna', t: 'On the 23rd I will work in the office.' },
+        { who: 'yoga', t: 'Sorry, I meant from the office' },
+        { who: 'tika', t: 'I will be in the office too, Bu' },
         { sys: '1 hour later' },
-        { who: 'hendra', t: 'PARKING FOR THE 23RD IS FULL' }
+        { who: 'hendra', t: 'THE OFFICE PARKING FOR THE 23RD IS ALREADY FULL' }
       ]
     },
     {
@@ -508,11 +508,11 @@
       from: 'g_dua',
       t: '11:35',
       lines: [
-        { who: 'citra', t: 'Our letter to the Director of Sales at Rasa Kenari is ready to send. Is that still the title, Bu Lestari?' },
-        { who: 'lestari', t: 'Since this morning it is Director of Sales and Partnerships, Bu.' },
-        { who: 'dimas', t: 'ok Bu, I\'ll print it again' },
+        { who: 'citra', t: 'Our bank has a letter for the Director of Sales at Rasa Kenari, and it is ready to send. Is that still the right job title, Bu Lestari?' },
+        { who: 'lestari', t: 'It has changed, Bu. Since this morning it is Director of Sales and Partnerships.' },
+        { who: 'dimas', t: 'Okay Bu, I\'ll print the letter again' },
         { sys: '2 hours later' },
-        { who: 'lestari', t: 'I am so sorry, Bu Citra. The position has been split. It is two people now.' },
+        { who: 'lestari', t: 'I am sorry, Bu Citra. They have split that job. Now there are two directors.' },
         { who: 'anton', t: 'Three...' }
       ]
     },
@@ -522,15 +522,15 @@
       from: 'g_info',
       t: '10:35',
       lines: [
-        { who: 'wulan', t: 'Three people still haven\'t uploaded their 2026 training certificate. Today is the last day ya' },
-        { who: 'hendra', t: 'MINE IS IN BU' },
-        { who: 'wulan', t: 'Pak, this is a government course from 1988' },
-        { who: 'hendra', t: 'I HEAR IT IS COMING BACK IN JANUARY. I AM EARLY' },
-        { who: 'nadia', t: 'what kind of course is it pak' },
-        { who: 'hendra', t: 'YOU SIT IN A HALL FOR A WEEK. THEN YOU GET A CERTIFICATE' },
-        { who: 'nadia', t: 'what did they teach you pak' },
+        { who: 'wulan', t: 'Hi everyone! Three people still have to send HR their training certificate for 2026. Today is the last day' },
+        { who: 'hendra', t: 'I HAVE ALREADY SENT MINE, MBAK' },
+        { who: 'wulan', t: 'Pak Hendra, the certificate you sent is from a government course in 1988' },
+        { who: 'hendra', t: 'PEOPLE SAY THAT THIS COURSE WILL COME BACK IN JANUARY. SO I AM EARLY' },
+        { who: 'nadia', t: 'What kind of course is it, Pak?' },
+        { who: 'hendra', t: 'YOU SIT IN A BIG HALL FOR A WEEK. THEN THE GOVERNMENT GIVES YOU A CERTIFICATE' },
+        { who: 'nadia', t: 'What did they teach you there, Pak?' },
         { sys: '10 minutes later' },
-        { who: 'hendra', t: 'THE SNACK WAS STICKY RICE WITH CHICKEN' }
+        { who: 'hendra', t: 'I ONLY REMEMBER THE SNACK. IT WAS STICKY RICE WITH CHICKEN' }
       ]
     },
     {
@@ -539,12 +539,12 @@
       from: 'g_lunch',
       t: '14:50',
       lines: [
-        { who: 'nadia', t: 'kak, the bus goes up to 5,000 from the 2nd' },
-        { who: 'tika', t: 'wait, that\'s 1,500 more' },
-        { who: 'tika', t: 'times 2, times 22 days. that\'s 66,000 a month' },
-        { who: 'yoga', t: 'That really adds up' },
-        { who: 'gilang', t: 'how much was the salt bread you queued for today' },
-        { who: 'tika', t: 'the morning one or the lunch one' }
+        { who: 'nadia', t: 'Kak, from 2 January a bus ticket costs 5,000 rupiah' },
+        { who: 'tika', t: 'What? That\'s 1,500 more for every ride' },
+        { who: 'tika', t: 'Two rides a day, 22 working days. That\'s 66,000 rupiah more every month!' },
+        { who: 'yoga', t: 'Wow, that\'s a lot' },
+        { who: 'gilang', t: 'You waited in line for salt bread today, Tik. How much was it?' },
+        { who: 'tika', t: 'The one this morning or the one at lunch?' }
       ]
     }
   ];
